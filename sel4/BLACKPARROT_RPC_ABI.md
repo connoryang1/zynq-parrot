@@ -1,5 +1,5 @@
-This document fixes the first seL4/BlackParrot hardware boundary before RTL or
-kernel integration.  It refines Stage 4 of
+This document defines the seL4/BlackParrot hardware boundary and its qualified
+integration scope. It refines Stage 4 of
 [`SEL4_HARDWARE_IPC_PLAN.md`](../SEL4_HARDWARE_IPC_PLAN.md); the public API in
 [`include/protected_rpc.h`](include/protected_rpc.h) remains independent of
 BlackParrot CSRs and hardware-context numbers.
@@ -240,8 +240,8 @@ decoder even when an operation such as zero-word `UNBIND` otherwise has a
 fastpath-eligible message shape; it must never deliver either label to the
 blocked fallback server.
 
-The scheduling-audit candidate narrows this experimental contract to a caller
-execution lease. Admission requires a single hart, non-MCS scheduling, equal
+The physically qualified scheduling integration narrows this experimental
+contract to a caller execution lease. Admission requires a single hart, non-MCS scheduling, equal
 caller/server priorities and domains, and no bound notifications. Both ordinary
 and fastpath RISC-V returns synchronously revoke before another TCB, including
 a sibling sharing the caller's VSpace or the idle TCB, can run. A same-caller
@@ -356,11 +356,11 @@ revoke for an unrelated mapping in either VSpace; multiple or selectively
 pinned bindings should move state into a real kernel capability object rather
 than extending the global record.
 
-The scheduling-audit candidate additionally ends leases at kernel return and
+The scheduling integration additionally ends leases at kernel return and
 TCB-control/endpoint-cap finalization boundaries as specified above. Its kernel
 and adapter are host-tested and cross-built; the historical FPGA lifecycle and
 performance evidence predates these additions. See the current verification
-scope in [`README.md`](README.md#scheduling-audit-candidate).
+scope in [`README.md`](README.md#scheduling-integration-checkpoint).
 
 ## Resident-server construction
 

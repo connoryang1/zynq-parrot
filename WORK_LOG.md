@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **seL4 scheduling and fault lifecycle accepted physically — 2026-11-20:** exact corrected route `3e74793d` / `db24e3bae` passes the complete normal/scheduling and strengthened fault gates, each with all three tests, core/host PASS, and runner exit zero. New warm direct/hardware/ordinary medians are 2,899/3,478/5,399 cycles (1.5523x IPC/hardware); L1D-cold and hierarchy-cold ratios are 2.0696x and 1.7695x. Raw logs, measurements, exact artifact identities, and accounting limits are retained under `sel4/results/sel4-integration-*`; accepted session `board-20261120T214701Z` stages after boot readiness and uses the foreground serialized runner, with the shared reservation held throughout and now released.
+
 - **Loop-free seL4 route qualified — 2026-11-20:** hardware-only source `3e74793d` / BlackParrot `db24e3bae` passes Vivado 2024.2 with final setup/hold +0.082/+0.023 ns, zero reported combinational loops, and all 79,692 nets routed. Package `9f2c9fd4…007d5` and bitstream `9a672e5f…f0fb8` are retained with final timing/DRC evidence; the first qualified physical-session attempt returned busy before any board action, so physical service/fault acceptance remains pending.
 
 - **PREPARE timing feedback corrected — 2026-11-20:** the exact V2 restoration reproduced +0.221/+0.012 ns reported setup/hold slack but inserted timing-loop cuts, so it is retained as baseline evidence rather than deployed. BlackParrot `db24e3bae` removes only a redundant context-line readiness dependency; eleven clean traced preparation/transport/fault/library/switching gates pass, and hardware-only route source `3e74793d` is running with physical qualification pending.

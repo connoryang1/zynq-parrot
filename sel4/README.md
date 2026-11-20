@@ -2,28 +2,46 @@ This directory contains the reproducible seL4/RV64 baseline used to develop the 
 
 # seL4 IPC acceleration workspace
 
-## Scheduling audit candidate
+## Scheduling integration checkpoint
 
-The `experiment/sel4-integration-audit` branch contains a host-tested and
-cross-built kernel candidate; it has not replaced the accepted FPGA image.
-The retained lifecycle run measures warm complete-service medians of
-2,934/3,461/5,440 cycles for direct/hardware/ordinary IPC. Its pre-plus-post
-component medians are 34/570/2,457 cycles, leaving a 536-cycle hardware
-transport premium over direct execution. Hardware removes 77.9% of ordinary
-IPC's transport premium. The direct reference is only 1.18x faster than the
-hardware service, so these measurements favor closing authority gaps before
-adding another hardware mechanism. They do not isolate individual software
-instructions inside the wrappers. Reproduce the evidence-derived calculation
-with:
+The `experiment/sel4-integration-audit` branch passes physical PYNQ-Z2
+qualification for complete service operations, scheduling expiry, and fault
+cleanup/rebinding. This checkpoint remains in its isolated worktree; it does
+not advance the canonical checkout. The accepted normal and fault runs each
+pass all three tests, core/host PASS, and runner exit zero.
+
+The new complete bounded-search service medians are:
+
+| Cache state | Hardware cycles | Ordinary IPC cycles | IPC / hardware |
+| --- | ---: | ---: | ---: |
+| Warm | 3,478 | 5,399 | 1.5523x |
+| L1D cold | 4,812 | 9,959 | 2.0696x |
+| Data hierarchy cold | 5,454 | 9,651 | 1.7695x |
+
+Warm direct execution measures 2,899 cycles. Pre-plus-post component medians
+are 30/587/2,408 cycles for direct/hardware/ordinary IPC, leaving a 557-cycle
+hardware transport premium and removing 76.6% of ordinary IPC's premium.
+These components include software validation and hardware transitions; they
+do not isolate individual wrapper instructions. The hardware/direct total
+latency ratio is 1.1997, limiting the upside from transport optimization alone.
+The checkpoint retains approximately the historical 1.57x service advantage;
+it does not establish an additional speedup over that image.
+
+Reproduce the new evidence-derived calculation and fault gate with:
 
 ```sh
-python3 scripts/sel4/analyze_rpc_overhead.py \
-  sel4/results/sel4test-rpc-lifecycle-fpga.log
+python3 scripts/sel4/analyze_rpc_overhead.py --scheduling \
+  sel4/results/sel4-integration-fpga-normal.log
+scripts/sel4/check_blackparrot_rpc_result.sh --physical \
+  --fault-injection --fault-lifecycle sel4/results/sel4-integration-fpga-fault.log
 ```
 
-The compact, source-hashed output is
-[`results/sel4-integration-overhead.json`](results/sel4-integration-overhead.json).
-It describes the retained FPGA baseline, not the candidate's performance.
+The source-hashed output is
+[`results/sel4-integration-fpga-overhead.json`](results/sel4-integration-fpga-overhead.json).
+Exact route, images, runner, and physical log identities are in
+[`results/sel4-integration-validation.json`](results/sel4-integration-validation.json).
+The historical lifecycle result and its 1.5718x warm ratio remain separately
+retained in `results/sel4-integration-overhead.json` and its source transcript.
 Component arrays are sorted independently; adding their medians is not a
 measurement of a total latency. The failed-probe-plus-software fallback row
 is excluded from the ordinary-IPC comparison.
@@ -73,15 +91,13 @@ The complete normal and fault-only BlackParrot guests also build and package.
 The three-test focused QEMU suite passes, including 256 complete bounded-search
 operations through the dedicated ordinary-IPC server. Firmware packaging uses
 the pinned OpenSBI source with task-local Ubuntu GCC 9.4.0 and matching binutils
-2.34; the bare-metal linker lacks required PIE support. These are host,
-cross-build, and ordinary-IPC guest results; the new scheduling behavior still
-requires BlackParrot execution. A clean traced V2 model from the accepted
-source and seL4 configuration now builds; its fault/lifecycle run is in progress
-without a test verdict. The model identity is recorded in
-`results/sel4-integration-validation.json`.
-A one-hour traced run reached kernel `init_freemem` before its native limit,
-without reaching the RPC cases. Its boot diagnostic is retained separately from
-the pending auxiliary fault and scheduling-smoke execution gates.
+2.34; the bare-metal linker lacks required PIE support. The corrected full-system
+traced fault and scheduling runs each reached their four-hour native limit
+after about 6.5 million instructions, during CNode operations before an exact
+RPC verdict. They are retained as diagnostics, alongside earlier boot-limit
+runs, and do not count as simulation acceptance. Physical acceptance and the
+eleven directed traced gates are independent evidence. Exact model, images,
+and diagnostic identities are recorded in `results/sel4-integration-validation.json`.
 
 Hardware still defers interrupts throughout an accepted call. Service boundedness
 is trusted, and non-MCS timer accounting observes the caller rather than a
@@ -98,7 +114,7 @@ hold authority over the server TCB. Delegating acceleration to clients without
 granting server-control authority requires a separate manager/binding-capability
 design; this candidate does not add that control plane.
 
-The prepared BlackParrot guest gate covers same-VSpace sibling scheduling,
+The physically accepted BlackParrot guest gate covers same-VSpace sibling scheduling,
 ordinary IPC while bound, bound-server control, nonfinal endpoint-cap deletion,
 empty revoke, cap move, stale rejection, and a complete service under every
 fresh generation. The fault-only image also covers fault-then-schedule-then-
@@ -127,9 +143,8 @@ zero reported combinational loops, and all 79,692 routable nets routed.
 Synthesis emits neither of the baseline's inferred timing-loop warnings.
 Vivado 2024.2 reports 49,379 placed LUTs, 24,579 registers, 88 BRAM tiles,
 and 11 DSPs. Package and exact report hashes are retained in
-`results/sel4-integration-validation.json`. Physical qualification and new
-complete-service measurements remain pending; the shared board was busy
-at the first qualified reservation attempt.
+`results/sel4-integration-validation.json`. Session `board-20261120T214701Z`
+passes the full normal and strengthened fault gates on this exact package.
 The coordinator confirmed all three agents'
 acknowledgment of `/home/coyang/fpga-artifacts/pynq-session.lock` on November 20.
 Physical qualification uses the verified routed package. Hold an
@@ -137,6 +152,11 @@ exclusive `flock` on that existing file through uploads, recovery, resets, overl
 loading, tests, and final recovery; never delete or recreate it. Continue using
 the repository's serialized runners and board-side
 `~/bp-logs/.control-program.lock` inside the session reservation.
+Power-cycle and pass boot readiness before staging the package and NBFs;
+pre-reboot staging did not persist in the first attempt. Use the maintained
+runner's foreground mode (`PYNQ_CONTROL_PROGRAM_FOREGROUND=1`): the detached
+worker disappeared without status in the second attempt. Both failed attempts
+and their recovery logs remain diagnostic evidence, separate from acceptance.
 
 ## Pinned upstream baseline
 

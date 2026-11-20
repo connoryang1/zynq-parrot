@@ -1,4 +1,26 @@
-This file identifies the accepted BlackParrot context-switch and prefetch sources and their verified FPGA image. It records reproducible checks, remaining production limits, and historical artifact identities.
+This file identifies qualified seL4 integration, BlackParrot context-switch, and prefetch sources and their verified FPGA images. It records reproducible checks, remaining production limits, and historical artifact identities.
+
+## seL4 scheduling integration checkpoint
+
+The isolated `experiment/sel4-integration-audit` branch physically qualifies
+the caller execution lease, lifecycle expiry, and fault cleanup/rebinding.
+This result remains in `/home/coyang/zynq-parrot-sel4-integration`; it does not
+advance the canonical worktree or the other application/runtime branches.
+
+Hardware-only source `3e74793d88185d3107a2db5a4f85945b1d9ba23e` pins
+BlackParrot `db24e3bae421311a363f1898af5d7fd9672c6a4e` and
+`e_bp_unicore_zynqparrot_sel4_cfg`. Job `20261120T174333Z-3e74793d`
+passes Vivado 2024.2 with final setup/hold +0.082/+0.023 ns, zero total
+negative slack, zero reported combinational loops, and all nets routed.
+Package/bitstream SHA-256 are `9f2c9fd4…007d5` / `9a672e5f…f0fb8`.
+Session `board-20261120T214701Z` accepts both full normal/scheduling and
+strengthened fault suites, each with three tests, core/host PASS, and exit zero.
+Warm hardware/ordinary medians are 3,478/5,399 cycles (1.5523x IPC/hardware).
+
+Exact source, package, bitstream, guest, runner, report, and transcript hashes
+are in [the qualification manifest](sel4/results/sel4-integration-validation.json).
+Scope and accounting limits are in [the seL4 integration guide](sel4/README.md#scheduling-integration-checkpoint).
+The following sections retain inherited historical checkpoints.
 
 ## Current boundary-interlock checkpoint
 
