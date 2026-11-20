@@ -135,3 +135,21 @@ python3 testing/build_library_board_images.py --output /path/to/board-images
 The board-session helper accepts an exact verified package, bitstream hash and image manifest. It opens the existing common reservation file without creating it, obtains a nonblocking exclusive flock, uses the repository's staging/overlay/serialized-run helpers, and retains full remote transcripts plus recomputed sample reports. A busy reservation exits 75 before board interaction. A failed launched test stops the suite and recovers the board before releasing ownership. The ordinary-call control excludes the old test's extra malformed/legacy interface probes; it still checks successful direct/protected operation results and privileged completion.
 
 The board startup mismatch is now confirmed by a same-ELF comparison. The ordinary-call control timed out with the debug-entry NBF, then passed with only the three debug-pulse/fence records removed. `BP_FPGA_PROGRAM` omits the simulator's DRET startup; its board image must request ordinary machine-mode entry. The corrected builder records that mode and the session launcher rejects incompatible manifests before any board interaction. No RTL or library code changed for this correction.
+
+## Accepted physical complete-operation measurements
+
+All 21 operations pass on the PYNQ-Z2 through the same handler, direct runtime, staged protected path and mailbox protected path. Three program trials each collect 64 warm samples per combination (16,128 complete operations in total), plus separately recorded init and first-operation measurements. Full transcripts, unsorted samples, independently recomputed quantiles, exact images and package/runner/bitstream identities are retained in `results/library-fpga/` and `results/library-fpga-evidence.json`. The accepted session is `fpga-session5`; the reservation was released after all runs passed.
+
+The older accepted integer-only route uses two physical/four logical contexts and normal descriptor-v1 calls, with no seL4 software. These results qualify bounded normal operations on that exact route, rather than newer descriptor-v2 fault recovery. The matched gate control measures 60 warm protected versus 31 direct cycles; general runtime operations include substantially more software work. Selected complete-operation cycles below are medians of the three per-trial medians:
+
+| Operation | Direct runtime | Protected staged | Protected mailbox | Mailbox reduction vs staged |
+| --- | ---: | ---: | ---: | ---: |
+| JSON, 64 bytes | 2,909 | 3,893 | 3,613 | 7.2% |
+| JSON, 3,072 bytes | 74,114 | 77,069 | 75,808 | 1.6% |
+| LZ4 binary decode, 3,072 output bytes | 35,303 | 43,218 | 39,061 | 9.6% |
+| Incremental hash, 3,072 bytes, four calls | 114,948 | 120,442 | 118,387 | 1.7% |
+| zlib log decode, 3,072 output bytes, three calls | 76,762 | 86,329 | 82,152 | 4.8% |
+
+Across all cases the mailbox path reduces staged complete-operation latency by 1.1–10.8%. Its premium over the matched direct runtime ranges from 1.2% to 37.2%, depending on operation size and call count. These figures compare identical functions, inputs, verification and code images within each library; they do not establish whole-application speedups. Path order is fixed within each target image, first operations are excluded from warm quantiles, and library order rotates across program trials. Cycles are reported without an assumed FPGA clock conversion.
+
+`results/library-fpga-summary.{json,csv}` contains every case, init/first/median/p95 values and trial ranges; `results/library-fpga.{pdf,svg,png}` contains the standalone figure. Reproduce the summary from the accepted session with `testing/summarize_library_evaluation.py --session logs/protected-library-evaluation-20261120/fpga-session5`. Native and FPGA figures are separate because their timing units and execution platforms differ. The unmodified library cases establish practical stateful interfaces for configuration parsing, log/binary decoding and incremental digest computation; a complete application and production loader remain additional integration work.
