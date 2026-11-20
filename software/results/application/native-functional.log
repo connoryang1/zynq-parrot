@@ -1,0 +1,26 @@
+make: Entering directory '/home/coyang/zynq-parrot-runtime/software'
+mkdir -p /tmp/prpc-log-report
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -DPRPC_DATA_SIZE=65536 -Iinclude -Iapplications/log_report -rdynamic runtime/prpc.c runtime/prpc_process.c applications/log_report/log_report.c applications/log_report/fixtures.c applications/log_report/native.c -ldl -o /tmp/prpc-log-report/log-report
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -DPRPC_DATA_SIZE=65536 -Iinclude -rdynamic runtime/prpc.c runtime/prpc_worker.c -ldl -o /tmp/prpc-log-report/prpc-worker
+cc -std=c11 -Wall -O2 -g -DPRPC_DATA_SIZE=65536 -Iinclude -DZ_SOLO -DNO_GZIP -DHAVE_MEMCPY -include string.h -shared -fPIC examples/libraries/zlib_plugin.c vendor/zlib/inflate.c vendor/zlib/inftrees.c vendor/zlib/inffast.c vendor/zlib/zutil.c vendor/zlib/adler32.c -o /tmp/prpc-log-report/zlib-plugin.so
+/tmp/prpc-log-report/log-report /tmp/prpc-log-report/prpc-worker /tmp/prpc-log-report/zlib-plugin.so
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=function-narrow raw=65459 compressed=7223 calls=33 startup_ns=48889 run_ns=377143 cleanup_ns=13968 total_ns=440000
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=process-narrow raw=65459 compressed=7223 calls=33 startup_ns=1647974 run_ns=19092092 cleanup_ns=572978 total_ns=21313044
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=process-wide raw=65459 compressed=7223 calls=3 startup_ns=2869918 run_ns=2750070 cleanup_ns=488889 total_ns=6108877
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=function-narrow raw=262039 compressed=26543 calls=129 startup_ns=21790 run_ns=1576178 cleanup_ns=15924 total_ns=1613892
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=process-narrow raw=262039 compressed=26543 calls=129 startup_ns=2993117 run_ns=65895806 cleanup_ns=658184 total_ns=69547107
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=process-wide raw=262039 compressed=26543 calls=9 startup_ns=3321931 run_ns=6486019 cleanup_ns=1122210 total_ns=10930160
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=function-narrow raw=1048512 compressed=105495 calls=513 startup_ns=95823 run_ns=4382959 cleanup_ns=17041 total_ns=4495823
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=process-narrow raw=1048512 compressed=105495 calls=513 startup_ns=4838045 run_ns=397677917 cleanup_ns=743111 total_ns=403259073
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=process-wide raw=1048512 compressed=105495 calls=33 startup_ns=2322082 run_ns=25530899 cleanup_ns=1290108 total_ns=29143089
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PASS complete access-log reports: direct, process narrow and process wide
+make: Leaving directory '/home/coyang/zynq-parrot-runtime/software'

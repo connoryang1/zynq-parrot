@@ -1,3 +1,7 @@
 
 # Preserve exact board serial transcripts, including CRLF and target spaces.
 software/results/**/*-raw.log -text -whitespace
+# Application evidence includes exact helper transcripts and source patches.
+software/results/application/**/*.log -text -whitespace
+software/results/application/*.log -text -whitespace
+software/results/application/*.patch -text -whitespace

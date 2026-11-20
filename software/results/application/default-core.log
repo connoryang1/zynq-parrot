@@ -1,0 +1,5 @@
+make: Entering directory '/home/coyang/zynq-parrot-runtime/software'
+mkdir -p /tmp/prpc-app-core
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude -DPRPC_BP_TEST runtime/prpc.c runtime/prpc_blackparrot.c tests/core_test.c -o /tmp/prpc-app-core/core-test
+make: Leaving directory '/home/coyang/zynq-parrot-runtime/software'
+PASS core and BlackParrot adapter: ranges, allocator, lifecycle, precise outcomes, no retry

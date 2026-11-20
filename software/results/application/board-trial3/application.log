@@ -1,0 +1,324 @@
+CONTROL_PROGRAM_SHA256=2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30
+BITSTREAM_SHA256=b78b54c3e139a8cc44cb803a3424979bc507dcdfc11a67280261d2ac9b3b42bc
+RUNNER_STARTED_PID=1924 LOG=/home/xilinx/bp-logs/prpc-log-report-order3-20261120T185745Z-353243.log STATUS=/home/xilinx/bp-logs/prpc-log-report-order3-20261120T185745Z-353243.status
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 600000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=1, bitbang=0, dram_init=0, dram_base=378535936
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbebc76a0 40000004 16 1
+INFO:    Creating host: 0xbebc76a0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3d3a000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3d3a000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1531216
+DEBUG-PS: ps.cpp: 1-1531431
+DEBUG-PS: ps.cpp: 2-1531617
+DEBUG-PS: ps.cpp: 3-1531791
+DEBUG-PS: ps.cpp: 4-1531970
+DEBUG-PS: ps.cpp: 5-1532143
+DEBUG-PS: ps.cpp: 6-1532315
+DEBUG-PS: ps.cpp: 7-1532485
+DEBUG-PS: ps.cpp: 8-1532653
+DEBUG-PS: ps.cpp: 9-1532823
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 132845
+DEBUG-PS: ps.cpp: finished loading 132845 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[8035f000..8044ffff]
+Looking for DTB in CPIO archive...found at 803780e8.
+Loaded DTB from 803780e8.
+   paddr=[80218000..80218fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80217fff]
+  vaddr=[ffffffff80200000..ffffffff80217fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 80219000
+  paddr=[80219000..8033efff]
+  vaddr=[10000..135fff]
+  virt_entry=159fe
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080218000)
+  [ffffffc080218000..ffffffc08021845b)
+  [ffffffc080219000..ffffffc08033f000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... [0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [decodeRISCVPageTableInvocation/787 T0xffffffc083fc7400 "" @328ce]: RISCVPageTableMap: All objects mapped at this address>>[0m
+
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+PRPC_APP_ORDER trial=3 cases=12
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: PRPCLOG03A
+PRPC_APP_COMPLETE test=PRPCLOG03A cycles=20786331 result=0
+PRPC_APP_PHASE fixture=0 mode=3 setup=3828708 init=19862 run=3450041 fini=53928 cleanup=1543882 body=8896421 calls=5 software_calls=5 hardware_calls=0
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 2: PRPCLOG03B
+PRPC_APP_COMPLETE test=PRPCLOG03B cycles=35979068 result=0
+PRPC_APP_PHASE fixture=1 mode=3 setup=3827461 init=15985 run=13614205 fini=56824 cleanup=1537938 body=19052413 calls=11 software_calls=11 hardware_calls=0
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 3: PRPCLOG03C
+PRPC_APP_COMPLETE test=PRPCLOG03C cycles=77652971 result=0
+PRPC_APP_PHASE fixture=2 mode=3 setup=3831939 init=15832 run=54424616 fini=58632 cleanup=1537339 body=59868358 calls=35 software_calls=35 hardware_calls=0
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 4: PRPCLOG00A
+PRPC_APP_COMPLETE test=PRPCLOG00A cycles=19374718 result=0
+PRPC_APP_PHASE fixture=0 mode=0 setup=80 init=9468 run=2706185 fini=37865 cleanup=1 body=2753599 calls=35 software_calls=0 hardware_calls=0
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 5: PRPCLOG00B
+PRPC_APP_COMPLETE test=PRPCLOG00B cycles=27098855 result=0
+PRPC_APP_PHASE fixture=1 mode=0 setup=80 init=9466 run=10274711 fini=37782 cleanup=1 body=10322040 calls=131 software_calls=0 hardware_calls=0
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 6: PRPCLOG00C
+PRPC_APP_COMPLETE test=PRPCLOG00C cycles=58546711 result=0
+PRPC_APP_PHASE fixture=2 mode=0 setup=80 init=12030 run=40669245 fini=38540 cleanup=1 body=40719896 calls=515 software_calls=0 hardware_calls=0
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 7: PRPCLOG01A
+PRPC_APP_COMPLETE test=PRPCLOG01A cycles=24944983 result=0
+PRPC_APP_PHASE fixture=0 mode=1 setup=3570777 init=19486 run=3313314 fini=51938 cleanup=1356085 body=8311600 calls=35 software_calls=35 hardware_calls=0
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 8: PRPCLOG01B
+PRPC_APP_COMPLETE test=PRPCLOG01B cycles=34572265 result=0
+PRPC_APP_PHASE fixture=1 mode=1 setup=3562190 init=19583 run=12649327 fini=51121 cleanup=1356014 body=17638235 calls=131 software_calls=131 hardware_calls=0
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 9: PRPCLOG01C
+PRPC_APP_COMPLETE test=PRPCLOG01C cycles=73194400 result=0
+PRPC_APP_PHASE fixture=2 mode=1 setup=3571858 init=15698 run=50262565 fini=50434 cleanup=1356797 body=55257352 calls=515 software_calls=515 hardware_calls=0
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 10: PRPCLOG02A
+PRPC_APP_COMPLETE test=PRPCLOG02A cycles=24820606 result=0
+PRPC_APP_PHASE fixture=0 mode=2 setup=3626156 init=14095 run=3141424 fini=46098 cleanup=1386364 body=8214137 calls=35 software_calls=0 hardware_calls=35
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 11: PRPCLOG02B
+PRPC_APP_COMPLETE test=PRPCLOG02B cycles=33999695 result=0
+PRPC_APP_PHASE fixture=1 mode=2 setup=3616549 init=13801 run=12033361 fini=45363 cleanup=1392225 body=17101299 calls=131 software_calls=0 hardware_calls=131
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 12: PRPCLOG02C
+PRPC_APP_COMPLETE test=PRPCLOG02C cycles=70794142 result=0
+PRPC_APP_PHASE fixture=2 mode=2 setup=3617270 init=13931 run=47760233 fini=45658 cleanup=1386411 body=52823503 calls=515 software_calls=0 hardware_calls=515
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 14: Test all tests ran
+Test suite passed. 14 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              747 (             2eb)
+INFO:    ps.cpp: minstret (instructions retired):      269,757,938 (        10142df2)
+INFO:    ps.cpp: minstret delta:                       269,757,191 (        10142b07)
+INFO:    ps.cpp: MTIME start:                            6,565,944 (          643038)
+INFO:    ps.cpp: MTIME stop:                           214,292,325 (         cc5d765)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):         207,726,381 (         c61a72d)
+INFO:    ps.cpp: IPC        :                             0.162327
+INFO:    ps.cpp: minstret (instructions retired):      269,758,024 (        10142e48)
+INFO:    ps.cpp: wall clock time                :   41,545,530,610 (       9ac4e7cf2) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,985,303.26 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3d3a000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+RUNNER_EXIT=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 600000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=1, bitbang=0, dram_init=0, dram_base=378535936
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbebc76a0 40000004 16 1
+INFO:    Creating host: 0xbebc76a0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3d3a000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3d3a000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1531216
+DEBUG-PS: ps.cpp: 1-1531431
+DEBUG-PS: ps.cpp: 2-1531617
+DEBUG-PS: ps.cpp: 3-1531791
+DEBUG-PS: ps.cpp: 4-1531970
+DEBUG-PS: ps.cpp: 5-1532143
+DEBUG-PS: ps.cpp: 6-1532315
+DEBUG-PS: ps.cpp: 7-1532485
+DEBUG-PS: ps.cpp: 8-1532653
+DEBUG-PS: ps.cpp: 9-1532823
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 132845
+DEBUG-PS: ps.cpp: finished loading 132845 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[8035f000..8044ffff]
+Looking for DTB in CPIO archive...found at 803780e8.
+Loaded DTB from 803780e8.
+   paddr=[80218000..80218fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80217fff]
+  vaddr=[ffffffff80200000..ffffffff80217fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 80219000
+  paddr=[80219000..8033efff]
+  vaddr=[10000..135fff]
+  virt_entry=159fe
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080218000)
+  [ffffffc080218000..ffffffc08021845b)
+  [ffffffc080219000..ffffffc08033f000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... [0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [decodeRISCVPageTableInvocation/787 T0xffffffc083fc7400 "" @328ce]: RISCVPageTableMap: All objects mapped at this address>>[0m
+
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+PRPC_APP_ORDER trial=3 cases=12
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: PRPCLOG03A
+PRPC_APP_COMPLETE test=PRPCLOG03A cycles=20786331 result=0
+PRPC_APP_PHASE fixture=0 mode=3 setup=3828708 init=19862 run=3450041 fini=53928 cleanup=1543882 body=8896421 calls=5 software_calls=5 hardware_calls=0
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 2: PRPCLOG03B
+PRPC_APP_COMPLETE test=PRPCLOG03B cycles=35979068 result=0
+PRPC_APP_PHASE fixture=1 mode=3 setup=3827461 init=15985 run=13614205 fini=56824 cleanup=1537938 body=19052413 calls=11 software_calls=11 hardware_calls=0
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 3: PRPCLOG03C
+PRPC_APP_COMPLETE test=PRPCLOG03C cycles=77652971 result=0
+PRPC_APP_PHASE fixture=2 mode=3 setup=3831939 init=15832 run=54424616 fini=58632 cleanup=1537339 body=59868358 calls=35 software_calls=35 hardware_calls=0
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 4: PRPCLOG00A
+PRPC_APP_COMPLETE test=PRPCLOG00A cycles=19374718 result=0
+PRPC_APP_PHASE fixture=0 mode=0 setup=80 init=9468 run=2706185 fini=37865 cleanup=1 body=2753599 calls=35 software_calls=0 hardware_calls=0
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 5: PRPCLOG00B
+PRPC_APP_COMPLETE test=PRPCLOG00B cycles=27098855 result=0
+PRPC_APP_PHASE fixture=1 mode=0 setup=80 init=9466 run=10274711 fini=37782 cleanup=1 body=10322040 calls=131 software_calls=0 hardware_calls=0
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 6: PRPCLOG00C
+PRPC_APP_COMPLETE test=PRPCLOG00C cycles=58546711 result=0
+PRPC_APP_PHASE fixture=2 mode=0 setup=80 init=12030 run=40669245 fini=38540 cleanup=1 body=40719896 calls=515 software_calls=0 hardware_calls=0
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 7: PRPCLOG01A
+PRPC_APP_COMPLETE test=PRPCLOG01A cycles=24944983 result=0
+PRPC_APP_PHASE fixture=0 mode=1 setup=3570777 init=19486 run=3313314 fini=51938 cleanup=1356085 body=8311600 calls=35 software_calls=35 hardware_calls=0
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 8: PRPCLOG01B
+PRPC_APP_COMPLETE test=PRPCLOG01B cycles=34572265 result=0
+PRPC_APP_PHASE fixture=1 mode=1 setup=3562190 init=19583 run=12649327 fini=51121 cleanup=1356014 body=17638235 calls=131 software_calls=131 hardware_calls=0
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 9: PRPCLOG01C
+PRPC_APP_COMPLETE test=PRPCLOG01C cycles=73194400 result=0
+PRPC_APP_PHASE fixture=2 mode=1 setup=3571858 init=15698 run=50262565 fini=50434 cleanup=1356797 body=55257352 calls=515 software_calls=515 hardware_calls=0
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 10: PRPCLOG02A
+PRPC_APP_COMPLETE test=PRPCLOG02A cycles=24820606 result=0
+PRPC_APP_PHASE fixture=0 mode=2 setup=3626156 init=14095 run=3141424 fini=46098 cleanup=1386364 body=8214137 calls=35 software_calls=0 hardware_calls=35
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 11: PRPCLOG02B
+PRPC_APP_COMPLETE test=PRPCLOG02B cycles=33999695 result=0
+PRPC_APP_PHASE fixture=1 mode=2 setup=3616549 init=13801 run=12033361 fini=45363 cleanup=1392225 body=17101299 calls=131 software_calls=0 hardware_calls=131
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 12: PRPCLOG02C
+PRPC_APP_COMPLETE test=PRPCLOG02C cycles=70794142 result=0
+PRPC_APP_PHASE fixture=2 mode=2 setup=3617270 init=13931 run=47760233 fini=45658 cleanup=1386411 body=52823503 calls=515 software_calls=0 hardware_calls=515
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 14: Test all tests ran
+Test suite passed. 14 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              747 (             2eb)
+INFO:    ps.cpp: minstret (instructions retired):      269,757,938 (        10142df2)
+INFO:    ps.cpp: minstret delta:                       269,757,191 (        10142b07)
+INFO:    ps.cpp: MTIME start:                            6,565,944 (          643038)
+INFO:    ps.cpp: MTIME stop:                           214,292,325 (         cc5d765)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):         207,726,381 (         c61a72d)
+INFO:    ps.cpp: IPC        :                             0.162327
+INFO:    ps.cpp: minstret (instructions retired):      269,758,024 (        10142e48)
+INFO:    ps.cpp: wall clock time                :   41,545,530,610 (       9ac4e7cf2) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,985,303.26 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3d3a000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-11-20 18:58:30+0000

@@ -1,0 +1,162 @@
+{
+  "started": "2026-11-20T18:41:15.478472+00:00",
+  "pid": 349303,
+  "trial": 1,
+  "lock": "/home/coyang/fpga-artifacts/pynq-session.lock",
+  "image": {
+    "trial": 1,
+    "nbf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-application-20261120/prpc-log-report-order1.nbf",
+    "sha256": "d8b03e82758847661af8a543a07abbb176163bd728b198395798fc0c4c3d0fba"
+  },
+  "package": "/home/coyang/zynq-parrot/logs/fpga/20261101T234415Z-a0d6756c/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+  "bit_sha256": "b78b54c3e139a8cc44cb803a3424979bc507dcdfc11a67280261d2ac9b3b42bc",
+  "runner_sha256": "2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30",
+  "session_script_sha256": "9152acf10f201a8d004fb73c16f9daca4f5c33826743653f02ee421ee0835449",
+  "commands": [
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/stage_pynq_artifacts.sh",
+        "/home/coyang/zynq-parrot/logs/fpga/20261101T234415Z-a0d6756c/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-application-20261120/prpc-log-report-order1.nbf",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/accepted-images-aligned/prpc-eval-control.nbf"
+      ],
+      "log": "stage.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/power_cycle_pynq.sh",
+        "xilinx@192.168.4.35"
+      ],
+      "log": "initial-power.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/wait_pynq_ready.sh",
+        "xilinx@192.168.4.35"
+      ],
+      "log": "initial-ready.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/stage_pynq_artifacts.sh",
+        "/home/coyang/zynq-parrot/logs/fpga/20261101T234415Z-a0d6756c/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-application-20261120/prpc-log-report-order1.nbf",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/accepted-images-aligned/prpc-eval-control.nbf"
+      ],
+      "log": "initial-stage.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/load_pynq_overlay.sh",
+        "xilinx@192.168.4.35"
+      ],
+      "log": "initial-overlay.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/accepted-images-aligned/prpc-eval-control.nbf"
+      ],
+      "log": "control-before.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-control-20261120T184348Z-350033.log",
+        "logs/protected-library-application-20261120/board-trial1/control-before-raw.log"
+      ],
+      "log": "control-before-fetch.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-application-20261120/prpc-log-report-order1.nbf"
+      ],
+      "log": "application.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-log-report-order1-20261120T184354Z-350085.log",
+        "logs/protected-library-application-20261120/board-trial1/application-raw.log"
+      ],
+      "log": "application-fetch.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/power_cycle_pynq.sh",
+        "xilinx@192.168.4.35"
+      ],
+      "log": "final-power.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/wait_pynq_ready.sh",
+        "xilinx@192.168.4.35"
+      ],
+      "log": "final-ready.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/stage_pynq_artifacts.sh",
+        "/home/coyang/zynq-parrot/logs/fpga/20261101T234415Z-a0d6756c/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-application-20261120/prpc-log-report-order1.nbf",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/accepted-images-aligned/prpc-eval-control.nbf"
+      ],
+      "log": "final-stage.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/load_pynq_overlay.sh",
+        "xilinx@192.168.4.35"
+      ],
+      "log": "final-overlay.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/accepted-images-aligned/prpc-eval-control.nbf"
+      ],
+      "log": "control-after.log",
+      "rc": 0
+    },
+    {
+      "argv": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-control-20261120T184702Z-350856.log",
+        "logs/protected-library-application-20261120/board-trial1/control-after-raw.log"
+      ],
+      "log": "control-after-fetch.log",
+      "rc": 0
+    }
+  ],
+  "state": "passed",
+  "target_started": true,
+  "accepted_jobs": 12,
+  "released": "2026-11-20T18:47:09.115324+00:00"
+}
