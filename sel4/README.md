@@ -121,12 +121,18 @@ Eleven clean traced preparation, transport, fault, complete-library-operation,
 and resident/nonresident switching gates pass. The original-model scheduling
 smoke also passes its complete-operation and scheduling/rebind assertions;
 its reduced samples are correctness evidence. Corrected route source
-`3e74793d` is running as `20261120T174333Z-3e74793d`; mapped loop checks,
-routed setup/hold, and physical qualification remain pending. No new FPGA
-performance result is claimed.
+`3e74793d` passes routed implementation as `20261120T174333Z-3e74793d`
+with final setup/hold slack +0.082/+0.023 ns, zero total negative slack,
+zero reported combinational loops, and all 79,692 routable nets routed.
+Synthesis emits neither of the baseline's inferred timing-loop warnings.
+Vivado 2024.2 reports 49,379 placed LUTs, 24,579 registers, 88 BRAM tiles,
+and 11 DSPs. Package and exact report hashes are retained in
+`results/sel4-integration-validation.json`. Physical qualification and new
+complete-service measurements remain pending; the shared board was busy
+at the first qualified reservation attempt.
 The coordinator confirmed all three agents'
 acknowledgment of `/home/coyang/fpga-artifacts/pynq-session.lock` on November 20.
-Physical qualification still requires a verified routed package. Hold an
+Physical qualification uses the verified routed package. Hold an
 exclusive `flock` on that existing file through uploads, recovery, resets, overlay
 loading, tests, and final recovery; never delete or recreate it. Continue using
 the repository's serialized runners and board-side

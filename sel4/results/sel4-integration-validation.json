@@ -1,5 +1,5 @@
 {
-  "scope": "scheduling/lifecycle integration candidate; corrected route and physical qualification pending",
+  "scope": "scheduling/lifecycle integration candidate; corrected route qualified, physical qualification pending",
   "kernel_checkpoint": "4d8f5b0e",
   "adapter_checkpoint": "cda3188a",
   "qemu_version": "xPack QEMU 9.2.4-1",
@@ -27,13 +27,14 @@
     "fault_blackparrot_guest_cross_build_and_package": "pass",
     "qemu_ordinary_ipc": "pass; 3 tests including 256 complete bounded-search calls",
     "runner_and_evidence_unit_tests": "6 passed",
-    "session_reservation_mock_tests": "6 passed, including timing-loop rejection and termination recovery while reserved",
+    "session_reservation_mock_tests": "7 passed, including routed-report and timing-loop rejection and termination recovery while reserved",
     "blackparrot_execution": "corrected-model scheduling smoke and strengthened fault runs active; physical gate pending",
     "new_performance_claim": "none",
     "blackparrot_model_clean_build": "pass; traced V2 model from the accepted source and seL4 configuration",
     "scheduling_smoke_guest_clean_build_and_package": "pass; execution pending; correctness-only reduced sample counts",
     "baseline_model_scheduling_smoke": "pass; complete bounded-search operations with reduced counts and scheduling/rebind probes; no performance claim",
-    "corrected_rtl_directed_gates": "11 passed; preparation, control, V1/V2 transport, illegal/instruction/load/store faults, complete library operation, resident and nonresident switching; closed waveforms retained durably"
+    "corrected_rtl_directed_gates": "11 passed; preparation, control, V1/V2 transport, illegal/instruction/load/store faults, complete library operation, resident and nonresident switching; closed waveforms retained durably",
+    "final_routed_report_controls": "qualified reports accepted; missing final report, missing final pass verdict, and nonzero final combinational loops rejected"
   },
   "simulation_model": {
     "rtl_commit": "db24e3bae421311a363f1898af5d7fd9672c6a4e",
@@ -44,7 +45,7 @@
     "num_threads": 2,
     "num_contexts": 4,
     "trace": true,
-    "directed_gates": 10,
+    "directed_gates": 11,
     "nonresident_handoff": "passed",
     "source_sha256_record": "/home/coyang/zynq-parrot-sel4-integration/logs/sel4-integration-20261120/ready-fix/rtl-source.sha256"
   },
@@ -101,7 +102,46 @@
     "source": "3e74793d88185d3107a2db5a4f85945b1d9ba23e",
     "rtl": "db24e3bae421311a363f1898af5d7fd9672c6a4e",
     "cfg": "e_bp_unicore_zynqparrot_sel4_cfg",
-    "status": "RUNNING; no acceptance yet"
+    "status": "PASS; final pre/post optimization timing and zero-loop checks pass; physical gate pending",
+    "synthesis_evidence": "/home/coyang/zynq-parrot/logs/fpga/20261120T174333Z-3e74793d/retained-synthesis/inspection.json",
+    "vivado_version": "2024.2",
+    "routed_metrics": {
+      "wns_ns": 0.082,
+      "tns_ns": 0.0,
+      "whs_ns": 0.023,
+      "ths_ns": 0.0,
+      "wpws_ns": 7.0,
+      "tpws_ns": 0.0,
+      "timing_report": "black_parrot_bd_1_wrapper_timing_summary_postroute_physopted.rpt",
+      "pre_physopt_wns_ns": 0.082,
+      "pre_physopt_whs_ns": 0.023,
+      "combinational_loops": 0,
+      "routable_nets": 79692,
+      "fully_routed_nets": 79692,
+      "routing_errors": 0,
+      "report_sha256": {
+        "black_parrot_bd_1_wrapper_timing_summary_routed.rpt": "ec47ce73b8ac47561b71fe25310c541e2003ed1c6f534d06abfd2e1e4a9e6aa4",
+        "black_parrot_bd_1_wrapper_timing_summary_postroute_physopted.rpt": "2c88e0fcb130b0440a7e7f0ced003eb1c89f26c2d714e77faf99e69d88874911",
+        "black_parrot_bd_1_wrapper_route_status.rpt": "87b4abf4fc77b6cad17bde0e74ef71135c6ed6c6f97b86f1ddc23af874b1c00a",
+        "black_parrot_bd_1_wrapper_drc_routed.rpt": "c3c07145aeb3d3421809472eee3caef6b318678ef521a899b424de595b69471c"
+      },
+      "scope": "pre/post physical-optimization constrained timing, routed-net report and pre-optimization default routed DRC; bit generation must also pass; timing exceptions require separate review"
+    },
+    "placed_utilization": {
+      "luts": 49379,
+      "lut_percent": 92.82,
+      "registers": 24579,
+      "register_percent": 23.1,
+      "bram_tiles": 88,
+      "bram_percent": 62.86,
+      "dsps": 11,
+      "dsp_percent": 5.0
+    },
+    "package": "/home/coyang/zynq-parrot/logs/fpga/20261120T174333Z-3e74793d/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+    "package_sha256": "9f2c9fd4acabb90865bda52cacaa4ce57849b5e6ebf0cc9c5c8ab20bc07007d5",
+    "bitstream_sha256": "9a672e5f6cec7f825b1659d36c1ad3ba8db931421cae2d86cb04a81d89cf0fb8",
+    "board_reservation": "busy on first qualified attempt; wrapper returned 75 before any SSH or board action",
+    "warnings": "generic installed vcu128 board XML and IP schema warnings; no inferred timing-loop cuts; default routed DRC has warnings but no error/critical-warning rows; bit-generation DRC passed"
   },
   "auxiliary_fault_diagnostic": {
     "scope": "old-image setup diagnostic only; no fault verdict",
