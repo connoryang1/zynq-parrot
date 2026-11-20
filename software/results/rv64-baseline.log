@@ -1,0 +1,66 @@
+make: Entering directory '/home/coyang/zynq-parrot-runtime/testing'
+  [CC]    Compiling mt_protected_rpc_v2_hardware_test.riscv (Threads: 2)...
+  [CLEAN] Refreshing mt_protected_rpc_v2_hardware_test environment...
+  [RUN]   Executing mt_protected_rpc_v2_hardware_test in simulator...
+/bin/bash: line 1: 79366 Aborted                 (core dumped) ./obj_dir/Vbsg_nonsynth_zynq_testbench +c_args=prog.nbf +bsg_trace=/dev/shm/prpc-runtime-sim/baseline.fst 2>&1
+     79367 Done                    | tee -i run.log
+make[1]: *** [/home/coyang/zynq-parrot-runtime/cosim/mk/Makefile.verilator:40: run] Error 134
+BSG-INFO: TOP.bsg_nonsynth_zynq_testbench.tracer trace enable: /dev/shm/prpc-runtime-sim/baseline.fst, intially off...
+BSG-INFO: TOP.bsg_nonsynth_zynq_testbench.tracer trace begin at time               525000
+BSG-INFO:    ps.cpp: reading three base registers
+BSG-INFO:    ps.cpp: reset(lo)=0, dram_init=0, dram_base=0
+BSG-INFO:    ps.cpp: attempting to write and read register 0x8
+BSG-INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+BSG-INFO:    Creating host: 0x7fff2728a030 40000030 40000028
+BSG-INFO:    Setting non-blocking terminal mode
+BSG-INFO:    ps.cpp: CSRs do not contain a DRAM base pointer; calling allocate dram with size 134217728
+BSG-INFO:      bsg_zynq_pl: Allocated dummy DRAM
+BSG-INFO:    ps.cpp: received 0x7f5f7f5f2000 (phys = 7f5f7f5f2000)
+BSG-INFO:    ps.cpp: wrote and verified base register
+BSG-INFO:    ps.cpp: zeroed 134217728 bytes of simulated AXI RAM
+BSG-INFO:    ps.cpp: beginning config
+BSG-INFO:    ps.cpp: beginning nbf load
+BSG-INFO:    ps.cpp: NBF file has 4711 lines. Starting load...
+BSG-INFO:    ps.cpp: NBF Load Progress: 0%
+BSG-INFO:    ps.cpp: NBF Load Progress: 5%
+BSG-INFO:    ps.cpp: NBF Load Progress: 10%
+BSG-INFO:    ps.cpp: NBF Load Progress: 15%
+BSG-INFO:    ps.cpp: NBF Load Progress: 20%
+BSG-INFO:    ps.cpp: NBF Load Progress: 25%
+BSG-INFO:    ps.cpp: NBF Load Progress: 30%
+BSG-INFO:    ps.cpp: NBF Load Progress: 35%
+BSG-INFO:    ps.cpp: NBF Load Progress: 40%
+BSG-INFO:    ps.cpp: NBF Load Progress: 45%
+BSG-INFO:    ps.cpp: NBF Load Progress: 50%
+BSG-INFO:    ps.cpp: NBF Load Progress: 55%
+BSG-INFO:    ps.cpp: NBF Load Progress: 60%
+BSG-INFO:    ps.cpp: NBF Load Progress: 65%
+BSG-INFO:    ps.cpp: NBF Load Progress: 70%
+BSG-INFO:    ps.cpp: NBF Load Progress: 75%
+BSG-INFO:    ps.cpp: NBF Load Progress: 80%
+BSG-INFO:    ps.cpp: NBF Load Progress: 85%
+BSG-INFO:    ps.cpp: NBF Load Progress: 90%
+BSG-INFO:    ps.cpp: NBF Load Progress: 95%
+BSG-INFO:    ps.cpp: NBF Load Progress: 100%
+BSG-INFO:    ps.cpp: initialized 4703 AXI RAM writes directly
+BSG-INFO:    ps.cpp: NBF load took 0.112010 seconds
+BSG-INFO:    ps.cpp: trace timeout armed for 180 seconds
+ps.cpp: Heartbeat - Retired 19830 instructions...
+Direct call first/repeat cycles: 0x00000000000000fa / 0x000000000000001f
+Protected hardware RPC first/repeat cycles: 0x000000000000018d / 0x000000000000003c
+[BSG-PASS] atomic protected RPC capability, fixed entry and return
+BSG-INFO:    CORE PASS
+BSG-INFO:    ps.cpp: end polling i/o
+BSG-INFO:    ps.cpp: minstret (instructions retired):                0 (               0)
+BSG-INFO:    ps.cpp: minstret (instructions retired):            27538 (            6b92)
+BSG-INFO:    ps.cpp: minstret delta:                             27538 (            6b92)
+BSG-INFO:    ps.cpp: wall clock time                :      61081152415 (       e38b86b9f) ns
+BSG-INFO:      bsg_zynq_pl: done() called, exiting
+BSG-INFO:    Restoring terminal settings
+BSG-INFO:    Returning from ps_main with RC: 0
+BSG-INFO:    BSG PASS
+[4963150000] %Fatal: bsg_nonsynth_dpi_gpio.sv:64: Assertion failed in TOP.bsg_nonsynth_zynq_testbench.axil0.aclk_gpio: BSG ERROR (TOP.bsg_nonsynth_zynq_testbench.axil0.aclk_gpio): final block executed before fini() was called
+%Error: /home/coyang/zynq-parrot-runtime/import/black-parrot/external/basejump_stl/bsg_test/bsg_nonsynth_dpi_gpio.sv:64: Verilog $stop
+Aborting...
+VALID RUN: guest and host PASS
+make: Leaving directory '/home/coyang/zynq-parrot-runtime/testing'

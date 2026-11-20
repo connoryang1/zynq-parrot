@@ -1,0 +1,67 @@
+Protected library runtime validation, 2026-11-20.
+Base top-level: c583edd6 (experiment/sel4-ipc-acceleration).
+Implementation worktree: /home/coyang/zynq-parrot-runtime.
+Implementation branch: experiment/protected-library-runtime.
+BlackParrot: 1500f7b6bf82f50d828489bbfb1c9b2ee672f179.
+BlackParrot subsystem: 2e7588d48722604e58bcad72ec78ed4e59fc5261.
+Nested basejump_stl: 3dff9f43af8e1bb850da0b41696514396fa0fa7e.
+Nested HardFloat: 5b7d5fe2df7e297b5ba095b3eb8a9517dc2e9d88.
+Nested bedrock: ed68e749079df57afa4b2e153184bf9301137bf2.
+Native: Linux x86_64 blackparrot1, GCC 9.4.0, glibc 2.31, -O2 -g.
+Target: riscv64-unknown-elf GCC 15.2.0, -O2, freestanding images + newlib libc.
+
+PASS clean native build:
+  make -C software -f Makefile.runtime BUILD=/tmp/prpc-final all
+  Worker, plugin and benchmark binaries byte-identical to measured /tmp/prpc-build binaries.
+PASS core, range, arena, lifecycle, precise outcome and packet-tail canary tests:
+  /tmp/prpc-build/core-test
+PASS native process tests:
+  /tmp/prpc-build/runtime-test /tmp/prpc-build/prpc-worker /tmp/prpc-build/text-plugin.so /tmp/prpc-build/bad-worker
+  Covers private state, init/fini, buffer publication, callback reentry/budget,
+  allocation exhaustion, effect-before-crash/no replay, timeout/quarantine,
+  malformed/truncated/changed-shape replies, descriptor inheritance and closed stdio.
+PASS ASan+UBSan (including leak check outside ptrace-restricted sandbox):
+  make -C software -f Makefile.runtime BUILD=/tmp/prpc-sanitize CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' /tmp/prpc-sanitize/core-test
+  /tmp/prpc-sanitize/core-test
+PASS RV64 cross-compile:
+  make -C software -f Makefile.runtime check-rv64 RISCV_CC=/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc
+PASS existing seL4 interface regression (host mocks/fixtures, not a new seL4/FPGA measurement):
+  sh scripts/sel4/test_protected_rpc_interface.sh
+PASS 17 harness checks:
+  make -C testing check-harness
+PASS existing v2 baseline and new common-runtime full-core traced simulations:
+  make -C testing run-mt_protected_rpc_v2_hardware_test TRACE=1 NUM_THREADS=2 NUM_CONTEXTS=4
+  make -C testing run-mt_protected_library_runtime_test TRACE=1 NUM_THREADS=2 NUM_CONTEXTS=4
+  Both commands additionally used ZP_INSTALL_DIR=/home/coyang/zynq-parrot/install,
+  BASEJUMP_STL_DIR=/home/coyang/zynq-parrot-runtime/import/black-parrot/external/basejump_stl,
+  BSG_REPLICANT_DIR=/home/coyang/zynq-parrot/import/bsg_replicant,
+  unique DUMP_FILE under /dev/shm/prpc-runtime-sim/, and BSG_TRACE_TIMEOUT_S=180/900.
+  Model: e_bp_custom_cfg, bp_unicore_zynqparrot_cfg base, 2 physical/4 logical contexts.
+  Strict checker accepts guest/core/host PASS and only the known post-PASS GPIO teardown exception.
+  Fresh final compile reproduces accepted client.elf, server.elf and prog.riscv byte for byte.
+  Runtime: 64-byte input/output, 16 warm samples, upper-middle median, nearest-rank p95=max.
+  Init=4375, first=6210, protected median/p95=3800/3977 cycles.
+  Matched direct runtime median/p95=2628/2713 cycles.
+PASS complete-operation native benchmark:
+  /tmp/prpc-build/runtime-bench /tmp/prpc-build/prpc-worker /tmp/prpc-build/text-plugin.so
+  See native-runtime-20261120.log for timer control, all rows, first/init, raw percentiles and batches.
+
+Source hashes: sources.sha256. Exact target ELF/NBF/FST/model hashes: rv64-*.sha256.
+Durable waveform/image artifacts: logs/protected-library-runtime-20261120/.
+No RTL, shared hardware ABI, seL4 source, or original worktree changes.
+No physical-board operations. Hold the common session flock for future physical validation.
+
+Rejected setup/debug outcomes (not accepted measurements):
+- Initial socket exchanges returned EPERM under the local execution sandbox;
+  native runtime tests/benchmarks required approved outside-sandbox execution.
+- Host glibc lacks addclosefrom_np. An initial scan of every possible FD made
+  short startup deadlines fail; the exec-created worker now enumerates its
+  own open descriptors before loading the plugin, verified by FD/stdio tests.
+- First trace build failed while writing a PCH because its external compiler
+  used the full disk. Restarted from a clean model directory in actual /dev/shm;
+  confirmed a successful make build exit before using the model.
+- A final source assertion initially shifted CHECK's __LINE__ error constants,
+  making rebuilt ELF comparison fail. Put that assertion after the measured
+  code and required byte-identical client/server/program before acceptance.
+- The installed Git sparse CLI treated --cone as a pattern. Corrected to
+  non-cone /* and !/logs/ patterns; all root instructions/source restored.

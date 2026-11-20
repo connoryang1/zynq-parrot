@@ -1,0 +1,75 @@
+This runtime lets a C application keep its control flow while calling a stateful library in a separate protection domain. It adds lifecycle, checked scalar/buffer arguments, bounded arenas, callback brokering, and explicit failure outcomes above the existing one-pair protected call gate. The native Linux backend runs ordinary shared libraries in an exec-created worker; the BlackParrot backend uses the existing descriptor and call/return instructions without seL4 or RTL changes.
+
+## Build and use
+
+From the repository root:
+
+```sh
+make -C software -f Makefile.runtime test
+make -C software -f Makefile.runtime bench
+/tmp/prpc-build/text-client /tmp/prpc-build/prpc-worker /tmp/prpc-build/text-plugin.so 'Hello library'
+```
+
+The example prints `HELLO LIBRARY`. Supply absolute worker/plugin paths for predictable loading. The native backend requires Linux `/proc/self/fd`, Unix `SOCK_SEQPACKET`, `posix_spawn`, and `dlopen`; it was built with GCC 9.4 and glibc 2.31. Include `prpc.h` and `prpc_process.h`, open the library once, invoke it repeatedly, and close it when done. `examples/text_client.c` is a complete application; `examples/text_plugin.c` shows the small wrapper around ordinary C/libc work.
+
+A plugin exports `const prpc_plugin prpc_plugin_v1` with `init`, `invoke`, and optional `fini` hooks. Initialization receives a copied configuration blob and constructs service-private `context->state`. Invocation receives four integer words, a method number, up to four local buffer views, and four result words. No caller pointer or function pointer crosses the wire. Caller buffers must remain valid through the whole call, including callbacks; plugin buffer views must not be retained after invocation. Multiple application-facing typed wrappers can share the same plugin instance; wrappers do not need to restructure the application around a server loop.
+
+## Implemented contract
+
+| Capability | Semantics |
+| --- | --- |
+| Initialization | Exactly one successful initialization per instance; calls before init are rejected. Failed initialization is terminal and returns the plugin's status separately. Native startup includes a fresh exec and normal dynamic-loader initialization. |
+| Persistent state | Opaque pointers remain private to the plugin. State persists across successful calls and application errors. Close runs `fini` once when healthy. Reopening reconstructs state from configuration; it never transparently replays requests. |
+| Scalars and buffers | Four 64-bit words, four buffers, 8,192 total payload bytes. Buffer flags are IN, OUT, or IN\|OUT. Input is copied; output-only bytes start zeroed. Overlapping caller buffers, overflow, invalid flags, oversized packets, changed reply shapes, and stale replies are rejected. Pointer graphs need an application serializer. |
+| Output publication | All reply spans are checked before copying any result buffer. Output buffers are published only on transport success and service status zero. An application error can still change private state and return result words. |
+| Allocation | Zero-filled, aligned bounded bump arenas. Native supplies 64 KiB persistent and 64 KiB scratch. Scratch is erased/reset after each dispatch; persistent is erased on graceful close. No individual free/realloc: reuse persistent objects or recreate the instance. Ordinary native `malloc` remains available through libc, with its normal process-wide limits; arenas do not impose a whole-process memory quota. |
+| Callbacks | Native brokers up to eight synchronous scalar callback requests per operation, including init/fini. The host authorizes each numeric operation. No host pointer is passed to the plugin. Reentry/close on the same busy handle returns BUSY; the callback must return promptly. BlackParrot returns UNSUPPORTED because the one-pair mechanism cannot suspend/resume an arbitrary callback stack. |
+| Faults and revocation | No automatic retry or fallback. A crash, timeout, malformed completion, or committed hardware failure quarantines the binding; later calls return REVOKED. Previously completed callback/external effects are not rolled back. |
+
+`prpc_process_call` returns the transport status; `prpc_result.service_status` is the library's independent application status. Results are cleared before an attempted call. NOT_STARTED is precise only for a failed native launch or the architectural BlackParrot outcome. A native channel failure after queuing work, TIMEOUT, COMMITTED_FAILED, or PROTOCOL means execution may have happened. Reopen/rebind and explicit application recovery are the only way forward.
+
+Use a single owning thread for each instance and serialize all access, including open/close. BUSY detects callback reentry; it is not a multithreaded locking API. The application must retain SIGCHLD disposition and ownership of the worker: do not use SIG_IGN/SA_NOCLDWAIT, reap its PID elsewhere, or change those rules while an instance lives. Open rejects an already incompatible SIGCHLD disposition. The runtime owns that child until `close` reaps it.
+
+Native memory isolation starts from exec, avoiding inheritance of the application's address space. The worker removes unrelated file descriptors before loading plugin constructors, receives an empty environment, disables core dumps, and has a separate process group for cleanup. This provides process memory/fault containment under the same UID. It does not restrict filesystem, network, signals, syscalls, or other same-UID resources; an adversarial-plugin sandbox requires additional OS policy.
+
+The native timeout is an absolute deadline across each socket exchange and its callback exchanges. It does not preempt arbitrary host callback code, bound `posix_spawn`, or bound kernel process cleanup. Native plugins may block or loop until the deadline, after which their process group is killed and the child is reaped. Supporting arbitrary blocking/preemption on BlackParrot remains open. External side effects and plugin destructors cannot be safely completed after a fault, so `fini` is skipped on poisoned instances.
+
+## BlackParrot embedding
+
+`prpc_blackparrot.h` defines a gate adapter, full-call wrapper, fixed-entry trampoline, and server dispatcher. A privileged embedding environment still owns address-space construction, executable loading, page authorization/prefaulting, stack/GP/TLS setup, descriptor v2 installation, generation tokens, fault-record access, revocation, and scrub. This runtime does not provide a Linux driver or change the descriptor ABI. `bp_protected_rpc.h` and every `sel4/` source remain unchanged.
+
+Map a packet-sized mailbox into the paired domains at their own local addresses. The default packet is 8,312 bytes, requiring three 4 KiB pages; the integration test reserves a fourth page for its monitor report. Put `prpc_blackparrot_server`, `prpc_server`, persistent/scratch arenas, and the packet snapshot in server-private pages. Initialize `prpc_blackparrot_current` to that private binding before committing the descriptor. `PRPC_BLACKPARROT_EXTERNAL_BINDING` lets an image supply a statically initialized definition. The entry preserves TP for a real loader's TLS and restores the stack before returning. Only the validated header and used payload are copied; unused capacity stays untouched. Both sides require the exact same envelope length on reply. Four gate arguments carry mailbox offset, packet length, software ABI, and zero; the hardware descriptor still carries four request words and one acknowledgement word.
+
+The server validates the complete range, takes a private request snapshot, dispatches ordinary C code, and writes back the reply. The caller validates reply shape against its saved request before publishing outputs. Only the paired domains should access the mailbox; this is copied-message semantics, not concurrent access to application data. The synchronous backend supports one caller, one server, one in-flight call, bounded nonblocking handlers, and no nested calls/callbacks. Existing descriptor-v2 synchronous faults terminate the generation. A host-provided packet cannot authorize a new entry point or service pointer.
+
+For the cross-compile gate:
+
+```sh
+make -C software -f Makefile.runtime check-rv64 RISCV_CC=/path/to/riscv64-unknown-elf-gcc
+```
+
+The end-to-end target test is `mt_protected_library_runtime_test`. It independently links the common runtime and exact text plugin with newlib libc at actual U-mode addresses, materializes BSS, derives RX/RW mappings from those exact ELF symbols, installs separate Sv39 roots/stacks, and measures complete calls using core-wide CSR `0xcc0`. It checks private state, buffer results, application-error publication, allocation exhaustion, callback rejection, precise fault completion, terminal retry, exact privileged fault PC/cause, and revoke. GP/TLS are unnecessary for this selected libc subset; that does not establish general loader/TLS support.
+
+```sh
+make -C testing run-mt_protected_library_runtime_test NUM_THREADS=2 NUM_CONTEXTS=4 TRACE=1
+```
+
+Physical validation must use the repository's serialized board runner while holding an exclusive `flock` on `/home/coyang/fpga-artifacts/pynq-session.lock` through uploads, reset, overlay loading, tests, and recovery. Never delete or recreate that lock file. Retain the board-side `~/bp-logs/.control-program.lock`; it protects only program execution. All three sessions have acknowledged the common session lock; this task has performed no board operation.
+
+## Measurements and evidence
+
+`results/native-runtime-20261120.log` records complete native operations on x86_64 host `blackparrot1`, GCC 9.4 `-O2`, caller/worker pinned to one allowed CPU, 512 per-call samples plus a separately bracketed 512-call batch. Function, direct-runtime, and process paths invoke the exact same plugin and verify results/state. The process path includes packing, socket exchange, private dispatch, reply validation, and copy-out; the callback case includes the broker round trip.
+
+The retained native batch averages are 123,353 ns for an empty process call, 133,294 ns for a 1 KiB transform, 135,834 ns for a 4 KiB transform, and 342,030 ns for one callback operation. The corresponding direct-runtime batch averages are 112/2,986/6,519/74 ns. These are one noisy host run, not BlackParrot-cycle measurements or universal performance claims. Per-call CLOCK_MONOTONIC_RAW timer control alone has a 12,012 ns median, making tiny direct-call percentiles unsuitable for comparing runtime overhead; no timer value is subtracted. The batch measurements avoid a timer inside each iteration. Process startup includes spawn/dlopen/init; direct initialization excludes dlopen. Cache state, CPU frequency, and system contention are uncontrolled. Initialization, first call, raw percentiles, batch totals, and rates are retained rather than hidden behind an inferred switch cost.
+
+`results/rv64-runtime.log` records accepted two-resident/four-context traced simulation on BlackParrot `1500f7b6bf82f50d828489bbfb1c9b2ee672f179`. A 64-byte input/output transformation measures 4,375 initialization cycles, 6,210 first-call cycles, and warm median/p95 3,800/3,977 cycles. The exact handler through the direct runtime measures 2,628/2,713 warm median/p95 cycles. The 1,172-cycle median difference includes the protected transition, shared/private packet copies, range/shape validation, and fixed-entry dispatch; it is not the bare call-gate cost. The existing v2 control remains 397/60 protected first/repeat cycles and 250/31 direct cycles. The strict checker accepts guest/core/host PASS, including its documented GPIO teardown exception. Exact ELF/NBF/FST and simulator hashes are in `results/rv64-{baseline,runtime}.sha256`; durable artifacts are under `logs/protected-library-runtime-20261120/`.
+
+The target defaults to 64-byte input and output; set `PRPC_TARGET_BYTES=1024` in the testing command for a larger payload (maximum 2,048 in this 32 KiB-stack test). Image compilation is forced when selecting a size to avoid stale flag combinations. The target uses 16 warm samples and the upper-middle median. Its nearest-rank p95 is the sample maximum. Physical FPGA measurements remain separate from simulator cycles.
+
+## Development findings
+
+- The available glibc lacks `posix_spawn_file_actions_addclosefrom_np`; descriptor cleanup therefore runs in the freshly exec-created worker before `dlopen`. A closed-standard-stream regression covers descriptor-number collisions.
+- The local execution sandbox denies Unix socket sends with EPERM. Native process tests/benchmarks ran with approved local-process execution outside that sandbox. LeakSanitizer likewise required that execution mode; its sandbox ptrace failure is not a sanitizer pass.
+- A first simulator build ran out of real disk space. The sandbox's apparent temporary-memory mount did not describe the external compiler's filesystem. Only this task's generated files were moved to verified `/dev/shm` capacity; a fresh traced build was started there and confirmed successfully before simulation. No result from the failed build is accepted.
+
+The most valuable remaining work is a production loader/OS binding for the common BlackParrot runtime, private per-object allocation with free/realloc or generation handles where applications need it, and a resumable continuation protocol for callbacks/blocking. Those require explicit lifecycle/scheduling semantics; the current gate cannot make them transparent by itself.

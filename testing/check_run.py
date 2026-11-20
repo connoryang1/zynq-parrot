@@ -29,6 +29,7 @@ GPIO_STOP = re.compile(
 # Match the selected program's completed checks, not just the common CRT exit.
 # The benchmark banner is emitted only after both measured rings return.
 TEST_MARKERS = {
+    "mt_protected_library_runtime_test": "[BSG-PASS] generic protected library runtime and complete operation",
     "mt_machine_trap_test": "[BSG-PASS] cold M-mode ECALL trap and return",
     "mt_protected_rpc_reference_test": "[BSG-PASS] protected RPC capability, isolation and return",
     "mt_protected_rpc_control_test": "[BSG-PASS] atomic protected RPC descriptor control",

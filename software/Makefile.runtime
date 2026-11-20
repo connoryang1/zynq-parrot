@@ -1,0 +1,36 @@
+CC ?= cc
+BUILD ?= /tmp/prpc-build
+CFLAGS ?= -O2 -g
+WARN = -std=c11 -Wall -Wextra -Werror -pedantic
+INC = -Iinclude
+CORE = runtime/prpc.c
+.PHONY: all test bench clean check-rv64
+all: $(BUILD)/prpc-worker $(BUILD)/text-plugin.so $(BUILD)/runtime-test $(BUILD)/core-test $(BUILD)/runtime-bench $(BUILD)/bad-worker $(BUILD)/text-client
+$(BUILD):
+	mkdir -p $@
+$(BUILD)/prpc-worker: $(CORE) runtime/prpc_worker.c include/prpc.h runtime/prpc_io.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -rdynamic $(CORE) runtime/prpc_worker.c -ldl -o $@
+$(BUILD)/text-plugin.so: examples/text_plugin.c include/prpc.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -shared -fPIC $< -o $@
+$(BUILD)/runtime-test: $(CORE) runtime/prpc_process.c tests/runtime_test.c include/prpc.h include/prpc_process.h runtime/prpc_io.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) $(CORE) runtime/prpc_process.c tests/runtime_test.c -o $@
+$(BUILD)/core-test: $(CORE) runtime/prpc_blackparrot.c tests/core_test.c include/prpc.h include/prpc_blackparrot.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -DPRPC_BP_TEST $(CORE) runtime/prpc_blackparrot.c tests/core_test.c -o $@
+$(BUILD)/runtime-bench: $(CORE) runtime/prpc_process.c tests/runtime_bench.c include/prpc.h include/prpc_process.h runtime/prpc_io.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -rdynamic $(CORE) runtime/prpc_process.c tests/runtime_bench.c -ldl -o $@
+$(BUILD)/bad-worker: $(CORE) tests/bad_worker.c include/prpc.h runtime/prpc_io.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) $(CORE) tests/bad_worker.c -o $@
+$(BUILD)/text-client: $(CORE) runtime/prpc_process.c examples/text_client.c include/prpc.h include/prpc_process.h runtime/prpc_io.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) $(CORE) runtime/prpc_process.c examples/text_client.c -o $@
+RISCV_CC ?= riscv64-unknown-elf-gcc
+check-rv64: | $(BUILD)
+	$(RISCV_CC) $(WARN) -O2 -ffreestanding -msmall-data-limit=0 $(INC) -c runtime/prpc.c -o $(BUILD)/prpc-rv64.o
+	$(RISCV_CC) $(WARN) -O2 -ffreestanding -msmall-data-limit=0 $(INC) -c runtime/prpc_blackparrot.c -o $(BUILD)/prpc-blackparrot-rv64.o
+	$(RISCV_CC) -c runtime/prpc_blackparrot_entry.S -o $(BUILD)/prpc-entry-rv64.o
+test: all
+	$(BUILD)/core-test
+	$(BUILD)/runtime-test $(BUILD)/prpc-worker $(BUILD)/text-plugin.so $(BUILD)/bad-worker
+bench: all
+	$(BUILD)/runtime-bench $(BUILD)/prpc-worker $(BUILD)/text-plugin.so
+clean:
+	rm -f $(BUILD)/prpc-worker $(BUILD)/text-plugin.so $(BUILD)/runtime-test $(BUILD)/core-test $(BUILD)/runtime-bench $(BUILD)/bad-worker $(BUILD)/text-client $(BUILD)/prpc-rv64.o $(BUILD)/prpc-blackparrot-rv64.o $(BUILD)/prpc-entry-rv64.o

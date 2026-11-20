@@ -71,6 +71,7 @@ CORRECTNESS_TESTS := \
     mt_protected_rpc_store_fault_recovery_test \
     mt_protected_rpc_instruction_fault_recovery_test \
     mt_protected_rpc_library_test \
+    mt_protected_library_runtime_test \
     mt_opensbi_csr_probe_test \
     mt_satp_asid_warl_test \
     mt_cache_miss_trace_test \
@@ -325,3 +326,5 @@ help:
 
 check-harness:
 	@python3 -m unittest discover -s $(TOP)/testing -p 'test_*.py'
+
+include $(TOP)/testing/prpc_runtime.mk

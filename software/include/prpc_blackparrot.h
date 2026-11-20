@@ -1,0 +1,32 @@
+#ifndef PRPC_BLACKPARROT_H
+#define PRPC_BLACKPARROT_H
+#include "prpc.h"
+/* Installer owns page mapping, distinct caller/server SATP, descriptor v2,
+ * stack/GP/TP, revoke and scrub. No seL4 dependency. One binding, one caller.
+ * Map this mailbox only to the paired domains. Offset is relative to each
+ * domain's own shared-region base; raw virtual pointers never cross the gate. */
+typedef struct {
+    uint64_t capability;
+    void *shared;
+    size_t shared_size, offset;
+    int busy, poisoned;
+} prpc_blackparrot;
+typedef struct {
+    prpc_server *server;
+    void *shared;
+    size_t shared_size;
+    prpc_packet *private_packet;
+} prpc_blackparrot_server;
+/* One server-private binding pointer, initialized before descriptor commit.
+ * RV64 fixed entry preserves normal TP so a loader can supply real library TLS.
+ * Install a private stack, valid GP, and any library-required TLS before entry. */
+extern prpc_blackparrot_server *prpc_blackparrot_current;
+void prpc_blackparrot_entry(void);
+int prpc_blackparrot_exchange(prpc_blackparrot *, prpc_packet *);
+int prpc_blackparrot_call(prpc_blackparrot *, const prpc_call *, prpc_result *);
+/* Called by a fixed-entry trampoline with installed private server state and
+ * private packet storage. Request must be copied privately before dispatch.
+ * Callbacks return UNSUPPORTED on this synchronous single-pair backend. */
+int prpc_blackparrot_serve(prpc_server *, void *shared, size_t shared_size,
+                         uint64_t offset, uint64_t length, prpc_packet *private_packet);
+#endif

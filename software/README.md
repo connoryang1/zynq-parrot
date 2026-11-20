@@ -1,5 +1,9 @@
 This directory contains build support for ZynqParrot host environments and small target-side helpers. The helpers below distinguish the implemented nonblocking prefetch hint from the ordinary discarded-load baseline used in earlier experiments.
 
+## Protected library runtime
+
+See [RUNTIME.md](RUNTIME.md) for the reusable C runtime, native isolated shared-library worker, BlackParrot adapter, tests, and complete-operation measurements. It adds lifecycle, persistent state, checked buffers, bounded arenas, callback brokering, and explicit failure outcomes without a seL4 dependency.
+
 ## Protected RPC helper
 
 Include `bp_protected_rpc.h` with `-Isoftware/include` to invoke a
