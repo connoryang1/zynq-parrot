@@ -46,7 +46,7 @@ def package(name,elf):
          '--config','--debug','--mem',mem,'--ncpus','1'],nbf)
     images.append({'name':name,'elf':str(elf),'nbf':str(nbf),'sha256':hashlib.sha256(nbf.read_bytes()).hexdigest()})
 control=out/'rpc_control.riscv'
-run(common+['-o',control,crt_object,root/'testing/mt_protected_rpc_hardware_test.c'])
+run(common+['-DPRPC_OPERATION_CONTROL','-o',control,crt_object,root/'testing/mt_protected_rpc_hardware_test.c'])
 package('prpc-eval-control',control)
 for library in ('json','lz4','blake2','zlib'):
     directory=root/'testing/.prpc-libraries'/library

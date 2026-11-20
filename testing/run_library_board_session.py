@@ -21,15 +21,16 @@ parser.add_argument('--bit-sha', required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--host', default='xilinx@192.168.4.35')
 parser.add_argument('--trials', type=int, default=3)
+parser.add_argument('--timeout-ms', type=int, default=120000)
 args = parser.parse_args()
-assert re.fullmatch('[0-9a-f]{64}', args.bit_sha) and args.trials > 0
+assert re.fullmatch('[0-9a-f]{64}', args.bit_sha) and args.trials > 0 and args.timeout_ms > 0
 manifest = json.loads((args.images/'manifest.json').read_text())
 for item in manifest['images']:
     assert hashlib.sha256(Path(item['nbf']).read_bytes()).hexdigest() == item['sha256']
 assert len(manifest['images']) == 5
 args.output.mkdir(parents=True, exist_ok=True)
 env = os.environ.copy()
-env.update(PYNQ_BITSTREAM_SHA256=args.bit_sha, PYNQ_CONTROL_PROGRAM_TIMEOUT_MS='120000',
+env.update(PYNQ_BITSTREAM_SHA256=args.bit_sha, PYNQ_CONTROL_PROGRAM_TIMEOUT_MS=str(args.timeout_ms),
            PYNQ_CONTROL_PROGRAM_FOREGROUND='1')
 state = {'started': datetime.now(timezone.utc).isoformat(), 'pid': os.getpid(),
          'lock': '/home/coyang/fpga-artifacts/pynq-session.lock',

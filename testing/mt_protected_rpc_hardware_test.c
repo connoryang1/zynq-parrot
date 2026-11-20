@@ -190,6 +190,7 @@ static void __attribute__((naked, noinline, used, aligned(4096))) caller_entry(v
     "li t1, 0x33\n"
     "sd t1, 0(t0)\n"
 
+#ifndef PRPC_OPERATION_CONTROL
     /* Descriptor publication locks the legacy NPC/switch interface. Point at
      * an unauthorized PC and require both calls to enter the fixed entry. */
     "li t0, 0x4000008000020100\ncsrw 0x801, t0\n"
@@ -208,6 +209,7 @@ static void __attribute__((naked, noinline, used, aligned(4096))) caller_entry(v
     "li t0, 3\nbne a5, t0, 7f\n"
     "csrw 0x809, a0\n"
     "csrr t0, 0x800\nbnez t0, 7f\n"
+#endif
 
     /* Call the same timed direct helper twice so the repeat is truly warm. */
     "li a0, 7\nli a1, 9\nli a2, 0x123\nli a3, 0x456\n"
@@ -542,10 +544,12 @@ int main(void)
     const uint64_t server_service_va =
       SERVER_ENTRY_VA + physical_address(server_service)
       - physical_address(server_entry);
+#ifndef PRPC_OPERATION_CONTROL
     /* Seed observably nonzero legacy diagnostic state while M-mode access is
      * still authorized. The caller verifies the post-install read lock. */
     __asm__ volatile("li t0, 0x5a5a\ncsrw 0x803, t0\ncsrwi 0x805, 1"
                      : : : "t0", "memory");
+#endif
     const uint64_t install_status =
       rpc_install_descriptor(1, caller_satp, server_satp_value,
                              server_service_va);
