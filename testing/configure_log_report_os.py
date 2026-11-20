@@ -10,6 +10,7 @@ parser.add_argument('--checkout',type=Path,default=Path('/dev/shm/prpc-applicati
 parser.add_argument('--build',type=Path,default=Path('/dev/shm/prpc-application-build'))
 parser.add_argument('--carrier',type=Path,default=Path('/dev/shm/prpc-application-carrier'))
 parser.add_argument('--platform',choices=('blackparrot','qemu-riscv-virt'),default='blackparrot')
+parser.add_argument('--persistent',action='store_true',help='measure one/eight requests per worker in the same image')
 parser.add_argument('--qemu-directory',type=Path,default=Path('/home/coyang/zynq-parrot-sel4-integration/artifacts/xpack-qemu-riscv-9.2.4-1/bin'))
 args=parser.parse_args();root=Path(__file__).resolve().parents[1]
 if args.platform=='qemu-riscv-virt':
@@ -93,6 +94,20 @@ if 'PRPC_APP_COMPLETE' not in text:
 '''
     text=text.replace(end,printer+end,1);main.write_text(text)
 text=main.read_text()
+if 'PRPC_APP_REQUEST_REPORT' not in text:
+    text=text.replace('" hardware_calls=%" PRIu64 "\\n",',
+        '" hardware_calls=%" PRIu64 " requests=%" PRIu64 " verified=%" PRIu64 "\\n",')
+    text=text.replace('a->calls,a->software_calls,a->hardware_calls);',
+        'a->calls,a->software_calls,a->hardware_calls,a->requests,a->verified);')
+    text=text.replace('printf("PRPC_APP_REPORT %s\\n",a->report);',
+        '''printf("PRPC_APP_REPORT %s\\n",a->reports[a->requests-1]);
+                    for(unsigned request=0;request<a->requests;request++) {
+                        printf("PRPC_APP_REQUEST index=%u cycles=%" PRIu64 " calls=%" PRIu64 " arena=%" PRIu64 "\\n",
+                            request,a->request_cycles[request],a->request_calls[request],a->arena_used[request]);
+                        printf("PRPC_APP_REQUEST_REPORT index=%u %s\\n",request,a->reports[request]);
+                    }''')
+    main.write_text(text)
+text=main.read_text()
 if 'prpc_app_order' not in text:
     text=text.replace('static inline uint64_t prpc_app_cycles',
         'volatile uint64_t prpc_app_order __attribute__((section(".data"))) = UINT64_C(0x5052504300000000);\n'+
@@ -110,6 +125,36 @@ if 'prpc_app_order' not in text:
         printf("PRPC_APP_ORDER trial=%u cases=%d\\n",(unsigned)prpc_app_order&3u,num_tests);
     }
 ''',1)
+    main.write_text(text)
+text=main.read_text()
+if args.persistent and 'PRPC_PERSISTENT_ORDER' not in text:
+    start=text.index('    /* Trial images differ only')
+    end=text.index('    }\n',start)+len('    }\n')
+    text=text[:start]+'''    /* PRPC_PERSISTENT_ORDER: mode groups rotate; fresh/reused groups alternate. */
+    if(num_tests) {
+        const unsigned modes[]={0,1,
+#ifdef CONFIG_PLAT_BLACKPARROT
+            2,
+#endif
+            3};
+        unsigned count=sizeof(modes)/sizeof(modes[0]),next=0;
+        unsigned trial=(unsigned)prpc_app_order&3u;
+        testcase_t *ordered[num_tests];
+        assert(num_tests==count*6);
+        for(unsigned position=0;position<count;position++)
+            for(unsigned group=0;group<2;group++)
+                for(unsigned fixture=0;fixture<3;fixture++) {
+                    unsigned mode=modes[(position+trial)%count],reuse=(group+(trial&1))&1;
+                    testcase_t *found=NULL;
+                    for(unsigned i=0;i<num_tests;i++)
+                        if(tests[i]->name[7]=='0'+reuse&&tests[i]->name[8]=='0'+mode&&tests[i]->name[9]=='A'+fixture)
+                            found=tests[i];
+                    assert(found);ordered[next++]=found;
+                }
+        assert(next==num_tests);memcpy(tests,ordered,sizeof(ordered));
+        printf("PRPC_APP_ORDER trial=%u cases=%d\\n",trial,num_tests);
+    }
+'''+text[end:]
     main.write_text(text)
 text=main.read_text()
 if 'app_input_source' not in text:
@@ -170,7 +215,8 @@ args.build.mkdir(parents=True,exist_ok=True)
 command=[str(args.checkout/'init-build.sh'),'-DPLATFORM='+args.platform,'-DKernelSel4Arch=riscv64',
     '-DSIMULATION=ON','-DRELEASE=ON','-DKernelFastpath=ON','-DSel4testRpcOnly=ON',
     '-DSel4testRpcPrinting=ON','-DLibSel4MuslcSysMorecoreBytes=65536',
-    '-DLibSel4TestPrinterRegex=^PRPCLOG','-DCROSS_COMPILER_PREFIX=/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-']
+    '-DLibSel4TestPrinterRegex='+('^PRPCLOG' if args.persistent else '^PRPCLOG0'),
+    '-DCROSS_COMPILER_PREFIX=/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-']
 if args.platform=='blackparrot':command.append('-DKernelBlackParrotTestFinish=ON')
 environment=os.environ.copy()
 if args.platform=='qemu-riscv-virt':environment['PATH']=str(args.qemu_directory)+os.pathsep+environment['PATH']

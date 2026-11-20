@@ -78,6 +78,7 @@ int log_report_run(const prpc_client *client, const log_fixture *fixture,
     }
     if (position != fixture->compressed_size || w->raw_bytes != fixture->original_size)
         return PRPC_PROTOCOL;
+    w->persistent_used = result.words[3];
     if (w->line_used || w->skipping) record(w);
     int n = snprintf(report, report_size,
         "{\"records\":%" PRIu64 ",\"malformed\":%" PRIu64 ",\"raw_bytes\":%" PRIu64

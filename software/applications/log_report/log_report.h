@@ -5,6 +5,8 @@
 #include <stdint.h>
 #define LOG_REPORT_OUTPUT_MAX 32768u
 #define LOG_REPORT_LINE_MAX 8192u
+#define LOG_REPORT_REPEATS 8u
+#define LOG_REPORT_TEXT_MAX 192u
 typedef struct {
     const char *name;
     const unsigned char *compressed;
@@ -19,7 +21,7 @@ typedef struct {
     size_t line_used;
     int skipping;
     uint64_t records, malformed, raw_bytes, response_bytes, unknown_bytes, classes[6];
-    uint64_t calls;
+    uint64_t calls, persistent_used;
 } log_workspace;
 /* Complete memory-resident report: reset stream, decode all chunks, parse and
  * aggregate every record, then render canonical JSON. Lifecycle is measured

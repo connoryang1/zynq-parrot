@@ -705,6 +705,14 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Evidence:** application source checkpoint `9a2b24fbe5d82435319b06961814978fdbfa51ea`, accepted OS carrier `a0d6756c`, exact bitstream `b78b54c3…b42bc`; `software/results/application/` retains every job/report, raw logs, phase totals, route counts (2,724 hardware / 2,928 IPC calls), source/image hashes and figures. Nine native, nine ASan/UBSan and nine QEMU jobs pass independent reports; their timing is excluded from FPGA comparisons. Durable exact ELFs/firmware/NBFs remain in `logs/protected-library-application-20261120/`.
 - **Limits:** input is memory-resident rather than disk/network I/O, OS boot is excluded, and this is bounded normal library execution. OS integration is a pinned carrier; the reusable runtime retains no seL4 dependency.
 
+### RL-076 / BP-RPC-003 — Repeated requests with equivalent worker reuse
+
+- **Status:** approved comparison under implementation; no persistent-worker performance claim accepted yet.
+- **Question:** how much recurring RPC benefit remains when caller, isolated worker, library state and mapped buffers survive across complete requests, with startup and cleanup still charged to total and amortized cost?
+- **Predeclared experiment:** preserve RL-075's archive unchanged. The same NASA prefixes, unchanged zlib and direct/narrow-IPC/hardware/wide-IPC profiles run sequences of one or eight complete requests. Each request resets the decompression stream, decodes/parses the entire input and generates/verifies the independent JSON report. Initialize once before the sequence and finalize once after it, equally for both isolated transports. New one-request sequences bridge the new instrumentation to the retained fresh-worker results. Four same-code trial images rotate mode order and alternate one/eight-request group order; measure every request, whole sequence, startup/cleanup and total divided by actual completed requests. Memory-resident input and OS-boot exclusions remain unchanged.
+- **Expected beforehand:** reuse should amortize lifecycle costs for both transports; hardware's complete-request advantage may increase, remain small or disappear. First-request cache/allocation effects and the known first-caller order effect must remain visible. No favorable larger gain is assumed.
+- **Semantics/limits:** one owner, sequential bounded requests, no concurrency/blocking/nesting/cross-domain callbacks; identical address-space isolation and buffer policies for each reuse comparison. The private zlib arena should plateau after first decode; check allocation usage and exact call counts, and retain every report rather than timing a bare repeated gate.
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration

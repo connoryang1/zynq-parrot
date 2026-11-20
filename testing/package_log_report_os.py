@@ -13,9 +13,11 @@ parser.add_argument('--carrier',type=Path,default=Path('/dev/shm/prpc-applicatio
 parser.add_argument('--checkout',type=Path,default=Path('/dev/shm/prpc-application-sel4'))
 parser.add_argument('--build',type=Path,default=Path('/dev/shm/prpc-application-build'))
 parser.add_argument('--package',type=Path,default=Path('/dev/shm/prpc-application-package'))
+parser.add_argument('--output',type=Path,help='fresh evidence path; never overwrite accepted images')
+parser.add_argument('--persistent',action='store_true')
 parser.add_argument('--firmware-prefix',default='/home/coyang/zynq-parrot-sel4-integration/artifacts/opensbi-tools/bin/riscv64-opensbi-')
 args=parser.parse_args();root=Path(__file__).resolve().parents[1]
-out=root/'logs/protected-library-application-20261120';out.mkdir(exist_ok=True)
+out=args.output or root/'logs/protected-library-application-20261120';out.mkdir(parents=True,exist_ok=True)
 prefix=Path('/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-')
 server=args.build/'apps/sel4test-driver/sel4test-tests/sel4-rpc-server'
 dis=subprocess.check_output([str(prefix)+'objdump','-d',str(server)],text=True)
@@ -58,7 +60,8 @@ for trial in range(4):
 manifest={'source_checkpoint':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
     'carrier_checkpoint':'a0d6756c0fd81f1b4f6b0ff9c714be24e20dc727','trial_order_address':hex(address),
     'firmware_sha256':hashlib.sha256(data).hexdigest(),'images':images,'timing':'root before caller process setup through caller teardown; report publication in memory; printing afterwards',
-    'excluded':'OS/firmware boot and external input I/O','cases':12,'trials':4,
+    'excluded':'OS/firmware boot and external input I/O','cases':24 if args.persistent else 12,'trials':4,
+    'persistent':args.persistent,'requests_per_sequence':[1,8] if args.persistent else [1],
     'profiles':{'direct':{'input':1024,'output':2048},'ipc-narrow':{'input':1024,'output':2048},
                 'hardware':{'input':1024,'output':2048},'ipc-wide':{'input':8192,'output':32768}}}
 (out/'images.json').write_text(json.dumps(manifest,indent=2)+'\n')

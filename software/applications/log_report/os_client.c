@@ -67,7 +67,7 @@ static int direct(void *cookie,const prpc_call *request,prpc_result *result)
     memset(server->context.scratch.base,0,server->context.scratch.used);
     server->context.scratch.used=0;return 0;
 }
-static int application(env_t env,unsigned fixture,unsigned mode)
+static int application(env_t env,unsigned fixture,unsigned mode,unsigned requests)
 {
     test_init_data_t *input=env->simple.data;
     const log_fixture selected={.compressed=(const void *)input->app_input,
@@ -75,6 +75,7 @@ static int application(env_t env,unsigned fixture,unsigned mode)
         .expected=input->app_expected};
     prpc_app_os_result *stats=&input->app_result;
     memset(stats,0,sizeof(*stats));stats->fixture=fixture;stats->mode=mode;
+    test_assert(requests==1||requests==LOG_REPORT_REPEATS);stats->requests=requests;
     software_calls=hardware_calls=0;
     const uint64_t begin=cycles();
     sel4utils_process_t worker={0};vka_object_t control={0},endpoint={0};
@@ -134,8 +135,20 @@ static int application(env_t env,unsigned fixture,unsigned mode)
     else prpc_dispatch(&local,&lifecycle);
     test_eq(lifecycle.status,0);test_eq(lifecycle.service_status,0);
     uint64_t initialized=cycles();
-    test_eq(log_report_run(&client,&selected,mode==3?8192:1024,
-        mode==3?32768:2048,&workspace,stats->report,sizeof(stats->report)),0);
+    uint64_t call_count=2; /* INIT and CLOSE surround the entire sequence. */
+    for(unsigned request=0;request<requests;request++){
+        uint64_t request_started=cycles();
+        test_eq(log_report_run(&client,&selected,mode==3?8192:1024,
+            mode==3?32768:2048,&workspace,stats->reports[request],sizeof(stats->reports[request])),0);
+        test_assert(!strcmp(stats->reports[request],selected.expected));
+        stats->request_calls[request]=workspace.calls;
+        stats->arena_used[request]=workspace.persistent_used;
+        test_assert(stats->arena_used[request]>0);
+        test_eq(stats->arena_used[request],stats->arena_used[0]);
+        stats->verified++;
+        stats->request_cycles[request]=cycles()-request_started;
+        call_count+=workspace.calls;
+    }
     uint64_t processed=cycles();
     memset(&lifecycle,0,sizeof(prpc_header));lifecycle.abi=PRPC_WIRE_ABI;lifecycle.kind=PRPC_CLOSE;
     if(mode)test_eq(prpc_blackparrot_exchange(&binding,&lifecycle),0);
@@ -163,16 +176,21 @@ static int application(env_t env,unsigned fixture,unsigned mode)
     uint64_t finished=cycles();
     stats->setup=prepared-begin;stats->init=initialized-prepared;stats->run=processed-initialized;
     stats->fini=finalized-processed;stats->cleanup=finished-finalized;stats->body=finished-begin;
-    stats->calls=workspace.calls+2;stats->software_calls=software_calls;stats->hardware_calls=hardware_calls;
-    test_assert(!strcmp(stats->report,selected.expected));
+    stats->calls=call_count;stats->software_calls=software_calls;stats->hardware_calls=hardware_calls;
     if(mode)test_eq(stats->calls,software_calls+hardware_calls);
     stats->magic=PRPC_APP_RESULT_MAGIC;return sel4test_get_result();
 }
-#define APP_TEST(name,index,mode) static int name(env_t env){return application(env,index,mode);} \
+#define APP_TEST(name,index,mode,count) static int name(env_t env){return application(env,index,mode,count);} \
     DEFINE_TEST(name,"Complete isolated-library access-log report",name,true)
-APP_TEST(PRPCLOG00A,0,0); APP_TEST(PRPCLOG00B,1,0); APP_TEST(PRPCLOG00C,2,0);
-APP_TEST(PRPCLOG01A,0,1); APP_TEST(PRPCLOG01B,1,1); APP_TEST(PRPCLOG01C,2,1);
+APP_TEST(PRPCLOG00A,0,0,1); APP_TEST(PRPCLOG00B,1,0,1); APP_TEST(PRPCLOG00C,2,0,1);
+APP_TEST(PRPCLOG01A,0,1,1); APP_TEST(PRPCLOG01B,1,1,1); APP_TEST(PRPCLOG01C,2,1,1);
 #ifdef CONFIG_PLAT_BLACKPARROT
-APP_TEST(PRPCLOG02A,0,2); APP_TEST(PRPCLOG02B,1,2); APP_TEST(PRPCLOG02C,2,2);
+APP_TEST(PRPCLOG02A,0,2,1); APP_TEST(PRPCLOG02B,1,2,1); APP_TEST(PRPCLOG02C,2,2,1);
 #endif
-APP_TEST(PRPCLOG03A,0,3); APP_TEST(PRPCLOG03B,1,3); APP_TEST(PRPCLOG03C,2,3);
+APP_TEST(PRPCLOG03A,0,3,1); APP_TEST(PRPCLOG03B,1,3,1); APP_TEST(PRPCLOG03C,2,3,1);
+APP_TEST(PRPCLOG10A,0,0,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG10B,1,0,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG10C,2,0,LOG_REPORT_REPEATS);
+APP_TEST(PRPCLOG11A,0,1,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG11B,1,1,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG11C,2,1,LOG_REPORT_REPEATS);
+#ifdef CONFIG_PLAT_BLACKPARROT
+APP_TEST(PRPCLOG12A,0,2,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG12B,1,2,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG12C,2,2,LOG_REPORT_REPEATS);
+#endif
+APP_TEST(PRPCLOG13A,0,3,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG13B,1,3,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG13C,2,3,LOG_REPORT_REPEATS);

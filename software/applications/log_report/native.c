@@ -29,12 +29,17 @@ static int direct(void *cookie,const prpc_call *request,prpc_result *result)
 }
 int main(int argc,char **argv)
 {
-    assert(argc==3);
+    assert(argc==3||argc==4);
+    unsigned requests=argc==4&&!strcmp(argv[3],"8")?LOG_REPORT_REPEATS:1;
+    assert(argc==3||!strcmp(argv[3],"1")||!strcmp(argv[3],"8"));
     void *object=dlopen(argv[2],RTLD_NOW|RTLD_LOCAL);assert(object);
     const prpc_plugin *plugin=dlsym(object,"prpc_plugin_v1");assert(plugin);
     const char *names[]={"function-narrow","process-narrow","process-wide"};
     for(size_t i=0;i<log_fixture_count;i++)for(unsigned mode=0;mode<3;mode++){
-        char report[512];prpc_client client;prpc_process *process=NULL;
+        char reports[LOG_REPORT_REPEATS][LOG_REPORT_TEXT_MAX];
+        uint64_t request_cycles[LOG_REPORT_REPEATS],request_calls[LOG_REPORT_REPEATS];
+        uint64_t arena_used[LOG_REPORT_REPEATS],calls=0;
+        prpc_client client;prpc_process *process=NULL;
         prpc_server server={.plugin=plugin,.context={.persistent={persistent,sizeof(persistent),0},
             .scratch={scratch,sizeof(scratch),0}}};
         uint64_t begin=now();
@@ -47,18 +52,30 @@ int main(int argc,char **argv)
             client=prpc_process_client(process);
         }
         uint64_t initialized=now();
-        assert(!log_report_run(&client,&log_fixtures[i],mode==2?8192:1024,
-            mode==2?32768:2048,&workspace,report,sizeof(report)));
+        for(unsigned request=0;request<requests;request++){
+            uint64_t request_started=now();
+            assert(!log_report_run(&client,&log_fixtures[i],mode==2?8192:1024,
+                mode==2?32768:2048,&workspace,reports[request],sizeof(reports[request])));
+            assert(!strcmp(reports[request],log_fixtures[i].expected));
+            request_calls[request]=workspace.calls;arena_used[request]=workspace.persistent_used;
+            request_cycles[request]=now()-request_started;calls+=workspace.calls;
+        }
         uint64_t processed=now();
         if(process)assert(!prpc_process_close(process));
         else{prpc_packet close={.abi=PRPC_WIRE_ABI,.kind=PRPC_CLOSE};prpc_dispatch(&server,&close);}
         uint64_t finished=now();
-        assert(!strcmp(report,log_fixtures[i].expected));
         printf("PRPC_APP_NATIVE case=%s path=%s raw=%zu compressed=%zu calls=%" PRIu64
+            " requests=%u verified=%u"
             " startup_ns=%" PRIu64 " run_ns=%" PRIu64 " cleanup_ns=%" PRIu64 " total_ns=%" PRIu64 "\n",
             log_fixtures[i].name,names[mode],log_fixtures[i].original_size,log_fixtures[i].compressed_size,
-            workspace.calls,initialized-begin,processed-initialized,finished-processed,finished-begin);
-        printf("PRPC_APP_REPORT %s\n",report);
+            calls,requests,requests,initialized-begin,processed-initialized,finished-processed,finished-begin);
+        printf("PRPC_APP_REPORT %s\n",reports[requests-1]);
+        for(unsigned request=0;request<requests;request++){
+            assert(arena_used[request]==arena_used[0]&&arena_used[request]>0);
+            printf("PRPC_APP_NATIVE_REQUEST index=%u cycles_ns=%" PRIu64 " calls=%" PRIu64 " arena=%" PRIu64 "\n",
+                request,request_cycles[request],request_calls[request],arena_used[request]);
+            printf("PRPC_APP_REQUEST_REPORT index=%u %s\n",request,reports[request]);
+        }
     }
     dlclose(object);puts("PASS complete access-log reports: direct, process narrow and process wide");
 }

@@ -105,9 +105,10 @@ with open(state['lock'],'rb') as reservation:
         recover('initial')
         run(control,'control-before')
         raw=run(item['nbf'],'application',shutdown=True)
-        rows=check(raw,args.trial,True)
+        rows=check(raw,args.trial,True,manifest.get('persistent',False))
         (args.output/'application.json').write_text(json.dumps(rows,indent=2)+'\n')
-        state['accepted_jobs']=len(rows);save()
+        state['accepted_jobs']=len(rows)
+        state['accepted_requests']=sum(row['phase'].get('requests',1) for row in rows);save()
         # The OS finishes through SBI shutdown. Recover under this same lease
         # even after a passing application, then prove the board control works.
         recover('final');needs_recovery=False

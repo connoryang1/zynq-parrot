@@ -6,6 +6,8 @@ include Makefile.runtime
 APP_SOURCES = applications/log_report/log_report.c applications/log_report/fixtures.c applications/log_report/native.c
 $(BUILD)/log-report: $(CORE) runtime/prpc_process.c $(APP_SOURCES) applications/log_report/log_report.h $(HEADERS) | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) $(INC) -Iapplications/log_report -rdynamic $(CORE) runtime/prpc_process.c $(APP_SOURCES) -ldl -o $@
-.PHONY: check-application
+.PHONY: check-application check-application-reuse
 check-application: $(BUILD)/log-report $(BUILD)/prpc-worker $(BUILD)/zlib-plugin.so
 	$(BUILD)/log-report $(BUILD)/prpc-worker $(BUILD)/zlib-plugin.so
+check-application-reuse: $(BUILD)/log-report $(BUILD)/prpc-worker $(BUILD)/zlib-plugin.so
+	$(BUILD)/log-report $(BUILD)/prpc-worker $(BUILD)/zlib-plugin.so 8
