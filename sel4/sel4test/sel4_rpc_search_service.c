@@ -35,6 +35,14 @@ protected_rpc_status_t sel4_rpc_bounded_search_service(
         && request->words[3] == SEL4_RPC_FAULT_NEEDLE) {
         __asm__ volatile(".word 0" : : : "memory");
     }
+    if (request != NULL && request->length == 4
+        && request->words[3] == SEL4_RPC_FAULT_OUTSIDE_USER_NEEDLE) {
+        /* Diagnostic fault PCs are not entry addresses. Jump into the
+         * negative Sv39 half to require an instruction fault outside the
+         * admitted positive-user range, then authenticated kernel cleanup. */
+        const uintptr_t target = UINT64_C(0xffffffc000000000);
+        __asm__ volatile("jalr zero, 0(%0)" : : "r"(target) : "memory");
+    }
 #endif
     const uint64_t service_entry_cycles = search_read_cycles();
     protected_rpc_buffer_ref_t ref;

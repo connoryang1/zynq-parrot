@@ -7,6 +7,7 @@
 #define SEL4_RPC_SEARCH_NEEDLE 'z'
 #define SEL4_RPC_SEARCH_CALLER_BADGE UINT64_C(0x5e1a)
 #define SEL4_RPC_FAULT_NEEDLE UINT64_C(0xfe)
+#define SEL4_RPC_FAULT_OUTSIDE_USER_NEEDLE UINT64_C(0xfd)
 #ifdef SEL4_RPC_SMOKE
 #define SEL4_RPC_SEARCH_WARMUP_CALLS 0u
 #define SEL4_RPC_SEARCH_MEASURED_CALLS 2u
@@ -22,6 +23,13 @@
 #define SEL4_RPC_SEARCH_HIERARCHY_COLD_CALLS 64u
 #define SEL4_RPC_SEARCH_FALLBACK_CALLS 8u
 #endif
+#if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
+/* One untimed ordinary service operation checks expiry of a live hardware
+ * lease. It is outside every benchmark loop and absent from QEMU/fault runs. */
+#define SEL4_RPC_SEARCH_SCHEDULING_SOFTWARE_REQUESTS 1u
+#else
+#define SEL4_RPC_SEARCH_SCHEDULING_SOFTWARE_REQUESTS 0u
+#endif
 #ifdef SEL4_RPC_FAULT_INJECTION
 #define SEL4_RPC_SEARCH_NOTIFICATION_REQUESTS 0u
 #define SEL4_RPC_SEARCH_SOFTWARE_REQUESTS 0u
@@ -36,7 +44,8 @@
      + SEL4_RPC_SEARCH_DISTRIBUTION_CALLS \
      + SEL4_RPC_SEARCH_L1D_COLD_CALLS \
      + SEL4_RPC_SEARCH_HIERARCHY_COLD_CALLS \
-     + SEL4_RPC_SEARCH_FALLBACK_CALLS)
+     + SEL4_RPC_SEARCH_FALLBACK_CALLS \
+     + SEL4_RPC_SEARCH_SCHEDULING_SOFTWARE_REQUESTS)
 #endif
 
 /* Notifications carry only a badge, so the comparison transport uses this

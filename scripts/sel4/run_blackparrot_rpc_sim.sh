@@ -17,6 +17,8 @@ timeout_s=${BSG_TRACE_TIMEOUT_S:-14400}
 allow_concurrent=${BLACKPARROT_ALLOW_CONCURRENT_SIM:-0}
 smoke=${SEL4_RPC_SMOKE:-0}
 fault_injection=${SEL4_RPC_FAULT_INJECTION:-0}
+scheduling=${SEL4_RPC_SCHEDULING:-0}
+fault_lifecycle=${SEL4_RPC_FAULT_LIFECYCLE:-0}
 marker='Test SEL4IPCRPC0002 passed'
 failure_markers=(
     'Test SEL4IPCRPC0002 failed'
@@ -96,6 +98,12 @@ if grep -Fq "$marker" "$output"; then
     fi
     if [[ "$fault_injection" == 1 ]]; then
         checker_args+=(--fault-injection)
+    fi
+    if [[ "$scheduling" == 1 ]]; then
+        checker_args+=(--scheduling)
+    fi
+    if [[ "$fault_lifecycle" == 1 ]]; then
+        checker_args+=(--fault-lifecycle)
     fi
     "$result_checker" "${checker_args[@]}" "$output"
     exit 0

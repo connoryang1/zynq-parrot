@@ -70,6 +70,42 @@ class Sel4RpcRunnerTests(unittest.TestCase):
         self.assertIn("simulator is already running", result.stdout)
         self.assertEqual(output.read_text(), "preserve me\n")
 
+    def test_scheduling_gate_requires_one_complete_marker(self):
+        marker = ("SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified "
+                  "tcb-control=verified cap-delete=verified rebind=verified")
+        model = self.model.read_text()
+        environment = self.environment(1)
+        environment["SEL4_RPC_SCHEDULING"] = "1"
+        for count in (0, 1, 2):
+            with self.subTest(marker_count=count):
+                self.model.write_text(model + ("echo '" + marker + "'\n") * count)
+                result = subprocess.run(
+                    [str(RUNNER), str(self.image), str(self.work / "scheduling.log")],
+                    env=environment, text=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10,
+                )
+                self.assertEqual(result.returncode == 0, count == 1, result.stdout)
+
+    def test_fault_lifecycle_checker_requires_both_markers(self):
+        base = (
+            "SEL4_RPC_REGION_GUARD physical-mismatch=denied write-escalation=denied runtime-state=denied\n"
+            "SEL4_RPC_FAULT_RECOVERY caller=server-fault retry=revoked record=consumed rebind=verified\n"
+            "Test SEL4IPCRPC0002 passed\n"
+        )
+        scheduled = "SEL4_RPC_FAULT_SCHEDULING sibling=denied cleanup=verified rebind=verified\n"
+        pc = "SEL4_RPC_FAULT_PC outside-user=verified cleanup=verified rebind=verified\n"
+        checker = ROOT / "scripts/sel4/check_blackparrot_rpc_result.sh"
+        log = self.work / "fault.log"
+        for first, second in ((0, 0), (1, 0), (0, 1), (1, 1), (2, 1), (1, 2)):
+            with self.subTest(scheduled=first, fault_pc=second):
+                log.write_text(base + scheduled * first + pc * second)
+                result = subprocess.run(
+                    [str(checker), "--fault-injection", "--fault-lifecycle", str(log)],
+                    text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                )
+                self.assertEqual(result.returncode == 0, first == second == 1,
+                                 result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

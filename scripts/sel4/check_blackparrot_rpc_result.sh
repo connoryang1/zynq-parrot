@@ -7,8 +7,10 @@ physical=0
 shared_buffer=0
 components=0
 lifecycle=0
+scheduling=0
 smoke=0
 fault_injection=0
+fault_lifecycle=0
 caller_badge_expected=
 while (($# > 1)); do
     case $1 in
@@ -16,8 +18,10 @@ while (($# > 1)); do
         --shared-buffer) shared_buffer=1 ;;
         --components) components=1 ;;
         --lifecycle) lifecycle=1 ;;
+        --scheduling) scheduling=1 ;;
         --smoke) smoke=1 ;;
         --fault-injection) fault_injection=1 ;;
+        --fault-lifecycle) fault_lifecycle=1 ;;
         --caller-badge)
             (($# >= 3)) || break
             caller_badge_expected=$2
@@ -28,13 +32,21 @@ while (($# > 1)); do
     shift
 done
 if (($# != 1)); then
-    echo "usage: $0 [--physical] [--shared-buffer] [--components] [--lifecycle] [--smoke] [--fault-injection] [--caller-badge DECIMAL] OUTPUT.log" >&2
+    echo "usage: $0 [--physical] [--shared-buffer] [--components] [--lifecycle] [--scheduling] [--smoke] [--fault-injection] [--fault-lifecycle] [--caller-badge DECIMAL] OUTPUT.log" >&2
     exit 2
 fi
 if [[ -n $caller_badge_expected ]] \
    && { [[ ! $caller_badge_expected =~ ^[0-9]+$ ]] \
         || ((caller_badge_expected == 0)); }; then
     echo "caller badge must be a nonzero decimal integer" >&2
+    exit 2
+fi
+if ((scheduling && fault_injection)); then
+    echo "--scheduling requires the normal service gate, not the fault-only image" >&2
+    exit 2
+fi
+if ((fault_lifecycle && !fault_injection)); then
+    echo "--fault-lifecycle requires --fault-injection" >&2
     exit 2
 fi
 
@@ -87,7 +99,10 @@ notification_components_count=0
 timebase_count=0
 caller_badge_count=0
 lifecycle_count=0
+scheduling_count=0
 fault_recovery_count=0
+fault_scheduling_count=0
+fault_pc_count=0
 
 while IFS= read -r line; do
     # A UART or nested PTY may preserve CRLF as either CRLF or CRCRLF.  Strip
@@ -305,8 +320,14 @@ while IFS= read -r line; do
         && hierarchy_state_count=$((hierarchy_state_count + 1))
     [[ $line == "SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified rebind=verified" ]] \
         && lifecycle_count=$((lifecycle_count + 1))
+    [[ $line == "SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified tcb-control=verified cap-delete=verified rebind=verified" ]] \
+        && scheduling_count=$((scheduling_count + 1))
     [[ $line == "SEL4_RPC_FAULT_RECOVERY caller=server-fault retry=revoked record=consumed rebind=verified" ]] \
         && fault_recovery_count=$((fault_recovery_count + 1))
+    [[ $line == "SEL4_RPC_FAULT_SCHEDULING sibling=denied cleanup=verified rebind=verified" ]] \
+        && fault_scheduling_count=$((fault_scheduling_count + 1))
+    [[ $line == "SEL4_RPC_FAULT_PC outside-user=verified cleanup=verified rebind=verified" ]] \
+        && fault_pc_count=$((fault_pc_count + 1))
 done < "$log"
 
 if ((sel4_failure_count != 0)); then
@@ -319,6 +340,11 @@ if ((fault_injection)); then
         echo "invalid protected RPC fault-only evidence: markers=$marker_count fault_rows=$fault_recovery_count guard_rows=$guard_count" >&2
         exit 1
     fi
+    if ((fault_lifecycle)) \
+       && ((fault_scheduling_count != 1 || fault_pc_count != 1)); then
+        echo "invalid fault lifecycle evidence: scheduling_rows=$fault_scheduling_count pc_rows=$fault_pc_count" >&2
+        exit 1
+    fi
     if ((physical)) \
        && ((core_pass_count != 1 || bsg_pass_count != 1
             || bsg_fail_count != 0)); then
@@ -326,6 +352,9 @@ if ((fault_injection)); then
         exit 1
     fi
     echo 'accepted seL4 RPC fault gate: server fault, terminal retry, record consumption, and rebind verified'
+    if ((fault_lifecycle)); then
+        echo 'fault lifecycle: scheduled cleanup and outside-user fault PC recovery verified'
+    fi
     exit 0
 fi
 if ((marker_count != 1 || hardware_count != 1 || software_count != 1)); then
@@ -475,6 +504,10 @@ if ((lifecycle)) && ((lifecycle_count != 1)); then
     echo "invalid lifecycle evidence: rows=$lifecycle_count" >&2
     exit 1
 fi
+if ((scheduling)) && ((scheduling_count != 1)); then
+    echo "invalid scheduling evidence: rows=$scheduling_count" >&2
+    exit 1
+fi
 if ((fault_injection)) && ((fault_recovery_count != 1)); then
     echo "invalid protected RPC fault-recovery evidence: rows=$fault_recovery_count" >&2
     exit 1
@@ -488,6 +521,9 @@ if [[ -n $caller_badge_expected ]]; then
 fi
 if ((lifecycle)); then
     echo 'lifecycle revocation: map revoke, stale token rejection, and rebind verified'
+fi
+if ((scheduling)); then
+    echo 'scheduling lease: sibling denied, software/control/cap expiry, and fresh rebind verified'
 fi
 if ((fault_injection)); then
     echo 'fault recovery: server fault, terminal retry, record consumption, and rebind verified'

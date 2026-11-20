@@ -16,6 +16,7 @@
 #include "protected_rpc_runtime.h"
 #include "sel4_rpc_search_service.h"
 #ifdef CONFIG_PLAT_BLACKPARROT
+#include "blackparrot_rpc_abi.h"
 #include "protected_rpc_blackparrot.h"
 #endif
 #include "../helpers.h"
@@ -256,6 +257,33 @@ static void destroy_rpc_server(env_t env, sel4utils_process_t *server,
 }
 
 #ifdef CONFIG_PLAT_BLACKPARROT
+/* Deliberately bypass the caller runtime: a same-VSpace TCB must not gain
+ * authority from either the token or the shared SATP. A zero-word request is
+ * admissible to the transport; unauthorized entry would return COMPLETED
+ * with the dispatcher's invalid-request status, rather than REVOKED. */
+static int scheduling_sibling_probe(seL4_Word trigger, seL4_Word unused1,
+                                     seL4_Word unused2, seL4_Word unused3)
+{
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+    (void)seL4_Recv((seL4_CPtr)trigger, NULL);
+    const seL4_Word token = seL4_GetMR(0);
+    register seL4_Word a0 __asm__("a0") = 0;
+    register seL4_Word a1 __asm__("a1") = 0;
+    register seL4_Word a2 __asm__("a2") = 0;
+    register seL4_Word a3 __asm__("a3") = 0;
+    register seL4_Word a4 __asm__("a4") = token;
+    register seL4_Word a5 __asm__("a5") = 0;
+    __asm__ volatile("csrrw a4, 0x808, a4"
+                     : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3),
+                       "+r"(a4), "+r"(a5)
+                     : : "memory");
+    seL4_SetMR(0, a4);
+    seL4_Reply(seL4_MessageInfo_new(0, 0, 0, 1));
+    return 0;
+}
+
 static int same_vspace_receiver(seL4_Word endpoint, seL4_Word unused1,
                                 seL4_Word unused2, seL4_Word unused3)
 {
@@ -742,11 +770,58 @@ static int test_blackparrot_hardware_binding(env_t env)
     printf("SEL4_RPC_REGION_GUARD physical-mismatch=denied "
            "write-escalation=denied runtime-state=denied\n");
 
+    /* Allocate and park all probe objects before BIND. Creating helper stacks
+     * or mappings while bound would revoke independently of scheduling. */
+    vka_object_t scheduling_trigger = {0};
+    error = vka_alloc_endpoint(&env->vka, &scheduling_trigger);
+    test_eq(error, 0);
+    if (error != 0) {
+        destroy_rpc_server(env, &server, shadow_stack, shared_base,
+                           mailbox_base, &control_endpoint);
+        return sel4test_get_result();
+    }
+#ifndef SEL4_RPC_FAULT_INJECTION
+    cspacepath_t deletion_probe_path;
+    error = vka_cspace_alloc_path(&env->vka, &deletion_probe_path);
+    test_eq(error, 0);
+    if (error != 0) {
+        vka_free_object(&env->vka, &scheduling_trigger);
+        destroy_rpc_server(env, &server, shadow_stack, shared_base,
+                           mailbox_base, &control_endpoint);
+        return sel4test_get_result();
+    }
+    error = vka_cnode_copy(&deletion_probe_path, &caller_endpoint_path,
+                           seL4_AllRights);
+    test_eq(error, 0);
+    if (error != 0) {
+        vka_cspace_free_path(&env->vka, deletion_probe_path);
+        vka_free_object(&env->vka, &scheduling_trigger);
+        destroy_rpc_server(env, &server, shadow_stack, shared_base,
+                           mailbox_base, &control_endpoint);
+        return sel4test_get_result();
+    }
+#endif
+    helper_thread_t scheduling_sibling;
+    create_helper_thread(env, &scheduling_sibling);
+    set_helper_priority(env, &scheduling_sibling, OUR_PRIO);
+    start_helper(env, &scheduling_sibling, (helper_fn_t)scheduling_sibling_probe,
+                 scheduling_trigger.cptr, 0, 0, 0);
+    seL4_Yield(); /* sibling is now blocked on its separate trigger endpoint */
+
     protected_rpc_status_t bind_status = protected_rpc_blackparrot_bind(
         rpc_endpoint, &binding);
+    /* Save the kernel result before diagnostics or another syscall can use
+     * the IPC buffer. Only this adversarial test exports the private token. */
+    const seL4_Word scheduling_token = seL4_GetMR(0);
     test_eq(bind_status, PROTECTED_RPC_OK);
     if (bind_status != PROTECTED_RPC_OK) {
         /* A rejected bind cannot produce meaningful forced-hardware results. */
+        cleanup_helper(env, &scheduling_sibling);
+#ifndef SEL4_RPC_FAULT_INJECTION
+        test_eq(vka_cnode_delete(&deletion_probe_path), 0);
+        vka_cspace_free_path(&env->vka, deletion_probe_path);
+#endif
+        vka_free_object(&env->vka, &scheduling_trigger);
         destroy_rpc_server(env, &server, shadow_stack, shared_base,
                            mailbox_base,
                            &control_endpoint);
@@ -759,12 +834,47 @@ static int test_blackparrot_hardware_binding(env_t env)
     };
 #ifdef SEL4_RPC_FAULT_INJECTION
     /* A synchronous server fault is a committed failure: the caller resumes
-     * once, retry cannot enter the quarantined generation, and UNBIND makes
-     * the kernel authenticate and consume its privileged fault record before
-     * revocation.  The ordinary server TCB remains blocked on the endpoint,
-     * so a fresh generation can safely bind and complete a normal request. */
+     * once and retry cannot enter the quarantined generation. Switching to
+     * the sibling must make the kernel consume the authenticated fault record
+     * and revoke before another TCB can run. The runtime must recover even
+     * though its later UNBIND therefore has no kernel slot left to reap. */
     protected_rpc_message_t fault_request = request;
     fault_request.words[3] = SEL4_RPC_FAULT_NEEDLE;
+    test_eq(protected_rpc_call(
+                rpc_endpoint, &fault_request, &hardware, &result),
+            PROTECTED_RPC_SERVER_FAULT);
+    test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+    test_eq(result.reply.length, 0);
+    test_eq(protected_rpc_call(
+                rpc_endpoint, &fault_request, &hardware, &result),
+            PROTECTED_RPC_REVOKED);
+    test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+    test_eq(result.reply.length, 0);
+    seL4_SetMR(0, scheduling_token);
+    seL4_MessageInfo_t fault_probe_reply = seL4_Call(
+        scheduling_trigger.cptr, seL4_MessageInfo_new(0, 0, 0, 1));
+    test_eq(seL4_MessageInfo_get_label(fault_probe_reply), 0);
+    test_eq(seL4_MessageInfo_get_length(fault_probe_reply), 1);
+    test_eq(seL4_GetMR(0), BP_RPC_OUTCOME_REVOKED);
+    test_eq(wait_for_helper(&scheduling_sibling), 0);
+    cleanup_helper(env, &scheduling_sibling);
+    vka_free_object(&env->vka, &scheduling_trigger);
+    test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint),
+            PROTECTED_RPC_DENIED);
+    test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+            PROTECTED_RPC_OK);
+    test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
+            PROTECTED_RPC_OK);
+    test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+    test_eq(result.reply.length, 4);
+    test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
+    test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
+    printf("SEL4_RPC_FAULT_SCHEDULING sibling=denied cleanup=verified "
+           "rebind=verified\n");
+
+    /* The privileged snapshot's PC may itself be outside the range admitted
+     * for initial user entry. It must still be consumable during teardown. */
+    fault_request.words[3] = SEL4_RPC_FAULT_OUTSIDE_USER_NEEDLE;
     test_eq(protected_rpc_call(
                 rpc_endpoint, &fault_request, &hardware, &result),
             PROTECTED_RPC_SERVER_FAULT);
@@ -785,6 +895,8 @@ static int test_blackparrot_hardware_binding(env_t env)
     test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
     test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
     test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+    printf("SEL4_RPC_FAULT_PC outside-user=verified cleanup=verified "
+           "rebind=verified\n");
     printf("SEL4_RPC_FAULT_RECOVERY caller=server-fault retry=revoked "
            "record=consumed rebind=verified\n");
     destroy_rpc_server(env, &server, shadow_stack, shared_base, mailbox_base,
@@ -805,6 +917,12 @@ static int test_blackparrot_hardware_binding(env_t env)
              * a transport failure into hundreds of slow serial assertions. */
             test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint),
                     PROTECTED_RPC_OK);
+#ifndef SEL4_RPC_FAULT_INJECTION
+            cleanup_helper(env, &scheduling_sibling);
+            test_eq(vka_cnode_delete(&deletion_probe_path), 0);
+            vka_cspace_free_path(&env->vka, deletion_probe_path);
+            vka_free_object(&env->vka, &scheduling_trigger);
+#endif
             destroy_rpc_server(env, &server, shadow_stack, shared_base,
                                mailbox_base,
                                &control_endpoint);
@@ -856,6 +974,57 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
         test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
     }
+
+#ifndef SEL4_RPC_FAULT_INJECTION
+    /* All scheduling/lifecycle probes are untimed and follow every hardware
+     * sample. Each revocation must reject the old generation before a fresh
+     * BIND and complete normal bounded-search operation can succeed. */
+    for (unsigned probe = 0; probe < 4; probe++) {
+        if (probe == 0) {
+            seL4_SetMR(0, scheduling_token);
+            seL4_MessageInfo_t probe_reply = seL4_Call(
+                scheduling_trigger.cptr, seL4_MessageInfo_new(0, 0, 0, 1));
+            test_eq(seL4_MessageInfo_get_label(probe_reply), 0);
+            test_eq(seL4_MessageInfo_get_length(probe_reply), 1);
+            test_eq(seL4_GetMR(0), BP_RPC_OUTCOME_REVOKED);
+        } else if (probe == 1) {
+            test_eq(protected_rpc_call(rpc_endpoint, &request, &software,
+                                       &result), PROTECTED_RPC_OK);
+            test_eq(result.path, PROTECTED_RPC_PATH_SOFTWARE);
+            test_eq(result.reply.length, 4);
+            test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
+            test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
+        } else if (probe == 2) {
+            seL4_UserContext registers = {0};
+            test_eq(seL4_TCB_ReadRegisters(server.thread.tcb.cptr, false,
+                                           0, 1, &registers), seL4_NoError);
+        } else {
+            /* Other endpoint copies remain live, so this is nonfinal cap
+             * deletion rather than endpoint destruction. */
+            test_eq(vka_cnode_delete(&deletion_probe_path), seL4_NoError);
+            vka_cspace_free_path(&env->vka, deletion_probe_path);
+        }
+        test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
+                PROTECTED_RPC_REVOKED);
+        test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+        test_eq(result.reply.length, 0);
+        if (probe == 0) {
+            test_eq(wait_for_helper(&scheduling_sibling), 0);
+            cleanup_helper(env, &scheduling_sibling);
+            vka_free_object(&env->vka, &scheduling_trigger);
+        }
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                PROTECTED_RPC_OK);
+        test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
+                PROTECTED_RPC_OK);
+        test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+        test_eq(result.reply.length, 4);
+        test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
+        test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
+    }
+    printf("SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified "
+           "tcb-control=verified cap-delete=verified rebind=verified\n");
+#endif
 
     /* Mapping any page into a bound VSpace must synchronously revoke before
      * the mapping becomes visible.  The first stale-token call reports that
