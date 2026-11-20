@@ -1,0 +1,208 @@
+make: Entering directory '/home/coyang/zynq-parrot-runtime/software'
+mkdir -p /tmp/prpc-persistent-sanitize
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -DPRPC_DATA_SIZE=65536 -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude -Iapplications/log_report -rdynamic runtime/prpc.c runtime/prpc_process.c applications/log_report/log_report.c applications/log_report/fixtures.c applications/log_report/native.c -ldl -o /tmp/prpc-persistent-sanitize/log-report
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -DPRPC_DATA_SIZE=65536 -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude -rdynamic runtime/prpc.c runtime/prpc_worker.c -ldl -o /tmp/prpc-persistent-sanitize/prpc-worker
+cc -std=c11 -Wall -O1 -g -DPRPC_DATA_SIZE=65536 -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude -DZ_SOLO -DNO_GZIP -DHAVE_MEMCPY -include string.h -shared -fPIC examples/libraries/zlib_plugin.c vendor/zlib/inflate.c vendor/zlib/inftrees.c vendor/zlib/inffast.c vendor/zlib/zutil.c vendor/zlib/adler32.c -o /tmp/prpc-persistent-sanitize/zlib-plugin.so
+/tmp/prpc-persistent-sanitize/log-report /tmp/prpc-persistent-sanitize/prpc-worker /tmp/prpc-persistent-sanitize/zlib-plugin.so
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=function-narrow raw=65459 compressed=7223 calls=33 requests=1 verified=1 startup_ns=134934 run_ns=2312025 cleanup_ns=27099 total_ns=2474058
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=2270959 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=process-narrow raw=65459 compressed=7223 calls=33 requests=1 verified=1 startup_ns=14953856 run_ns=10476192 cleanup_ns=2881931 total_ns=28311979
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=10332039 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=process-wide raw=65459 compressed=7223 calls=3 requests=1 verified=1 startup_ns=8580979 run_ns=3968940 cleanup_ns=2731912 total_ns=15281831
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=3942121 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=function-narrow raw=262039 compressed=26543 calls=129 requests=1 verified=1 startup_ns=126273 run_ns=9572725 cleanup_ns=90235 total_ns=9789233
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=9405944 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=process-narrow raw=262039 compressed=26543 calls=129 requests=1 verified=1 startup_ns=15056942 run_ns=107991099 cleanup_ns=3376966 total_ns=126425007
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=107908966 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=process-wide raw=262039 compressed=26543 calls=9 requests=1 verified=1 startup_ns=13003050 run_ns=15151925 cleanup_ns=904026 total_ns=29059001
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=15072027 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=function-narrow raw=1048512 compressed=105495 calls=513 requests=1 verified=1 startup_ns=48889 run_ns=34621998 cleanup_ns=20952 total_ns=34691839
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=34592106 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=process-narrow raw=1048512 compressed=105495 calls=513 requests=1 verified=1 startup_ns=14026923 run_ns=253422990 cleanup_ns=8407214 total_ns=275857127
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=253314038 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=process-wide raw=1048512 compressed=105495 calls=33 requests=1 verified=1 startup_ns=21160231 run_ns=66505939 cleanup_ns=2105016 total_ns=89771186
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=66471018 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PASS complete access-log reports: direct, process narrow and process wide
+/tmp/prpc-persistent-sanitize/log-report /tmp/prpc-persistent-sanitize/prpc-worker /tmp/prpc-persistent-sanitize/zlib-plugin.so 8
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=function-narrow raw=65459 compressed=7223 calls=264 requests=8 verified=8 startup_ns=51962 run_ns=23018009 cleanup_ns=43022 total_ns=23112993
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=3204039 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=3036140 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=2168991 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=5685080 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=2184915 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=1911975 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=2091885 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=2584966 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=process-narrow raw=65459 compressed=7223 calls=264 requests=8 verified=8 startup_ns=15046885 run_ns=76723997 cleanup_ns=4493029 total_ns=96263911
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=9372979 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=8620090 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=8984940 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=9662960 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=8851963 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=8672052 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=8580979 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=13769907 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-65536 path=process-wide raw=65459 compressed=7223 calls=24 requests=8 verified=8 startup_ns=18604879 run_ns=32178112 cleanup_ns=1660826 total_ns=52443817
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=3361042 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=4267023 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=4163937 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=4781054 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=3375010 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=4126782 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=3690972 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=3890997 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=function-narrow raw=262039 compressed=26543 calls=1032 requests=8 verified=8 startup_ns=35200 run_ns=81765979 cleanup_ns=25981 total_ns=81827160
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=9935900 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=9961042 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=10458871 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=9424941 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=9167087 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=9667151 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=11847874 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=11085208 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=process-narrow raw=262039 compressed=26543 calls=1032 requests=8 verified=8 startup_ns=9895112 run_ns=278741014 cleanup_ns=3447924 total_ns=292084050
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=36059052 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=35488030 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=33329097 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=34023878 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=31546747 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=33926938 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=34501033 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=39740805 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-262144 path=process-wide raw=262039 compressed=26543 calls=72 requests=8 verified=8 startup_ns=12979024 run_ns=95634781 cleanup_ns=8918172 total_ns=117531977
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=12684015 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=13064789 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=11445869 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=11421005 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=10296002 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=11546998 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=10295163 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=14656052 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=function-narrow raw=1048512 compressed=105495 calls=4104 requests=8 verified=8 startup_ns=36038 run_ns=299622997 cleanup_ns=31847 total_ns=299690882
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=37042138 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=34525059 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=40240031 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=37608970 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=38489808 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=34931814 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=39512005 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=37029008 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=process-narrow raw=1048512 compressed=105495 calls=4104 requests=8 verified=8 startup_ns=17310021 run_ns=1201745753 cleanup_ns=7174096 total_ns=1226229870
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=143780844 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=158442205 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=176535845 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=127265896 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=129693858 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=131240982 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=178892010 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=155604972 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE case=nasa-jul95-prefix-1048576 path=process-wide raw=1048512 compressed=105495 calls=264 requests=8 verified=8 startup_ns=15037945 run_ns=377601902 cleanup_ns=7200077 total_ns=399839924
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=0 cycles_ns=50247168 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=1 cycles_ns=43092907 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=2 cycles_ns=64328008 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=3 cycles_ns=40355967 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=4 cycles_ns=45575066 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=5 cycles_ns=45681784 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=6 cycles_ns=41706977 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_NATIVE_REQUEST index=7 cycles_ns=46244984 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PASS complete access-log reports: direct, process narrow and process wide
+make: Leaving directory '/home/coyang/zynq-parrot-runtime/software'

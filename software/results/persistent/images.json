@@ -1,0 +1,55 @@
+{
+  "source_checkpoint": "b8d859e4df31371367cccde7cf7d31ac8e594c5f",
+  "carrier_checkpoint": "a0d6756c0fd81f1b4f6b0ff9c714be24e20dc727",
+  "trial_order_address": "0x803d4d70",
+  "firmware_sha256": "e727f78dda75f619d263d502c0b339fe49fff0f9e53b6b7dbeb24fe761480f5b",
+  "images": [
+    {
+      "trial": 0,
+      "nbf": "logs/protected-library-persistent-20261120/prpc-log-report-order0.nbf",
+      "sha256": "3d2abdde589b0b1aff393c050c23c3bcafb03b81092cfb9df79f9a896818416d"
+    },
+    {
+      "trial": 1,
+      "nbf": "logs/protected-library-persistent-20261120/prpc-log-report-order1.nbf",
+      "sha256": "8568ccc8e5efd415164232e4fa47211360877925fb2da3e120b33cd3da96406d"
+    },
+    {
+      "trial": 2,
+      "nbf": "logs/protected-library-persistent-20261120/prpc-log-report-order2.nbf",
+      "sha256": "69f614eb87a8fe40c0f7aef842d93a174a7b03fb7bcc0d862b65ed2f915543d9"
+    },
+    {
+      "trial": 3,
+      "nbf": "logs/protected-library-persistent-20261120/prpc-log-report-order3.nbf",
+      "sha256": "397da6713982a40d08dd7629066a19f40e18d11715106b42287ac7bdce13a06e"
+    }
+  ],
+  "timing": "root before caller process setup through caller teardown; report publication in memory; printing afterwards",
+  "excluded": "OS/firmware boot and external input I/O",
+  "cases": 24,
+  "trials": 4,
+  "persistent": true,
+  "requests_per_sequence": [
+    1,
+    8
+  ],
+  "profiles": {
+    "direct": {
+      "input": 1024,
+      "output": 2048
+    },
+    "ipc-narrow": {
+      "input": 1024,
+      "output": 2048
+    },
+    "hardware": {
+      "input": 1024,
+      "output": 2048
+    },
+    "ipc-wide": {
+      "input": 8192,
+      "output": 32768
+    }
+  }
+}

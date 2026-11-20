@@ -1,0 +1,588 @@
+CONTROL_PROGRAM_SHA256=2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30
+BITSTREAM_SHA256=b78b54c3e139a8cc44cb803a3424979bc507dcdfc11a67280261d2ac9b3b42bc
+RUNNER_STARTED_PID=1958 LOG=/home/xilinx/bp-logs/prpc-log-report-order0-20261120T204620Z-476520.log STATUS=/home/xilinx/bp-logs/prpc-log-report-order0-20261120T204620Z-476520.status
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 600000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=1, bitbang=0, dram_init=0, dram_base=378535936
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbefaf6a0 40000004 16 1
+INFO:    Creating host: 0xbefaf6a0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3cf1000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3cf1000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1535746
+DEBUG-PS: ps.cpp: 1-1535954
+DEBUG-PS: ps.cpp: 2-1536141
+DEBUG-PS: ps.cpp: 3-1536318
+DEBUG-PS: ps.cpp: 4-1536494
+DEBUG-PS: ps.cpp: 5-1536667
+DEBUG-PS: ps.cpp: 6-1536851
+DEBUG-PS: ps.cpp: 7-1537028
+DEBUG-PS: ps.cpp: 8-1537200
+DEBUG-PS: ps.cpp: 9-1537371
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 134701
+DEBUG-PS: ps.cpp: finished loading 134701 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[8035f000..80452fff]
+Looking for DTB in CPIO archive...found at 803780e8.
+Loaded DTB from 803780e8.
+   paddr=[80218000..80218fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80217fff]
+  vaddr=[ffffffff80200000..ffffffff80217fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 80219000
+  paddr=[80219000..8033efff]
+  vaddr=[10000..135fff]
+  virt_entry=15bc6
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080218000)
+  [ffffffc080218000..ffffffc08021845b)
+  [ffffffc080219000..ffffffc08033f000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... [0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [decodeRISCVPageTableInvocation/787 T0xffffffc083fc7400 "" @32a96]: RISCVPageTableMap: All objects mapped at this address>>[0m
+
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+PRPC_APP_ORDER trial=0 cases=24
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: PRPCLOG00A
+PRPC_APP_COMPLETE test=PRPCLOG00A cycles=14750191 result=0
+PRPC_APP_PHASE fixture=0 mode=0 setup=101 init=11823 run=2717248 fini=37902 cleanup=1 body=2767075 calls=35 software_calls=0 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=2717145 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 2: PRPCLOG00B
+PRPC_APP_COMPLETE test=PRPCLOG00B cycles=27445904 result=0
+PRPC_APP_PHASE fixture=1 mode=0 setup=101 init=9390 run=10301133 fini=36635 cleanup=1 body=10347260 calls=131 software_calls=0 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=10301030 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 3: PRPCLOG00C
+PRPC_APP_COMPLETE test=PRPCLOG00C cycles=58673128 result=0
+PRPC_APP_PHASE fixture=2 mode=0 setup=101 init=9402 run=40765112 fini=39475 cleanup=1 body=40814091 calls=515 software_calls=0 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=40765009 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 4: PRPCLOG10A
+PRPC_APP_COMPLETE test=PRPCLOG10A cycles=38183463 result=0
+PRPC_APP_PHASE fixture=0 mode=0 setup=101 init=13244 run=21372066 fini=37712 cleanup=1 body=21423124 calls=266 software_calls=0 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=2716391 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=2668872 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=2664578 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=2664193 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=2663170 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=2665403 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=2664103 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=2665099 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 5: PRPCLOG10B
+PRPC_APP_COMPLETE test=PRPCLOG10B cycles=99143961 result=0
+PRPC_APP_PHASE fixture=1 mode=0 setup=83 init=9519 run=82166729 fini=40978 cleanup=1 body=82217310 calls=1034 software_calls=0 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=10305812 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=10270139 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=10266598 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=10262225 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=10266505 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=10268546 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=10260893 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=10265738 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 6: PRPCLOG10C
+PRPC_APP_COMPLETE test=PRPCLOG10C cycles=343969123 result=0
+PRPC_APP_PHASE fixture=2 mode=0 setup=131 init=9405 run=325975780 fini=39098 cleanup=1 body=326024415 calls=4106 software_calls=0 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=40773958 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=40748175 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=40744290 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=40738358 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=40743553 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=40749121 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=40741346 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=40736706 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 7: PRPCLOG01A
+PRPC_APP_COMPLETE test=PRPCLOG01A cycles=25127282 result=0
+PRPC_APP_PHASE fixture=0 mode=1 setup=3586642 init=15867 run=3300116 fini=50029 cleanup=1352309 body=8304963 calls=35 software_calls=35 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=3300102 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 8: PRPCLOG01B
+PRPC_APP_COMPLETE test=PRPCLOG01B cycles=34655074 result=0
+PRPC_APP_PHASE fixture=1 mode=1 setup=3597349 init=15961 run=12599984 fini=48715 cleanup=1359975 body=17621984 calls=131 software_calls=131 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=12599970 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 9: PRPCLOG01C
+PRPC_APP_COMPLETE test=PRPCLOG01C cycles=72951084 result=0
+PRPC_APP_PHASE fixture=2 mode=1 setup=3580288 init=15830 run=49953399 fini=50306 cleanup=1351420 body=54951243 calls=515 software_calls=515 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=49953367 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 10: PRPCLOG11A
+PRPC_APP_COMPLETE test=PRPCLOG11A cycles=47741298 result=0
+PRPC_APP_PHASE fixture=0 mode=1 setup=3592805 init=19541 run=25915975 fini=51117 cleanup=1350384 body=30929822 calls=266 software_calls=266 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=3291160 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=3230747 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=3231746 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=3232687 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=3231357 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=3233937 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=3232407 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=3231181 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 11: PRPCLOG11B
+PRPC_APP_COMPLETE test=PRPCLOG11B cycles=122256284 result=0
+PRPC_APP_PHASE fixture=1 mode=1 setup=3597757 init=16202 run=100279406 fini=52495 cleanup=1349757 body=105295617 calls=1034 software_calls=1034 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=12588850 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=12524335 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=12525855 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=12524532 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=12528649 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=12531450 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=12522601 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=12532463 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 12: PRPCLOG11C
+PRPC_APP_COMPLETE test=PRPCLOG11C cycles=422162502 result=0
+PRPC_APP_PHASE fixture=2 mode=1 setup=3590933 init=16218 run=399107451 fini=49157 cleanup=1351455 body=404115214 calls=4106 software_calls=4106 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=49907361 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=49889194 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=49889160 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=49872673 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=49892084 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=49884804 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=49891906 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=49879614 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 13: PRPCLOG02A
+PRPC_APP_COMPLETE test=PRPCLOG02A cycles=25057122 result=0
+PRPC_APP_PHASE fixture=0 mode=2 setup=3641376 init=13957 run=3141234 fini=45748 cleanup=1382137 body=8224452 calls=35 software_calls=0 hardware_calls=35 requests=1 verified=1
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=3141220 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 14: PRPCLOG02B
+PRPC_APP_COMPLETE test=PRPCLOG02B cycles=34100505 result=0
+PRPC_APP_PHASE fixture=1 mode=2 setup=3645248 init=13778 run=12006863 fini=45845 cleanup=1388935 body=17100669 calls=131 software_calls=0 hardware_calls=131 requests=1 verified=1
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=12006849 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 15: PRPCLOG02C
+PRPC_APP_COMPLETE test=PRPCLOG02C cycles=70691264 result=0
+PRPC_APP_PHASE fixture=2 mode=2 setup=3633509 init=13838 run=47630761 fini=45576 cleanup=1384676 body=52708360 calls=515 software_calls=0 hardware_calls=515 requests=1 verified=1
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=47630747 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 16: PRPCLOG12A
+PRPC_APP_COMPLETE test=PRPCLOG12A cycles=46599846 result=0
+PRPC_APP_PHASE fixture=0 mode=2 setup=3634586 init=13823 run=24691322 fini=45299 cleanup=1384628 body=29769658 calls=266 software_calls=0 hardware_calls=266 requests=8 verified=8
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=3136511 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=3080124 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=3079488 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=3082058 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=3080059 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=3077210 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=3077992 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=3077417 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 17: PRPCLOG12B
+PRPC_APP_COMPLETE test=PRPCLOG12B cycles=117691185 result=0
+PRPC_APP_PHASE fixture=1 mode=2 setup=3631698 init=14089 run=95615348 fini=44887 cleanup=1388694 body=100694716 calls=1034 software_calls=0 hardware_calls=1034 requests=8 verified=8
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=12001777 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=11956468 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=11958940 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=11935125 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=11937089 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=11933774 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=11945545 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=11946121 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 18: PRPCLOG12C
+PRPC_APP_COMPLETE test=PRPCLOG12C cycles=403461517 result=0
+PRPC_APP_PHASE fixture=2 mode=2 setup=3638427 init=13949 run=380359612 fini=45604 cleanup=1380407 body=385437999 calls=4106 software_calls=0 hardware_calls=4106 requests=8 verified=8
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=47603013 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=47528841 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=47526058 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=47546158 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=47533543 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=47539265 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=47540474 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=47541685 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 19: PRPCLOG03A
+PRPC_APP_COMPLETE test=PRPCLOG03A cycles=25706155 result=0
+PRPC_APP_PHASE fixture=0 mode=3 setup=3847363 init=19833 run=3446286 fini=55418 cleanup=1533493 body=8902393 calls=5 software_calls=5 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=3446272 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 20: PRPCLOG03B
+PRPC_APP_COMPLETE test=PRPCLOG03B cycles=36088112 result=0
+PRPC_APP_PHASE fixture=1 mode=3 setup=3857559 init=19842 run=13610993 fini=53006 cleanup=1533584 body=19074984 calls=11 software_calls=11 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=13610979 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 21: PRPCLOG03C
+PRPC_APP_COMPLETE test=PRPCLOG03C cycles=77869689 result=0
+PRPC_APP_PHASE fixture=2 mode=3 setup=3856882 init=16245 run=54424725 fini=52621 cleanup=1530196 body=59880669 calls=35 software_calls=35 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=54424711 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 22: PRPCLOG13A
+PRPC_APP_COMPLETE test=PRPCLOG13A cycles=49423959 result=0
+PRPC_APP_PHASE fixture=0 mode=3 setup=3845403 init=19935 run=27144542 fini=53135 cleanup=1525575 body=32588590 calls=26 software_calls=26 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=3449594 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=3388945 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=3383210 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=3382575 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=3386027 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=3384922 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=3384969 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=3383750 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 23: PRPCLOG13B
+PRPC_APP_COMPLETE test=PRPCLOG13B cycles=131015245 result=0
+PRPC_APP_PHASE fixture=1 mode=3 setup=3855900 init=19714 run=108507390 fini=55615 cleanup=1529422 body=113968041 calls=74 software_calls=74 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=13610246 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=13557040 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=13557621 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=13554924 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=13558244 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=13555942 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=13557400 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=13555298 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 24: PRPCLOG13C
+PRPC_APP_COMPLETE test=PRPCLOG13C cycles=458361674 result=0
+PRPC_APP_PHASE fixture=2 mode=3 setup=3859671 init=19860 run=434856235 fini=55648 cleanup=1527278 body=440318692 calls=266 software_calls=266 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=54400777 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=54348768 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=54364536 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=54349535 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=54332444 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=54358423 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=54352106 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=54348935 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 26: Test all tests ran
+Test suite passed. 26 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              749 (             2ed)
+INFO:    ps.cpp: minstret (instructions retired):    1,750,573,716 (        6857a294)
+INFO:    ps.cpp: minstret delta:                     1,750,572,967 (        68579fa7)
+INFO:    ps.cpp: MTIME start:                            6,669,550 (          65c4ee)
+INFO:    ps.cpp: MTIME stop:                         1,139,156,897 (        43e627a1)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):       1,132,487,347 (        438062b3)
+INFO:    ps.cpp: IPC        :                             0.193222
+INFO:    ps.cpp: minstret (instructions retired):    1,750,573,801 (        6857a2e9)
+INFO:    ps.cpp: wall clock time                :  226,498,616,911 (      34bc5e9e4f) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,987,840.87 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3cf1000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+RUNNER_EXIT=0
+PRPC_APP_REQUEST index=1 cycles=3080124 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=3079488 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=3082058 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=3080059 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=3077210 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=3077992 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=3077417 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 17: PRPCLOG12B
+PRPC_APP_COMPLETE test=PRPCLOG12B cycles=117691185 result=0
+PRPC_APP_PHASE fixture=1 mode=2 setup=3631698 init=14089 run=95615348 fini=44887 cleanup=1388694 body=100694716 calls=1034 software_calls=0 hardware_calls=1034 requests=8 verified=8
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=12001777 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=11956468 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=11958940 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=11935125 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=11937089 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=11933774 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=11945545 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=11946121 calls=129 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 18: PRPCLOG12C
+PRPC_APP_COMPLETE test=PRPCLOG12C cycles=403461517 result=0
+PRPC_APP_PHASE fixture=2 mode=2 setup=3638427 init=13949 run=380359612 fini=45604 cleanup=1380407 body=385437999 calls=4106 software_calls=0 hardware_calls=4106 requests=8 verified=8
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=47603013 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=47528841 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=47526058 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=47546158 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=47533543 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=47539265 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=47540474 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=47541685 calls=513 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 19: PRPCLOG03A
+PRPC_APP_COMPLETE test=PRPCLOG03A cycles=25706155 result=0
+PRPC_APP_PHASE fixture=0 mode=3 setup=3847363 init=19833 run=3446286 fini=55418 cleanup=1533493 body=8902393 calls=5 software_calls=5 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=3446272 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 20: PRPCLOG03B
+PRPC_APP_COMPLETE test=PRPCLOG03B cycles=36088112 result=0
+PRPC_APP_PHASE fixture=1 mode=3 setup=3857559 init=19842 run=13610993 fini=53006 cleanup=1533584 body=19074984 calls=11 software_calls=11 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=13610979 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 21: PRPCLOG03C
+PRPC_APP_COMPLETE test=PRPCLOG03C cycles=77869689 result=0
+PRPC_APP_PHASE fixture=2 mode=3 setup=3856882 init=16245 run=54424725 fini=52621 cleanup=1530196 body=59880669 calls=35 software_calls=35 hardware_calls=0 requests=1 verified=1
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=54424711 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 22: PRPCLOG13A
+PRPC_APP_COMPLETE test=PRPCLOG13A cycles=49423959 result=0
+PRPC_APP_PHASE fixture=0 mode=3 setup=3845403 init=19935 run=27144542 fini=53135 cleanup=1525575 body=32588590 calls=26 software_calls=26 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=3449594 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=3388945 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=3383210 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=3382575 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=3386027 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=3384922 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=3384969 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=3383750 calls=3 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":601,"malformed":0,"raw_bytes":65459,"response_bytes":10709939,"unknown_bytes":9,"status_1xx":0,"status_2xx":536,"status_3xx":62,"status_4xx":3,"status_5xx":0}
+Starting test 23: PRPCLOG13B
+PRPC_APP_COMPLETE test=PRPCLOG13B cycles=131015245 result=0
+PRPC_APP_PHASE fixture=1 mode=3 setup=3855900 init=19714 run=108507390 fini=55615 cleanup=1529422 body=113968041 calls=74 software_calls=74 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=13610246 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=13557040 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=13557621 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=13554924 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=13558244 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=13555942 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=13557400 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=13555298 calls=9 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":2391,"malformed":0,"raw_bytes":262039,"response_bytes":50196288,"unknown_bytes":31,"status_1xx":0,"status_2xx":2122,"status_3xx":257,"status_4xx":12,"status_5xx":0}
+Starting test 24: PRPCLOG13C
+PRPC_APP_COMPLETE test=PRPCLOG13C cycles=458361674 result=0
+PRPC_APP_PHASE fixture=2 mode=3 setup=3859671 init=19860 run=434856235 fini=55648 cleanup=1527278 body=440318692 calls=266 software_calls=266 hardware_calls=0 requests=8 verified=8
+PRPC_APP_REPORT {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=0 cycles=54400777 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=0 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=1 cycles=54348768 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=1 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=2 cycles=54364536 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=2 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=3 cycles=54349535 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=3 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=4 cycles=54332444 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=4 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=5 cycles=54358423 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=5 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=6 cycles=54352106 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=6 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+PRPC_APP_REQUEST index=7 cycles=54348935 calls=33 arena=40048
+PRPC_APP_REQUEST_REPORT index=7 {"records":9479,"malformed":0,"raw_bytes":1048512,"response_bytes":233293672,"unknown_bytes":100,"status_1xx":0,"status_2xx":8542,"status_3xx":890,"status_4xx":47,"status_5xx":0}
+Starting test 26: Test all tests ran
+Test suite passed. 26 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              749 (             2ed)
+INFO:    ps.cpp: minstret (instructions retired):    1,750,573,716 (        6857a294)
+INFO:    ps.cpp: minstret delta:                     1,750,572,967 (        68579fa7)
+INFO:    ps.cpp: MTIME start:                            6,669,550 (          65c4ee)
+INFO:    ps.cpp: MTIME stop:                         1,139,156,897 (        43e627a1)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):       1,132,487,347 (        438062b3)
+INFO:    ps.cpp: IPC        :                             0.193222
+INFO:    ps.cpp: minstret (instructions retired):    1,750,573,801 (        6857a2e9)
+INFO:    ps.cpp: wall clock time                :  226,498,616,911 (      34bc5e9e4f) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,987,840.87 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3cf1000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-11-20 20:50:10+0000

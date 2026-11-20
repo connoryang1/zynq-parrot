@@ -1,0 +1,457 @@
+diff --git a/apps/sel4test-driver/CMakeLists.txt b/apps/sel4test-driver/CMakeLists.txt
+index bb4a6a1..e30684c 100644
+--- a/apps/sel4test-driver/CMakeLists.txt
++++ b/apps/sel4test-driver/CMakeLists.txt
+@@ -49,6 +49,8 @@ endif()
+ 
+ config_option(Sel4testHaveTimer HAVE_TIMER "Enable tests that require a timer driver" DEFAULT ON)
+ 
++config_option(Sel4testRpcOnly RPC_ONLY "Build only the bounded protected-RPC validation" DEFAULT OFF)
++
+ config_option(Sel4testSimulation SIMULATION "Disable tests not suitable for simulation" DEFAULT OFF)
+ 
+ config_option(
+@@ -106,3 +108,7 @@ target_compile_options(sel4test-driver PRIVATE -Werror -g)
+ # Set this image as the rootserver
+ include(rootserver)
+ DeclareRootserver(sel4test-driver)
++
++# PRPC input source
++target_sources(sel4test-driver PRIVATE "/home/coyang/zynq-parrot-runtime/software/applications/log_report/fixtures.c")
++target_include_directories(sel4test-driver PRIVATE "/home/coyang/zynq-parrot-runtime/software/applications/log_report" "/home/coyang/zynq-parrot-runtime/software/include")
+diff --git a/apps/sel4test-driver/include/test_init_data.h b/apps/sel4test-driver/include/test_init_data.h
+index 7bf2911..7f9dc40 100644
+--- a/apps/sel4test-driver/include/test_init_data.h
++++ b/apps/sel4test-driver/include/test_init_data.h
+@@ -6,12 +6,20 @@
+ #pragma once
+ 
+ #include <stdint.h>
++#include "prpc_app_os_result.h"
+ 
+ #include <sel4/sel4.h>
+ #include <sel4test/test.h>
+ #include <sel4utils/elf.h>
+ 
++/* The focused RPC image needs only a small, fixed set of capabilities. Avoid
++ * constructing and scrubbing sel4test's generic 4 MiB, 17-bit CNode in the
++ * cycle-accurate model; 1,024 slots leave ample headroom for the test process. */
++#if CONFIG_RPC_ONLY
++#define TEST_PROCESS_CSPACE_SIZE_BITS 10
++#else
+ #define TEST_PROCESS_CSPACE_SIZE_BITS 17
++#endif
+ /* Init data shared between sel4test-driver and the sel4test-tests app -- the
+  * sel4test-driver creates a shmem page to be shared between the driver and the
+  * test child processes, and uses this struct to pass the data in the shmem
+@@ -95,6 +103,11 @@ typedef struct {
+     /* number of available cores */
+     seL4_Word cores;
+ 
++    uintptr_t app_input;
++    uint64_t app_compressed_size,app_original_size;
++    unsigned app_input_pages;
++    char app_expected[512];
++    prpc_app_os_result app_result;
+ } test_init_data_t;
+ 
+ compile_time_assert(init_data_fits_in_ipc_buffer, sizeof(test_init_data_t) < PAGE_SIZE_4K);
+diff --git a/apps/sel4test-driver/src/main.c b/apps/sel4test-driver/src/main.c
+index b540758..f2dbe9a 100644
+--- a/apps/sel4test-driver/src/main.c
++++ b/apps/sel4test-driver/src/main.c
+@@ -9,6 +9,12 @@
+ #include <sel4test-driver/gen_config.h>
+ 
+ #include <regex.h>
++#include <inttypes.h>
++#include "log_report.h"
++volatile uint64_t prpc_app_order __attribute__((section(".data"))) = UINT64_C(0x5052504300000000);
++static inline uint64_t prpc_app_cycles(void) { uint64_t v;
++__asm__ volatile("csrr %0,0xcc0":"=r"(v)::"memory"); return v; }
++
+ #include <stdio.h>
+ #include <string.h>
+ #include <assert.h>
+@@ -132,8 +138,13 @@ static unsigned int allocate_untypeds(vka_object_t *untypeds, size_t bytes, unsi
+     unsigned int num_untypeds = 0;
+     size_t allocated = 0;
+ 
++    /* The reduced RPC test needs a bounded pool, not sel4test's exhaustive
++     * allocator inventory. Starting at 8 MiB avoids dozens of deliberately
++     * failing searches in the cycle-accurate BlackParrot model. */
++    uint8_t first_size_bits = config_set(CONFIG_RPC_ONLY) ? 23 : seL4_WordBits - 1;
++
+     /* try to allocate as many of each possible untyped size as possible */
+-    for (uint8_t size_bits = seL4_WordBits - 1; size_bits > PAGE_BITS_4K; size_bits--) {
++    for (uint8_t size_bits = first_size_bits; size_bits > PAGE_BITS_4K; size_bits--) {
+         /* keep allocating until we run out, or if allocating would
+          * cause us to allocate too much memory*/
+         while (num_untypeds < max_untypeds &&
+@@ -151,10 +162,21 @@ static unsigned int populate_untypeds(vka_object_t *untypeds)
+ {
+     /* First reserve some memory for the driver */
+     vka_object_t reserve[DRIVER_NUM_UNTYPEDS];
+-    unsigned int reserve_num = allocate_untypeds(reserve, DRIVER_UNTYPED_MEMORY, DRIVER_NUM_UNTYPEDS);
++    size_t driver_bytes = config_set(CONFIG_RPC_ONLY) ? BIT(19) : DRIVER_UNTYPED_MEMORY;
++    unsigned int reserve_num = allocate_untypeds(reserve, driver_bytes, DRIVER_NUM_UNTYPEDS);
+ 
+     /* Now allocate everything else for the tests */
+-    unsigned int num_untypeds = allocate_untypeds(untypeds, UINT_MAX, ARRAY_SIZE(untyped_size_bits_list));
++    unsigned int num_untypeds;
++    if (config_set(CONFIG_RPC_ONLY)) {
++        /* The focused test uses a 10-bit CSpace instead of sel4test's generic
++         * 17-bit CSpace. The BlackParrot-only hardware case constructs a
++         * second address space, including a 32 KiB CNode and bootstrap/page
++         * table frames. The dedicated server path fails with 256 KiB and
++         * passes with one 512 KiB untyped. The cap is not scrubbed. */
++        num_untypeds = allocate_untypeds(untypeds, BIT(22), 1);
++    } else {
++        num_untypeds = allocate_untypeds(untypeds, UINT_MAX, ARRAY_SIZE(untyped_size_bits_list));
++    }
+     /* Fill out the size_bits list */
+     for (unsigned int i = 0; i < num_untypeds; i++) {
+         untyped_size_bits_list[i] = untypeds[i].size_bits;
+@@ -272,6 +294,14 @@ void sel4test_stop_tests(test_result_t result, int tests_done, int tests_failed,
+         printf("*** ALL tests not run ***\n");
+     } else {
+         printf("All is well in the universe\n");
++#if defined(CONFIG_PLAT_BLACKPARROT) && CONFIG_RPC_ONLY
++        /* This focused build enables a test-only kernel DebugHalt proxy to
++         * OpenSBI shutdown. Signal it only after the complete suite; otherwise
++         * control-program cannot distinguish success from the driver's
++         * intentional post-suite idle loop. */
++        register seL4_Word syscall asm("a7") = (seL4_Word)-11;
++        __asm__ volatile("ecall" :: "r"(syscall) : "memory");
++#endif
+     }
+     printf("\n\n");
+ }
+@@ -336,6 +366,31 @@ void sel4test_run_tests(struct driver_env *e)
+ 
+     /* Sort the tests to remove any non determinism in test ordering */
+     qsort(tests, num_tests, sizeof(testcase_t *), test_comparator);
++    /* PRPC_PERSISTENT_ORDER: mode groups rotate; fresh/reused groups alternate. */
++    if(num_tests) {
++        const unsigned modes[]={0,1,
++#ifdef CONFIG_PLAT_BLACKPARROT
++            2,
++#endif
++            3};
++        unsigned count=sizeof(modes)/sizeof(modes[0]),next=0;
++        unsigned trial=(unsigned)prpc_app_order&3u;
++        testcase_t *ordered[num_tests];
++        assert(num_tests==count*6);
++        for(unsigned position=0;position<count;position++)
++            for(unsigned group=0;group<2;group++)
++                for(unsigned fixture=0;fixture<3;fixture++) {
++                    unsigned mode=modes[(position+trial)%count],reuse=(group+(trial&1))&1;
++                    testcase_t *found=NULL;
++                    for(unsigned i=0;i<num_tests;i++)
++                        if(tests[i]->name[7]=='0'+reuse&&tests[i]->name[8]=='0'+mode&&tests[i]->name[9]=='A'+fixture)
++                            found=tests[i];
++                    assert(found);ordered[next++]=found;
++                }
++        assert(next==num_tests);memcpy(tests,ordered,sizeof(ordered));
++        printf("PRPC_APP_ORDER trial=%u cases=%d\n",trial,num_tests);
++    }
++
+ 
+     /* Now that they are sorted we can easily ensure there are no duplicate tests.
+      * this just ensures some sanity as if there are duplicates, they could have some
+@@ -367,15 +422,56 @@ void sel4test_run_tests(struct driver_env *e)
+         for (int i = 0; i < num_tests; i++) {
+             if (tests[i]->test_type == test_types[tt]->id) {
+                 sel4test_start_test(tests[i]->name, tests_done);
++                memset(&e->init->app_result,0,sizeof(e->init->app_result));
++                uint64_t prpc_app_started=prpc_app_cycles();
+                 if (test_types[tt]->set_up != NULL) {
+                     test_types[tt]->set_up((uintptr_t)e);
+                 }
+ 
++                /* app_input_source: cached input, copied/mapped inside lifetime. */
++                unsigned input_index=tests[i]->name[strlen(tests[i]->name)-1]-'A';
++                assert(input_index<log_fixture_count);
++                const log_fixture *input=&log_fixtures[input_index];
++                unsigned input_pages=(input->compressed_size+4095)/4096;
++                void *input_copy=vspace_new_pages(&e->vspace,seL4_AllRights,input_pages,seL4_PageBits);
++                assert(input_copy);
++                memset(input_copy,0,input_pages*4096);
++                memcpy(input_copy,input->compressed,input->compressed_size);
++                void *input_remote=vspace_share_mem(&e->vspace,&e->test_process.vspace,input_copy,
++                    input_pages,seL4_PageBits,seL4_CapRights_new(false,false,true,false),true);
++                assert(input_remote);
++                e->init->app_input=(uintptr_t)input_remote;
++                e->init->app_input_pages=input_pages;
++                e->init->app_compressed_size=input->compressed_size;
++                e->init->app_original_size=input->original_size;
++                strcpy(e->init->app_expected,input->expected);
+                 test_result_t result = test_types[tt]->run_test(tests[i], (uintptr_t)e);
+ 
++                /* app_input_alias_cleanup */
++                vspace_unmap_pages(&e->test_process.vspace,input_remote,input_pages,seL4_PageBits,VSPACE_FREE);
+                 if (test_types[tt]->tear_down != NULL) {
+                     test_types[tt]->tear_down((uintptr_t)e);
+                 }
++                for(unsigned n=0;n<input_pages;n++)
++                    vspace_unmap_pages(&e->vspace,(char *)input_copy+n*4096,1,seL4_PageBits,VSPACE_FREE);
++                uint64_t prpc_app_finished=prpc_app_cycles();
++                prpc_app_os_result *a=&e->init->app_result;
++                printf("PRPC_APP_COMPLETE test=%s cycles=%" PRIu64 " result=%d\n",
++                       tests[i]->name,prpc_app_finished-prpc_app_started,result);
++                if(a->magic==PRPC_APP_RESULT_MAGIC) {
++                    printf("PRPC_APP_PHASE fixture=%" PRIu64 " mode=%" PRIu64
++                        " setup=%" PRIu64 " init=%" PRIu64 " run=%" PRIu64
++                        " fini=%" PRIu64 " cleanup=%" PRIu64 " body=%" PRIu64
++                        " calls=%" PRIu64 " software_calls=%" PRIu64 " hardware_calls=%" PRIu64 " requests=%" PRIu64 " verified=%" PRIu64 "\n",
++                        a->fixture,a->mode,a->setup,a->init,a->run,a->fini,a->cleanup,a->body,
++                        a->calls,a->software_calls,a->hardware_calls,a->requests,a->verified);
++                    printf("PRPC_APP_REPORT %s\n",a->reports[a->requests-1]);
++                    for(unsigned request=0;request<a->requests;request++) {
++                        printf("PRPC_APP_REQUEST index=%u cycles=%" PRIu64 " calls=%" PRIu64 " arena=%" PRIu64 "\n",
++                            request,a->request_cycles[request],a->request_calls[request],a->arena_used[request]);
++                        printf("PRPC_APP_REQUEST_REPORT index=%u %s\n",request,a->reports[request]);
++                    }
++                }
+                 sel4test_end_test(result);
+ 
+                 if (result != SUCCESS) {
+@@ -446,6 +542,13 @@ void *main_continued(void *arg UNUSED)
+     /* allocate lots of untyped memory for tests to use */
+     env.num_untypeds = populate_untypeds(untypeds);
+     env.untypeds = untypeds;
++    if (config_set(CONFIG_RPC_ONLY)) {
++        printf("SEL4_RPC_POOL count=%u", env.num_untypeds);
++        for (unsigned int i = 0; i < env.num_untypeds; i++) {
++            printf(" size%u=%u", i, untypeds[i].size_bits);
++        }
++        printf("\n");
++    }
+ 
+     /* create a frame that will act as the init data, we can then map that
+      * in to target processes */
+@@ -646,7 +749,9 @@ int main(void)
+     /* Restore the IRQ interface's register function */
+     env.ops.irq_ops.irq_register_fn = irq_register_fn_copy;
+ 
+-    simple_print(&env.simple);
++    if (!config_set(CONFIG_RPC_ONLY)) {
++        simple_print(&env.simple);
++    }
+ 
+     /* switch to a bigger, safer stack with a guard page
+      * before starting the tests */
+diff --git a/apps/sel4test-tests/CMakeLists.txt b/apps/sel4test-tests/CMakeLists.txt
+index cb3b677..d0f1ca7 100644
+--- a/apps/sel4test-tests/CMakeLists.txt
++++ b/apps/sel4test-tests/CMakeLists.txt
+@@ -14,20 +14,72 @@ if(KernelArchRiscV)
+     set(arch arm)
+ endif()
+ 
+-file(
+-    GLOB
++if(Sel4testRpcOnly)
++    set(
+         deps
+-        src/*.c
+-        src/tests/*.c
+-        src/tests/*.S
+-        src/arch/${arch}/*.c
+-        src/arch/${KernelArch}/tests/*.c
+-        src/*.cxx
+-        src/tests/*.cxx
+-        src/arch/${KernelArch}/tests/*.S
+-)
++        src/main.c
++        src/helpers.c
++        src/tests/sel4_rpc_adapter_test.c
++        src/tests/protected_rpc.c
++        src/tests/protected_rpc_sel4.c
++        src/arch/${arch}/arch.c
++    )
++    if(KernelPlatformBlackParrot)
++        list(
++            APPEND deps
++            src/tests/protected_rpc_hardware_blackparrot.c
++            src/tests/protected_rpc_blackparrot_sel4.c
++        )
++    else()
++        list(APPEND deps src/tests/protected_rpc_hardware_stub.c)
++    endif()
++
++    # Keep the hardware server in a tiny, distinct ELF instead of cloning all
++    # loadable pages of sel4test-tests into its address space.
++    add_executable(
++        sel4-rpc-server EXCLUDE_FROM_ALL
++        src/tests/sel4_rpc_server.c
++        src/tests/protected_rpc_sel4.c
++    )
++    if(KernelPlatformBlackParrot)
++        target_sources(
++            sel4-rpc-server PRIVATE
++            src/tests/protected_rpc_blackparrot_server.c
++        )
++    endif()
++    target_include_directories(sel4-rpc-server PRIVATE include)
++    target_compile_options(
++        sel4-rpc-server PRIVATE
++        -ffunction-sections -fdata-sections -fno-builtin-memchr
++    )
++    target_link_options(sel4-rpc-server PRIVATE -Wl,--gc-sections -Wl,-s)
++    target_link_libraries(
++        sel4-rpc-server
++        PUBLIC sel4_autoconf muslc sel4 sel4runtime sel4muslcsys
++    )
++    include(cpio)
++    MakeCPIO(rpc-server-archive.o "$<TARGET_FILE:sel4-rpc-server>")
++    list(APPEND deps rpc-server-archive.o)
++else()
++    file(
++        GLOB
++            deps
++            src/*.c
++            src/tests/*.c
++            src/tests/*.S
++            src/arch/${arch}/*.c
++            src/arch/${KernelArch}/tests/*.c
++            src/*.cxx
++            src/tests/*.cxx
++            src/arch/${KernelArch}/tests/*.S
++    )
++endif()
+ 
+ add_executable(sel4test-tests EXCLUDE_FROM_ALL ${deps})
++if(Sel4testRpcOnly)
++    target_compile_definitions(sel4test-tests PRIVATE SEL4TEST_RPC_ONLY=1)
++    target_compile_options(sel4test-tests PRIVATE -fno-builtin-memchr)
++endif()
+ # special handling for "arm_hyp", it's really "aarch32"
+ set(_inc_folder_KernelSel4Arch "${KernelSel4Arch}")
+ if("${KernelSel4Arch}" STREQUAL "arm_hyp")
+@@ -57,3 +109,34 @@ target_link_libraries(
+         sel4serialserver_tests
+     PRIVATE sel4test-driver_Config
+ )
++
++# PRPC application overlay
++target_sources(sel4test-tests PRIVATE
++  "/home/coyang/zynq-parrot-runtime/software/runtime/prpc.c"
++  "/home/coyang/zynq-parrot-runtime/software/runtime/prpc_blackparrot.c"
++  "/home/coyang/zynq-parrot-runtime/software/examples/libraries/zlib_plugin.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/inflate.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/inftrees.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/inffast.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/zutil.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/adler32.c"
++  "/home/coyang/zynq-parrot-runtime/software/applications/log_report/log_report.c"
++)
++target_include_directories(sel4test-tests PRIVATE "/home/coyang/zynq-parrot-runtime/software/include" "/home/coyang/zynq-parrot-runtime/software/applications/log_report")
++target_compile_definitions(sel4test-tests PRIVATE PRPC_BP_TEST=1 PRPC_DATA_SIZE=65536 Z_SOLO NO_GZIP HAVE_MEMCPY)
++target_compile_options(sel4test-tests PRIVATE -include string.h -ffunction-sections -fdata-sections)
++target_link_options(sel4test-tests PRIVATE -Wl,--gc-sections)
++target_sources(sel4-rpc-server PRIVATE
++  "/home/coyang/zynq-parrot-runtime/software/runtime/prpc.c"
++  "/home/coyang/zynq-parrot-runtime/software/runtime/prpc_blackparrot.c"
++  "/home/coyang/zynq-parrot-runtime/software/examples/libraries/zlib_plugin.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/inflate.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/inftrees.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/inffast.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/zutil.c"
++  "/home/coyang/zynq-parrot-runtime/software/vendor/zlib/adler32.c"
++)
++target_include_directories(sel4-rpc-server PRIVATE "/home/coyang/zynq-parrot-runtime/software/include" "/home/coyang/zynq-parrot-runtime/software/applications/log_report")
++target_compile_definitions(sel4-rpc-server PRIVATE PRPC_BP_TEST=1 PRPC_DATA_SIZE=65536 Z_SOLO NO_GZIP HAVE_MEMCPY)
++target_compile_options(sel4-rpc-server PRIVATE -include string.h -ffunction-sections -fdata-sections)
++target_link_options(sel4-rpc-server PRIVATE -Wl,--gc-sections)
+diff --git a/apps/sel4test-tests/src/helpers.c b/apps/sel4test-tests/src/helpers.c
+index f3a8243..ed5c1ff 100644
+--- a/apps/sel4test-tests/src/helpers.c
++++ b/apps/sel4test-tests/src/helpers.c
+@@ -197,7 +197,14 @@ void create_helper_process_custom_asid(env_t env, helper_thread_t *thread, seL4_
+     sel4utils_process_config_t config = process_config_default_simple(&env->simple, "", OUR_PRIO - 1);
+     config = process_config_asid_pool(config, asid);
+     config = process_config_noelf(config, NULL, 0);
++#ifdef SEL4TEST_RPC_ONLY
++    /* The focused RPC helper needs only its process/runtime capabilities.
++     * Keeping its private CNode small avoids requiring another contiguous
++     * 128 KiB object after the test process has fragmented its bounded pool. */
++    config = process_config_create_cnode(config, 10);
++#else
+     config = process_config_create_cnode(config, TEST_PROCESS_CSPACE_SIZE_BITS);
++#endif
+     config = process_config_create_vspace(config, env->regions, env->num_regions);
+     vka_object_t fault_endpoint = { .cptr = env->endpoint };
+     config = process_config_fault_endpoint(config, fault_endpoint);
+diff --git a/apps/sel4test-tests/src/main.c b/apps/sel4test-tests/src/main.c
+index a6e3cb2..ed6338c 100644
+--- a/apps/sel4test-tests/src/main.c
++++ b/apps/sel4test-tests/src/main.c
+@@ -30,9 +30,15 @@
+ #include "test.h"
+ #include "init.h"
+ 
+-/* dummy global for libsel4muslcsys */
++/* The focused RPC image embeds its tiny server ELF. Other configurations keep
++ * the dummy globals expected by libsel4muslcsys. */
++#ifdef SEL4TEST_RPC_ONLY
++extern char _cpio_archive[];
++extern char _cpio_archive_end[];
++#else
+ char _cpio_archive[1];
+ char _cpio_archive_end[1];
++#endif
+ 
+ /* endpoint to call back to the test driver on */
+ static seL4_CPtr endpoint;
+@@ -119,14 +125,16 @@ static void init_allocator(env_t env, test_init_data_t *init_data)
+     arch_init_allocator(env, init_data);
+ 
+     /* create a vspace */
+-    void *existing_frames[init_data->stack_pages + 3];
++    void *existing_frames[init_data->stack_pages + 3 + init_data->app_input_pages];
+     existing_frames[0] = (void *) init_data;
+     existing_frames[1] = seL4_GetIPCBuffer();
+     assert(init_data->stack_pages > 0);
+     for (int i = 0; i < init_data->stack_pages; i++) {
+         existing_frames[i + 2] = init_data->stack + (i * PAGE_SIZE_4K);
+     }
+-    existing_frames[init_data->stack_pages + 2] = NULL;
++    for(unsigned i=0;i<init_data->app_input_pages;i++)
++        existing_frames[init_data->stack_pages+2+i]=(void *)(init_data->app_input+i*4096);
++    existing_frames[init_data->stack_pages+2+init_data->app_input_pages]=NULL;
+ 
+     error = sel4utils_bootstrap_vspace(&env->vspace, &alloc_data, init_data->page_directory, &env->vka,
+                                        NULL, NULL, existing_frames);
+@@ -231,14 +239,14 @@ int main(int argc, char **argv)
+     sel4test_reset();
+     test_result_t result = SUCCESS;
+     if (test) {
+-        printf("Running test %s (%s)\n", test->name, test->description);
++        /* Application carrier: publish only after lifetime timing. */
+         result = test->function((uintptr_t)&env);
+     } else {
+         result = FAILURE;
+         ZF_LOGF("Cannot find test %s", init_data->name);
+     }
+ 
+-    printf("Test %s %s\n", init_data->name, result == SUCCESS ? "passed" : "failed");
++    if(result!=SUCCESS) printf("Test %s failed\n",init_data->name);
+     /* send our result back */
+     seL4_MessageInfo_t info = seL4_MessageInfo_new(seL4_Fault_NullFault, 0, 0, 1);
+     seL4_SetMR(0, result);
+diff --git a/settings.cmake b/settings.cmake
+index 522a147..8145e0b 100644
+--- a/settings.cmake
++++ b/settings.cmake
+@@ -87,6 +87,10 @@ if(NOT Sel4testAllowSettingsOverride)
+ 
+   ApplyCommonReleaseVerificationSettings(${RELEASE} ${VERIFICATION})
+ 
++  if(Sel4testRpcPrinting)
++    set(KernelPrinting ON CACHE BOOL "" FORCE)
++  endif()
++
+   if(BAMBOO)
+     set(LibSel4TestPrintXML ON CACHE BOOL "" FORCE)
+   else()
