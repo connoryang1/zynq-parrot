@@ -12,7 +12,7 @@ def fields(line):
 def check(path,trial,physical=True,persistent=False):
     text=path.read_text(errors='replace').replace('\r','')
     assert 'All is well in the universe' in text,'missing complete guest suite verdict'
-    assert not re.search(r'BSG FAIL|\[BSG-FAIL\]|\*\*\* FAILURES DETECTED|target runtime limit|Test PRPCLOG\w+ failed',text)
+    assert not re.search(r'BSG FAIL|\[BSG-FAIL\]|CORE(?:\[\d+\])?\s+FAIL|\*\*\* FAILURES DETECTED|target runtime limit|Test PRPCLOG\w+ failed',text)
     if physical:
         assert re.search(r'CORE(?:\[0\])?\s+PASS',text) and 'BSG PASS' in text
     orders=re.findall(r'PRPC_APP_ORDER trial=(\d+) cases=(\d+)',text)
