@@ -868,6 +868,10 @@ static int test_blackparrot_hardware_binding(env_t env)
     test_eq(seL4_MessageInfo_get_label(fault_probe_reply), 0);
     test_eq(seL4_MessageInfo_get_length(fault_probe_reply), 1);
     test_eq(seL4_GetMR(0), BP_RPC_OUTCOME_REVOKED);
+    /* Check before helper teardown: unmapping its stack could independently
+     * revoke the faulted slot and conceal a missing scheduler-exit hook. */
+    test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint),
+            PROTECTED_RPC_DENIED);
     test_eq(wait_for_helper(&scheduling_sibling), 0);
     cleanup_helper(env, &scheduling_sibling);
     vka_free_object(&env->vka, &scheduling_trigger);

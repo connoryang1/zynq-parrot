@@ -103,6 +103,8 @@ ordinary IPC while bound, bound-server control, nonfinal endpoint-cap deletion,
 empty revoke, cap move, stale rejection, and a complete service under every
 fresh generation. The fault-only image also covers fault-then-schedule-then-
 rebind and cleanup/rebind after jumping outside the positive user range.
+The faulted-slot UNBIND check runs before helper teardown, so stack unmapping
+cannot conceal a missing kernel-exit cleanup.
 The strict checker requires the extra markers when invoked with `--scheduling`
 or `--fault-injection --fault-lifecycle`; the simulator runner forwards
 `SEL4_RPC_SCHEDULING=1` and `SEL4_RPC_FAULT_LIFECYCLE=1`, respectively.

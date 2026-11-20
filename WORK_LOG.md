@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **Fault-cleanup scheduling probe isolated — 2026-11-20:** the fault guest now requires UNBIND to be denied immediately after sibling execution and before helper teardown, preventing the helper stack unmap from independently reaping the slot and masking a missing exit hook. The strengthened guest cross-builds and packages successfully; actual execution remains pending.
+
 - **seL4 authority and lifecycle audit candidate — 2026-11-20:** isolated `experiment/sel4-integration-audit` closes the SATP-versus-TCB authorization gap through a kernel-return execution lease, conservative TCB-control/endpoint-cap revocation, and strict scheduling admission; it also accepts legitimate diagnostic fault PCs and lets successful fresh seL4 BIND replace a same-endpoint stale/terminal local association. Actual adapter/hook-chain and route/backend/wrapper host tests pass with ASan/UBSan, original interface and runner gates pass, the pinned BlackParrot kernel links cleanly, and the changed adapter cross-compiles; guest/FPGA acceptance remains pending (RL-072).
 
 - **Remaining seL4 overhead quantified from retained FPGA evidence — 2026-11-20:** a strict-checker-backed analyzer reproduces RL-069's 1.5718x complete-service advantage and 536-cycle hardware transport premium over direct work, removing 77.879% of ordinary IPC's premium. The source-hashed summary is `sel4/results/sel4-integration-overhead.json`; it is baseline evidence, not a new candidate performance claim, and motivates authority enforcement before further transport offload.
