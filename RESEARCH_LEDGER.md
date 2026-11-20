@@ -668,6 +668,9 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 
 ### RL-072 — seL4 caller identity needs a scheduling lease, not only SATP
 
+- **Timing-only follow-up (2026-11-20):** restoration of exact V2 source `efb2e5b0` / `7ad23b7c6` reproduced +0.221/+0.012 ns reported setup/hold, while synthesis inferred a false path through context-line write valid and disabled a mapped dependency-LUT timing arc. PREPARE already excludes non-idle cache state, and every context-line write requires non-idle state, so `db24e3bae` removes only that redundant readiness term while retaining scalar-writeback and remote-push arbitration. Eleven clean traced directed gates pass, including complete library operations and nonresident handoff. Route source `3e74793d` is running; disappearance of inferred loop cuts and routed setup/hold must precede board qualification.
+- **Guest execution update:** the original-model scheduling smoke passed complete bounded-search operations and scheduling/rebind probes. Host heartbeat text fragments some auxiliary metadata, so the reduced-sample transcript is not performance evidence. Corrected-model scheduling and strengthened fault cases are active; one-hour earlier fault runs stopped during kernel/process setup without an RPC verdict.
+
 - **Status:** source-audited, host/sanitizer-tested, RV64 guest cross-built, and QEMU ordinary-IPC qualified candidate; BlackParrot execution pending
 - **Scope:** one binding, one hart, non-MCS seL4; baseline `c583edd6`, candidate branch `experiment/sel4-integration-audit`
 - **Expected beforehand:** kernel policy must remain authoritative between accelerated calls, and optimizing the transport has a limited whole-service payoff once useful work dominates.

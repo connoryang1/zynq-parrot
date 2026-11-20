@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **PREPARE timing feedback corrected — 2026-11-20:** the exact V2 restoration reproduced +0.221/+0.012 ns reported setup/hold slack but inserted timing-loop cuts, so it is retained as baseline evidence rather than deployed. BlackParrot `db24e3bae` removes only a redundant context-line readiness dependency; eleven clean traced preparation/transport/fault/library/switching gates pass, and hardware-only route source `3e74793d` is running with physical qualification pending.
+
 - **Fault-cleanup scheduling probe isolated — 2026-11-20:** the fault guest now requires UNBIND to be denied immediately after sibling execution and before helper teardown, preventing the helper stack unmap from independently reaping the slot and masking a missing exit hook. The strengthened guest cross-builds and packages successfully; actual execution remains pending.
 
 - **seL4 authority and lifecycle audit candidate — 2026-11-20:** isolated `experiment/sel4-integration-audit` closes the SATP-versus-TCB authorization gap through a kernel-return execution lease, conservative TCB-control/endpoint-cap revocation, and strict scheduling admission; it also accepts legitimate diagnostic fault PCs and lets successful fresh seL4 BIND replace a same-endpoint stale/terminal local association. Actual adapter/hook-chain and route/backend/wrapper host tests pass with ASan/UBSan, original interface and runner gates pass, the pinned BlackParrot kernel links cleanly, and the changed adapter cross-compiles; guest/FPGA acceptance remains pending (RL-072).

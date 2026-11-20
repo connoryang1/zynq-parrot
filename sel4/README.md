@@ -109,11 +109,21 @@ The strict checker requires the extra markers when invoked with `--scheduling`
 or `--fault-injection --fault-lifecycle`; the simulator runner forwards
 `SEL4_RPC_SCHEDULING=1` and `SEL4_RPC_FAULT_LIFECYCLE=1`, respectively.
 
-The retained V2 FPGA package was absent from the local and board artifact
-search. Job `20261120T075423Z-efb2e5b0` restores the exact accepted top-level
-`efb2e5b0` / BlackParrot `7ad23b7c6` source and seL4 configuration, using RAM for
-build intermediates and durable reports/package under the canonical
-`logs/fpga/` directory. It is still running; no new FPGA result is claimed.
+The recorded V2 package was absent from the original artifact search. Its
+restoration (`20261120T075423Z-efb2e5b0`) reproduced reported setup/hold slack
+of +0.221/+0.012 ns, but synthesis inserted timing-loop exclusions. A context
+line write requires a non-idle cache, while PREPARE already requires idle;
+removing that redundant line-write readiness term removes its current-dispatch
+feedback without changing the admitted operations or the other write-port
+guards. The correction is isolated in BlackParrot `db24e3bae`.
+
+Eleven clean traced preparation, transport, fault, complete-library-operation,
+and resident/nonresident switching gates pass. The original-model scheduling
+smoke also passes its complete-operation and scheduling/rebind assertions;
+its reduced samples are correctness evidence. Corrected route source
+`3e74793d` is running as `20261120T174333Z-3e74793d`; mapped loop checks,
+routed setup/hold, and physical qualification remain pending. No new FPGA
+performance result is claimed.
 The coordinator confirmed all three agents'
 acknowledgment of `/home/coyang/fpga-artifacts/pynq-session.lock` on November 20.
 Physical qualification still requires a verified routed package. Hold an
