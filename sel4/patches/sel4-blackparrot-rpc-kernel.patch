@@ -94,7 +94,7 @@ index 1bbb40364..0695e37cf 100644
          return performPageInvocationMapPTE(cap, cte, pte, lu_ret.ptSlot);
      }
 diff --git a/src/object/objecttype.c b/src/object/objecttype.c
-index e6c603623..aa9295ee9 100644
+index e6c6036..10bbea7 100644
 --- a/src/object/objecttype.c
 +++ b/src/object/objecttype.c
 @@ -29,6 +29,9 @@
@@ -107,18 +107,19 @@ index e6c603623..aa9295ee9 100644
 
  word_t getObjectSize(word_t t, word_t userObjSize)
  {
-@@ -112,6 +115,10 @@ finaliseCap_ret_t finaliseCap(cap_t cap, bool_t final, bool_t exposed)
+@@ -111,6 +114,11 @@ finaliseCap_ret_t finaliseCap(cap_t cap, bool_t final, bool_t exposed)
+
      switch (cap_get_capType(cap)) {
      case cap_endpoint_cap:
-         if (final) {
 +#ifdef CONFIG_PLAT_BLACKPARROT
-+            bp_rpc_finalise_endpoint(
-+                EP_PTR(cap_endpoint_cap_get_capEPPtr(cap)));
++        /* The experimental global binding has no independently retained cap.
++         * End it even on nonfinal deletion/revocation of endpoint authority. */
++        bp_rpc_finalise_endpoint(EP_PTR(cap_endpoint_cap_get_capEPPtr(cap)));
 +#endif
+         if (final) {
              cancelAllIPC(EP_PTR(cap_endpoint_cap_get_capEPPtr(cap)));
          }
-
-@@ -186,6 +193,9 @@ finaliseCap_ret_t finaliseCap(cap_t cap, bool_t final, bool_t exposed)
+@@ -186,6 +194,9 @@ finaliseCap_ret_t finaliseCap(cap_t cap, bool_t final, bool_t exposed)
              cte_t *cte_ptr;
 
              tcb = TCB_PTR(cap_thread_cap_get_capTCBPtr(cap));
@@ -128,7 +129,7 @@ index e6c603623..aa9295ee9 100644
              SMP_COND_STATEMENT(remoteTCBStall(tcb);)
              cte_ptr = TCB_PTR_CTE_PTR(tcb, tcbCTable);
              unbindNotification(tcb);
-@@ -660,6 +670,13 @@ exception_t decodeInvocation(word_t invLabel, word_t length,
+@@ -660,6 +671,13 @@ exception_t decodeInvocation(word_t invLabel, word_t length,
              return EXCEPTION_SYSCALL_ERROR;
          }
 
@@ -143,7 +144,7 @@ index e6c603623..aa9295ee9 100644
  #ifdef CONFIG_KERNEL_MCS
          return performInvocation_Endpoint(
 diff --git a/src/object/tcb.c b/src/object/tcb.c
-index 6bfcdd7fa..e071e1a64 100644
+index 6bfcdd7..3af8835 100644
 --- a/src/object/tcb.c
 +++ b/src/object/tcb.c
 @@ -26,6 +26,9 @@
@@ -156,7 +157,20 @@ index 6bfcdd7fa..e071e1a64 100644
 
  #define NULL_PRIO 0
 
-@@ -1797,6 +1800,12 @@ exception_t invokeTCB_ThreadControl(tcb_t *target, cte_t *slot,
+@@ -851,6 +854,12 @@ static exception_t decodeSetFlags(cap_t cap, word_t length, bool_t call, word_t
+ exception_t decodeTCBInvocation(word_t invLabel, word_t length, cap_t cap,
+                                 cte_t *slot, bool_t call, word_t *buffer)
+ {
++#ifdef CONFIG_PLAT_BLACKPARROT
++    /* Any control invocation ends the execution lease, including register/TLS
++     * writes, suspend/resume, notification binding, and CSpace replacement.
++     * Conservative revocation also covers reads and rejected invocations. */
++    bp_rpc_finalise_tcb(TCB_PTR(cap_thread_cap_get_capTCBPtr(cap)));
++#endif
+     /* Stall the core if we are operating on a remote TCB that is currently running */
+     SMP_COND_STATEMENT(remoteTCBStall(TCB_PTR(cap_thread_cap_get_capTCBPtr(cap)));)
+
+@@ -1797,6 +1806,12 @@ exception_t invokeTCB_ThreadControl(tcb_t *target, cte_t *slot,
      exception_t e;
      cap_t tCap = cap_thread_cap_new((word_t)target);
 
@@ -192,3 +206,29 @@ index ec8880760..03748e2a7 100644
      if (w == SysDebugSnapshot) {
          tcb_t *UNUSED tptr = NODE_STATE(ksCurThread);
          printf("Debug snapshot syscall from user thread %p \"%s\"\n",
+diff --git a/include/arch/riscv/arch/kernel/traps.h b/include/arch/riscv/arch/kernel/traps.h
+index 493cca4..6468f13 100644
+--- a/include/arch/riscv/arch/kernel/traps.h
++++ b/include/arch/riscv/arch/kernel/traps.h
+@@ -9,6 +9,9 @@
+
+ #include <config.h>
+ #include <util.h>
++#ifdef CONFIG_PLAT_BLACKPARROT
++#include <plat/machine/rpc.h>
++#endif
+
+ static inline void arch_c_entry_hook(void)
+ {
+@@ -17,7 +20,10 @@ static inline void arch_c_entry_hook(void)
+
+ static inline void arch_c_exit_hook(void)
+ {
+-    /* Nothing architecture specific to be done. */
++#ifdef CONFIG_PLAT_BLACKPARROT
++    /* Slow, fastpath, interrupt, and idle returns all pass this boundary. */
++    bp_rpc_kernel_exit();
++#endif
+ }
+
+ /* ASM trap entry. */

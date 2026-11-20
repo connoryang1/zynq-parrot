@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 
+#ifdef BP_RPC_KERNEL_TEST_HOOK
+#include "protected_rpc_kernel_mock.h"
+#else
 #include <api/syscall.h>
 #include <arch/machine.h>
 #include <kernel/vspace.h>
@@ -8,6 +11,7 @@
 #include <object/tcb.h>
 #include <plat/machine/blackparrot_rpc_abi.h>
 #include <plat/machine/rpc.h>
+#endif
 
 /* BlackParrot reports mvendorid zero, selecting the first SBI vendor ID. */
 #define BP_RPC_SBI_EXTENSION_ID BP_RPC_SBI_VENDOR_BASE
@@ -38,6 +42,10 @@ static word_t bp_rpc_generation;
 static bp_rpc_sbi_ret_t bp_rpc_sbi_call(word_t operation, word_t arg0,
                                         word_t arg1, word_t arg2)
 {
+#ifdef BP_RPC_KERNEL_TEST_HOOK
+    extern bp_rpc_sbi_ret_t bp_rpc_test_sbi_call(word_t, word_t, word_t, word_t);
+    return bp_rpc_test_sbi_call(operation, arg0, arg1, arg2);
+#else
     register word_t a0 asm("a0") = arg0;
     register word_t a1 asm("a1") = arg1;
     register word_t a2 asm("a2") = arg2;
@@ -52,6 +60,7 @@ static bp_rpc_sbi_ret_t bp_rpc_sbi_call(word_t operation, word_t arg0,
         .error = (long)a0,
         .value = (long)a1,
     };
+#endif
 }
 
 static bool_t bp_rpc_tcb_satp(tcb_t *tcb, word_t *satp_value,
@@ -147,8 +156,10 @@ static void bp_rpc_revoke(void)
         bp_rpc_fault_record_v1_t record;
         result = bp_rpc_sbi_call(BP_RPC_SBI_READ_FAULT, 0,
                                  bp_rpc_binding.token, (word_t)&record);
+        /* The token authenticates the snapshot. A faulting PC need not be an
+         * admissible entry address: an instruction fault can itself result
+         * from jumping outside the user range, including noncanonical PCs. */
         if (result.error != 0 || result.value != BP_RPC_CONTROL_OK
-            || !bp_rpc_user_address_valid(record.pc)
             || (record.cause >> (wordBits - 1)) != 0) {
             fail("BlackParrot protected RPC fault-record invariant failed");
         }
@@ -161,9 +172,33 @@ static void bp_rpc_revoke(void)
     bp_rpc_binding = (bp_rpc_binding_t) {0};
 }
 
+/* This is a synchronous execution lease on the caller's current scheduling
+ * interval, not a second schedulable server thread. Equal priority/domain and
+ * no bound notifications keep that narrower contract explicit. */
+static bool_t bp_rpc_pair_eligible(tcb_t *caller, tcb_t *server,
+                                   endpoint_t *endpoint)
+{
+    tcb_queue_t queue = ep_ptr_get_queue(endpoint);
+    return caller != server
+           && caller->tcbPriority == server->tcbPriority
+           && caller->tcbDomain == server->tcbDomain
+           && caller->tcbBoundNotification == NULL
+           && server->tcbBoundNotification == NULL
+           && endpoint_ptr_get_state(endpoint) == EPState_Recv
+           && queue.head == server && queue.end == server
+           && thread_state_get_tsType(server->tcbState)
+              == ThreadState_BlockedOnReceive
+           && EP_PTR(thread_state_get_blockingObject(server->tcbState))
+              == endpoint;
+}
+
 static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
                                word_t *buffer)
 {
+#if defined(CONFIG_KERNEL_MCS) || defined(ENABLE_SMP_SUPPORT)
+    /* No donation, budgets, cross-core exclusion, or migration protocol. */
+    return bp_rpc_error(seL4_IllegalOperation);
+#endif
     if ((length != BP_RPC_SEL4_BIND_ARGUMENTS
          && length != BP_RPC_SEL4_BIND_REGION_ARGUMENTS)
         || current_extra_caps.excaprefs[0] == NULL) {
@@ -198,6 +233,10 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
     if (EP_PTR(thread_state_get_blockingObject(server->tcbState))
         != endpoint) {
         userError("BlackParrot RPC bind: server is blocked on another endpoint");
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+    if (!bp_rpc_pair_eligible(caller, server, endpoint)) {
+        userError("BlackParrot RPC bind: incompatible scheduling policy");
         return bp_rpc_error(seL4_IllegalOperation);
     }
 
@@ -367,6 +406,22 @@ void bp_rpc_finalise_tcb(tcb_t *tcb)
 void bp_rpc_tcb_vspace_change(tcb_t *tcb)
 {
     bp_rpc_finalise_tcb(tcb);
+}
+
+void bp_rpc_kernel_exit(void)
+{
+    if (bp_rpc_binding.token != 0
+        && (NODE_STATE(ksCurThread) != bp_rpc_binding.caller
+            || !bp_rpc_pair_eligible(bp_rpc_binding.caller,
+                                      bp_rpc_binding.server,
+                                      bp_rpc_binding.endpoint))) {
+        /* Both ordinary and fastpath returns reach this before sret. The
+         * hardware checks SATP, not a seL4 TCB identity: revoke before even a
+         * same-VSpace sibling can run. Never resurrect this generation when
+         * the original caller is scheduled again. Kernel entry cannot race an
+         * active protected continuation, which defers maskable interrupts. */
+        bp_rpc_revoke();
+    }
 }
 
 void bp_rpc_revoke_asid(asid_t asid)
