@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 
 from check_log_report import check
@@ -33,21 +34,28 @@ env=os.environ.copy();env.update(
     PYNQ_CONTROL_PROGRAM_FOREGROUND='1',PYNQ_CONTROL_PROGRAM_TIMEOUT_MS=str(args.timeout_ms))
 assert args.timeout_ms>0
 args.output.mkdir(parents=True,exist_ok=True)
+shutil.copyfile(__file__,args.output/'runner.py')
 state={'started':datetime.now(timezone.utc).isoformat(),'pid':os.getpid(),'trial':args.trial,
     'lock':'/home/coyang/fpga-artifacts/pynq-session.lock','image':item,
     'package':str(package),'bit_sha256':env['PYNQ_BITSTREAM_SHA256'],
-    'runner_sha256':env['PYNQ_CONTROL_PROGRAM_SHA256'],'commands':[],'state':'preflight'}
+    'runner_sha256':env['PYNQ_CONTROL_PROGRAM_SHA256'],
+    'session_script_sha256':hashlib.sha256((args.output/'runner.py').read_bytes()).hexdigest(),
+    'commands':[],'state':'preflight'}
 
 def save():
     (args.output/'session.json').write_text(json.dumps(state,indent=2)+'\n')
 
 def command(argv,name,require=True):
+    global needs_recovery
     path=args.output/(name+'.log')
     with path.open('w') as stream:
         result=subprocess.run(list(map(str,argv)),env=env,stdout=stream,stderr=subprocess.STDOUT,text=True)
     result.stdout=path.read_text(errors='replace')
     state['commands'].append({'argv':list(map(str,argv)),'log':path.name,'rc':result.returncode});save()
     print(name,'rc='+str(result.returncode),flush=True)
+    if result.returncode==75 or 'ACTIVE_RUNNER' in result.stdout:
+        needs_recovery=False
+        raise RuntimeError('board-side runner busy; no reset performed')
     if require:result.check_returncode()
     return result
 
@@ -58,6 +66,9 @@ def recover(label):
         env['PYNQ_POWER_STATE_URL']=urls.pop()
     command([scripts/'power_cycle_pynq.sh',args.host],label+'-power')
     command([scripts/'wait_pynq_ready.sh',args.host],label+'-ready')
+    # This board's boot service can restore its default overlay files. Stage
+    # the pinned package after boot, then verify the actually loaded hash.
+    command([scripts/'stage_pynq_artifacts.sh',package,args.host,item['nbf'],control],label+'-stage')
     command([scripts/'load_pynq_overlay.sh',args.host],label+'-overlay')
 
 def run(image,label,shutdown=False):
@@ -90,6 +101,7 @@ with open(state['lock'],'rb') as reservation:
     try:
         command([scripts/'stage_pynq_artifacts.sh',package,args.host,item['nbf'],control],'stage')
         # A fresh physical session starts with known PL/DDR state.
+        needs_recovery=True
         recover('initial')
         run(control,'control-before')
         raw=run(item['nbf'],'application',shutdown=True)
