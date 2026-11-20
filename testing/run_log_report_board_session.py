@@ -21,6 +21,7 @@ parser.add_argument('--output',type=Path,required=True)
 parser.add_argument('--images',type=Path,default=root/'logs/protected-library-application-20261120/images.json')
 parser.add_argument('--host',default='xilinx@192.168.4.35')
 parser.add_argument('--timeout-ms',type=int,default=600000)
+parser.add_argument('--wait-for-board',action='store_true',help='queue on the existing session lock without board interaction')
 args=parser.parse_args()
 package=Path('/home/coyang/zynq-parrot/logs/fpga/20261101T234415Z-a0d6756c/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64')
 control=root/'logs/protected-library-evaluation-20261120/accepted-images-aligned/prpc-eval-control.nbf'
@@ -94,8 +95,12 @@ def run(image,label,shutdown=False):
 with open(state['lock'],'rb') as reservation:
     try:fcntl.flock(reservation,fcntl.LOCK_EX|fcntl.LOCK_NB)
     except BlockingIOError:
-        print('BOARD_BUSY: no board interaction occurred; continue offline',flush=True)
-        raise SystemExit(75)
+        if not args.wait_for_board:
+            print('BOARD_BUSY: no board interaction occurred; continue offline',flush=True)
+            raise SystemExit(75)
+        state['state']='waiting';save()
+        print('BOARD_WAITING: queued on existing session lock; no board interaction',flush=True)
+        fcntl.flock(reservation,fcntl.LOCK_EX)
     state['state']='reserved';save();print('SESSION_RESERVED',flush=True)
     needs_recovery=False
     try:
