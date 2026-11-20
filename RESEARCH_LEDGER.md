@@ -695,6 +695,15 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Artifacts:** `software/RUNTIME.md`, `software/results/alignment/` raw logs/sample reports/CSV/JSON/native trials/figures, exact source and ELF/NBF/runner/route identities in `library-fpga-evidence.json`; durable images and native binaries under `logs/protected-library-evaluation-20261120/`. Native and physical results are separate.
 - **Limits:** bounded library operations are not whole applications; mapping/loading/descriptor startup is outside timed target init. Fixed path order and warm medians are explicit; native host contention is uncontrolled. Production loading/TLS, free/realloc, hardware callbacks, arbitrary blocking/nesting/cancellation remain open. This normal-operation route does not qualify newer V2 fault recovery. All board operations used the exclusive common reservation through recovery and final release.
 
+### RL-075 / BP-RPC-002 — Whole-job value requires a same-platform process baseline
+
+- **Status:** application and independent fixture reports implemented; native functionality accepted; same-platform carrier construction in progress.
+- **Question:** do hardware calls improve a complete representative isolated-library application relative to conventional separate-process IPC, once caller/worker construction, initialization, framing, host processing, report generation and cleanup are included? RL-074's approximately 40% results compare runtime layouts and cannot answer this. Native x86 and FPGA timings cannot establish hardware speedup.
+- **Predeclared experiment:** a memory-resident compressed NASA access-log report, using unfiltered first complete-record prefixes below 64 KiB/256 KiB/1 MiB. The same zlib implementation and application run on one BlackParrot/seL4 platform through matched narrow process IPC or hardware RPC; wide IPC (8 KiB input/32 KiB output versus 1 KiB/2 KiB narrow) is an additional conventional baseline. Direct execution is only a compute reference.
+- **Expected beforehand:** communication may improve but complete-job value is uncertain; startup and parsing/decompression can dominate, and larger-buffer IPC can remove the apparent benefit. No positive application claim is accepted yet.
+- **Evidence so far:** `software/applications/log_report/`, source/fixture hashes and Python report oracles; `logs/protected-library-application-20261120/native-functional.log` passes all nine complete native case/path combinations.
+- **Limits:** input is memory-resident rather than disk/network I/O, OS boot is excluded, and this is bounded normal library execution. OS integration is a pinned carrier; the reusable runtime retains no seL4 dependency.
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Package the fixed OS application and change only trial-order data between images."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--carrier',type=Path,default=Path('/dev/shm/prpc-application-carrier'))
+parser.add_argument('--checkout',type=Path,default=Path('/dev/shm/prpc-application-sel4'))
+parser.add_argument('--build',type=Path,default=Path('/dev/shm/prpc-application-build'))
+parser.add_argument('--package',type=Path,default=Path('/dev/shm/prpc-application-package'))
+parser.add_argument('--firmware-prefix',default='/home/coyang/zynq-parrot-sel4-integration/artifacts/opensbi-tools/bin/riscv64-opensbi-')
+args=parser.parse_args();root=Path(__file__).resolve().parents[1]
+out=root/'logs/protected-library-application-20261120';out.mkdir(exist_ok=True)
+prefix=Path('/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-')
+server=args.build/'apps/sel4test-driver/sel4test-tests/sel4-rpc-server'
+dis=subprocess.check_output([str(prefix)+'objdump','-d',str(server)],text=True)
+assert dis.count('csrw\t0x809,')==1 and '\trdcycle\t' not in dis
+original=args.carrier/'scripts/sel4/package_blackparrot_rpc_nbf.sh'
+text=original.read_text();start=text.index('rpc_server_disassembly=');end=text.index('mkdir -p "$work_dir"',start)
+text=text[:start]+'# Application server has no per-service timestamp instrumentation.\n'+text[end:]
+text=text.replace('set -- --skip_zeros --config','set -- --skip_zeros --keep_mem_zeros --config')
+helper=original.with_name('package_log_report_nbf.sh');helper.write_text(text);helper.chmod(0o755)
+env=os.environ.copy();env.update(SEL4_CROSS_PREFIX=str(prefix),OPENSBI_CROSS_PREFIX=args.firmware_prefix,
+    OPENSBI_RISCV_ISA='rv64imafdc',NBF_TOOL=str(root/'import/black-parrot/bp_common/software/py/nbf.py'))
+base=args.package/'log-report-base.nbf'
+subprocess.run([str(helper),str(args.build),str(args.checkout/'tools/opensbi'),str(args.package),str(base)],env=env,check=True)
+firmware=args.package/'opensbi-build/platform/generic/blackparrot/firmware/fw_payload.elf'
+data=firmware.read_bytes();magic=struct.pack('<Q',0x5052504300000000)
+positions=[i for i in range(len(data)) if data.startswith(magic,i)]
+assert len(positions)==1, f'ambiguous trial-order word in firmware: {positions}'
+offset=positions[0];assert data[:6]==b'\x7fELF\x02\x01'
+phoff=struct.unpack_from('<Q',data,32)[0];entsize,count=struct.unpack_from('<HH',data,54)
+address=None
+for index in range(count):
+    kind,flags,fileoff,vaddr,paddr,filesz,memsz,align=struct.unpack_from('<IIQQQQQQ',data,phoff+index*entsize)
+    if kind==1 and fileoff<=offset and offset+8<=fileoff+filesz:address=paddr+offset-fileoff
+assert address is not None and address>=0x80000000
+lines=base.read_text().splitlines();record=None
+for index,line in enumerate(lines):
+    op,addr,value=(int(x,16) for x in line.split('_'))
+    if op in (2,3) and addr>=0x80000000 and addr<=address<addr+(8 if op==3 else 4):
+        assert record is None;record=(index,op,addr,value)
+assert record
+index,op,addr,value=record;shift=(address-addr)*8
+assert ((value>>shift)&255)==0
+images=[]
+for trial in range(4):
+    changed=list(lines);new=value|(trial<<shift)
+    changed[index]=f'{op:02x}_{addr:016x}_{new:016x}'
+    assert sum(a!=b for a,b in zip(lines,changed))==(trial!=0)
+    path=out/f'prpc-log-report-order{trial}.nbf';path.write_text('\n'.join(changed)+'\n')
+    images.append({'trial':trial,'nbf':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
+manifest={'source_checkpoint':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
+    'carrier_checkpoint':'a0d6756c0fd81f1b4f6b0ff9c714be24e20dc727','trial_order_address':hex(address),
+    'firmware_sha256':hashlib.sha256(data).hexdigest(),'images':images,'timing':'root before caller process setup through caller teardown; report publication in memory; printing afterwards',
+    'excluded':'OS/firmware boot and external input I/O','cases':12,'trials':4,
+    'profiles':{'direct':{'input':1024,'output':2048},'ipc-narrow':{'input':1024,'output':2048},
+                'hardware':{'input':1024,'output':2048},'ipc-wide':{'input':8192,'output':32768}}}
+(out/'images.json').write_text(json.dumps(manifest,indent=2)+'\n')
+print('PACKAGED four same-code images; only trial-order initialized data differs')

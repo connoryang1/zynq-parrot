@@ -1,0 +1,11 @@
+# Same complete application on native and OS-carrier backends; no library tuning.
+BUILD ?= /tmp/prpc-log-report
+CFLAGS ?= -O2 -g
+CFLAGS += -DPRPC_DATA_SIZE=65536
+include Makefile.runtime
+APP_SOURCES = applications/log_report/log_report.c applications/log_report/fixtures.c applications/log_report/native.c
+$(BUILD)/log-report: $(CORE) runtime/prpc_process.c $(APP_SOURCES) applications/log_report/log_report.h $(HEADERS) | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -Iapplications/log_report -rdynamic $(CORE) runtime/prpc_process.c $(APP_SOURCES) -ldl -o $@
+.PHONY: check-application
+check-application: $(BUILD)/log-report $(BUILD)/prpc-worker $(BUILD)/zlib-plugin.so
+	$(BUILD)/log-report $(BUILD)/prpc-worker $(BUILD)/zlib-plugin.so

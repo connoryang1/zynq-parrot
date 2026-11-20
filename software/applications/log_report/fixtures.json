@@ -1,0 +1,46 @@
+{
+  "source": "https://ita.ee.lbl.gov/traces/NASA_access_log_Jul95.gz",
+  "description": "https://ita.ee.lbl.gov/html/contrib/NASA-HTTP.html",
+  "source_gzip_sha256": "199109ed0f273e095da6ccd5fc9dc4cd8bb58daa06d62135e62090fea9d27488",
+  "selection": "first 64 KiB, 256 KiB, 1 MiB; stop at final complete record; no filtering/reordering",
+  "encoding": "unchanged ASCII bytes recompressed as zlib stream at default level 6",
+  "generator_zlib_version": "1.2.11",
+  "cases": [
+    {
+      "name": "nasa-jul95-prefix-65536",
+      "symbol": "nasa_65536",
+      "target_prefix_bytes": 65536,
+      "original_bytes": 65459,
+      "compressed_bytes": 7223,
+      "records": 601,
+      "maximum_record_bytes": 146,
+      "report": "{\"records\":601,\"malformed\":0,\"raw_bytes\":65459,\"response_bytes\":10709939,\"unknown_bytes\":9,\"status_1xx\":0,\"status_2xx\":536,\"status_3xx\":62,\"status_4xx\":3,\"status_5xx\":0}",
+      "original_sha256": "80dd6df722402084c51b1171ce288e3d1baf82dfa78d3a56e541af4dd84f95de",
+      "compressed_sha256": "b1529ffabe34273ecd0e8430c548663dff004f9037bb26065e6171abf40af042"
+    },
+    {
+      "name": "nasa-jul95-prefix-262144",
+      "symbol": "nasa_262144",
+      "target_prefix_bytes": 262144,
+      "original_bytes": 262039,
+      "compressed_bytes": 26543,
+      "records": 2391,
+      "maximum_record_bytes": 146,
+      "report": "{\"records\":2391,\"malformed\":0,\"raw_bytes\":262039,\"response_bytes\":50196288,\"unknown_bytes\":31,\"status_1xx\":0,\"status_2xx\":2122,\"status_3xx\":257,\"status_4xx\":12,\"status_5xx\":0}",
+      "original_sha256": "a40e7f6b6dbc7987de128db10ecc8d32741f23a3f429322a3e11923a6e66d554",
+      "compressed_sha256": "d210bacda174fc90221b792114b78b38a56333b3eb332d0fa5e72bb5c5d67c6b"
+    },
+    {
+      "name": "nasa-jul95-prefix-1048576",
+      "symbol": "nasa_1048576",
+      "target_prefix_bytes": 1048576,
+      "original_bytes": 1048512,
+      "compressed_bytes": 105495,
+      "records": 9479,
+      "maximum_record_bytes": 151,
+      "report": "{\"records\":9479,\"malformed\":0,\"raw_bytes\":1048512,\"response_bytes\":233293672,\"unknown_bytes\":100,\"status_1xx\":0,\"status_2xx\":8542,\"status_3xx\":890,\"status_4xx\":47,\"status_5xx\":0}",
+      "original_sha256": "a9741716ebad520e6a39a520d48e81c84ac2ecd753b1ca54bb4c9a4ffcb0d2ea",
+      "compressed_sha256": "d5e97955838e36ad6248d1294ad897d11ec9066c5e46929c7766adea4f384458"
+    }
+  ]
+}

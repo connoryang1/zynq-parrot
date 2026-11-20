@@ -8,7 +8,9 @@
 #define PRPC_LAYOUT_PACKED 1u /* reserved-field bit: matched byte-packed control */
 #define PRPC_BUFFER_ALIGNMENT 8u
 #define PRPC_MAX_BUFFERS 4u
+#ifndef PRPC_DATA_SIZE
 #define PRPC_DATA_SIZE 8192u
+#endif
 #define PRPC_CALLBACK_LIMIT 8u
 #define PRPC_IN 1u
 #define PRPC_OUT 2u
