@@ -675,6 +675,15 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Meaning:** the high-value gaps are library lifecycle and argument/failure contracts above the transition instruction. These changes are reusable across services and avoid automatically retrying possibly executed operations.
 - **Limits:** the native backend provides process memory containment under the same UID, not a syscall sandbox. BlackParrot callbacks, arbitrary blocking/nesting, general loading/TLS, and production OS ownership remain open. Host timing has a large clock-call floor; batch costs and simulator/physical cycles must remain distinct. No physical board operation has been performed by this task.
 
+### RL-073 — Envelope replay detection needs caller-owned identity
+
+- **Status:** host regression confirmed; target composite qualification pending
+- **Scope:** BlackParrot runtime adapter above the unchanged hardware descriptor/call gate
+- **Claim:** `2c0fbaff` checked a sequence that remained zero, so an earlier same-shape response passed. A caller-owned monotonic binding sequence rejects the replay, quarantines the handle, and rejects further calls before reading caller buffers. The before-fix assertion fails and the fixed normal/sanitizer regression passes.
+- **Evidence:** `software/results/replay-regression-before.txt`, `software/results/replay-regression-after.txt`, `software/tests/core_test.c` on `experiment/protected-library-runtime-evaluation`.
+- **Meaning:** this closes a concrete accidental-stale-envelope gap. The untrusted service can still return stale or false content with the current sequence; application-level result validation remains necessary.
+- **Limits:** the native backend is same-UID fault containment, not a syscall sandbox. The service-side dispatcher shares the service's domain and cannot constrain a malicious service. Availability and cache/speculation side channels remain outside the current hardware contract.
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration

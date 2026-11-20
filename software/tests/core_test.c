@@ -28,7 +28,8 @@ static prpc_server server;
 static uint64_t outcome;
 static int gate_calls;
 static uint64_t last_length;
-static int inject_failure_status;
+static int inject_failure_status, replay;
+static prpc_packet previous;
 uint64_t prpc_test_gate(uint64_t token, uint64_t offset, uint64_t size,
                         uint64_t *reply, uint64_t *meta)
 {
@@ -36,6 +37,11 @@ uint64_t prpc_test_gate(uint64_t token, uint64_t offset, uint64_t size,
     gate_calls++;
     last_length = size;
     if (outcome) return outcome;
+    if (replay) {
+        memcpy(mailbox + offset, &previous, prpc_packet_size(&previous));
+        *reply = 0; *meta = 1;
+        return 0;
+    }
     prpc_packet private_packet;
     *reply = prpc_blackparrot_serve(&server, mailbox, sizeof(mailbox),
                                     offset, size, &private_packet);
@@ -43,6 +49,7 @@ uint64_t prpc_test_gate(uint64_t token, uint64_t offset, uint64_t size,
         private_packet.status = PRPC_NOT_STARTED;
         memcpy(mailbox + offset, &private_packet, prpc_packet_size(&private_packet));
     }
+    memcpy(&previous, mailbox + offset, prpc_packet_size(&private_packet));
     *meta = 1;
     return 0;
 }
@@ -73,7 +80,8 @@ int main(void)
 
     server = (prpc_server){.plugin = &plugin, .context = {
         .persistent = {heap, sizeof(heap), 0}, .scratch = {scratch, sizeof(scratch), 0}}};
-    prpc_blackparrot binding = {123, mailbox, sizeof(mailbox), 16, 0, 0};
+    prpc_blackparrot binding = {.capability = 123, .shared = mailbox,
+        .shared_size = sizeof(mailbox), .offset = 16};
     memset(mailbox, 0xa5, sizeof(mailbox));
     p = (prpc_packet){.abi = PRPC_ABI, .kind = PRPC_INIT, .used = 8};
     assert(prpc_blackparrot_exchange(&binding, &p) == 0 && init_calls == 1);
@@ -90,6 +98,14 @@ int main(void)
     assert(prpc_blackparrot_exchange(&binding, &p) == 0);
     assert(prpc_unpack(&c, &p, &r) == 0 && r.words[0] == 1);
     assert(prpc_blackparrot_call(&binding, &c, &r) == 0 && r.words[0] == 2);
+    replay = 1;
+    assert(prpc_blackparrot_call(&binding, &c, &r) == PRPC_PROTOCOL);
+    assert(binding.poisoned && invokes == 2);
+    c.count = 1; c.buffers[0] = (prpc_buffer){(void *)1, 8, PRPC_IN};
+    assert(prpc_blackparrot_call(&binding, &c, &r) == PRPC_REVOKED);
+    binding.poisoned = 0; binding.busy = 1;
+    assert(prpc_blackparrot_call(&binding, &c, &r) == PRPC_BUSY);
+    binding.busy = 0; replay = 0; c = (prpc_call){0};
     assert(prpc_pack(&c, &p) == 0);
     outcome = 1;
     assert(prpc_blackparrot_exchange(&binding, &p) == PRPC_NOT_STARTED && invokes == 2);

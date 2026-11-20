@@ -10,6 +10,7 @@ typedef struct {
     void *shared;
     size_t shared_size, offset;
     int busy, poisoned;
+    uint64_t sequence; /* caller-owned envelope identity, never service authority */
 } prpc_blackparrot;
 typedef struct {
     prpc_server *server;

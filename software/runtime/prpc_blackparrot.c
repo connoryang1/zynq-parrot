@@ -39,7 +39,13 @@ int prpc_blackparrot_exchange(prpc_blackparrot *b, prpc_packet *p)
     if (b->busy) return PRPC_BUSY;
     if (b->poisoned) return PRPC_REVOKED;
     b->busy = 1;
-    uint64_t seq = p->sequence, reply = 0, meta = 0;
+    if (b->sequence == UINT64_MAX) {
+        b->busy = 0;
+        b->poisoned = 1;
+        return PRPC_REVOKED;
+    }
+    uint64_t seq = ++b->sequence, reply = 0, meta = 0;
+    p->sequence = seq;
     uint32_t kind = p->kind;
     size_t length = prpc_packet_size(p);
     memcpy((unsigned char *)b->shared + b->offset, p, length);
@@ -84,6 +90,8 @@ int prpc_blackparrot_call(prpc_blackparrot *b, const prpc_call *c, prpc_result *
 {
     if (r) memset(r, 0, sizeof(*r));
     if (!b || !c || !r) return PRPC_INVALID;
+    if (b->busy) return PRPC_BUSY;
+    if (b->poisoned) return PRPC_REVOKED;
     prpc_call original = *c;
     prpc_packet p;
     int rc = prpc_pack(&original, &p);
