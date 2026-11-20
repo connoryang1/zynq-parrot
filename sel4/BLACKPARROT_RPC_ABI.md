@@ -259,6 +259,11 @@ to finalize. Copies and mints leave an existing lease unchanged. Selective
 authority tracking and independent binding-capability lifetime remain future
 work.
 
+The setup caller still supplies a server-TCB cap. A facility for clients that
+must not control the server needs manager-mediated installation or a dedicated
+binding capability, including activation and finalization semantics. The current
+execution lease does not provide that delegation control plane.
+
 Lease expiry before a call is `REVOKED` and remains fallback-safe. The current
 committed-failure call never falls back. The runtime can subsequently issue a
 new ordinary operation, but that is not a retry of the failed operation.

@@ -87,6 +87,10 @@ equivalence with ordinary IPC. A kernel-chosen execution bound with a precise
 terminal unwind is the next substantial hardware prerequisite for admitting
 less trusted services;
 MCS donation, resumable faults, SMP, and multiple bindings remain unsupported.
+Binding is still trusted setup performed by the eventual caller, which must
+hold authority over the server TCB. Delegating acceleration to clients without
+granting server-control authority requires a separate manager/binding-capability
+design; this candidate does not add that control plane.
 
 The prepared BlackParrot guest gate covers same-VSpace sibling scheduling,
 ordinary IPC while bound, bound-server control, nonfinal endpoint-cap deletion,
