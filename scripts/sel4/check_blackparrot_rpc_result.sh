@@ -100,6 +100,7 @@ timebase_count=0
 caller_badge_count=0
 lifecycle_count=0
 scheduling_count=0
+authority_count=0
 fault_recovery_count=0
 fault_scheduling_count=0
 fault_pc_count=0
@@ -322,6 +323,8 @@ while IFS= read -r line; do
         && lifecycle_count=$((lifecycle_count + 1))
     [[ $line == "SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified tcb-control=verified cap-delete=verified rebind=verified" ]] \
         && scheduling_count=$((scheduling_count + 1))
+    [[ $line == "SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified" ]] \
+        && authority_count=$((authority_count + 1))
     [[ $line == "SEL4_RPC_FAULT_RECOVERY caller=server-fault retry=revoked record=consumed rebind=verified" ]] \
         && fault_recovery_count=$((fault_recovery_count + 1))
     [[ $line == "SEL4_RPC_FAULT_SCHEDULING sibling=denied cleanup=verified rebind=verified" ]] \
@@ -504,8 +507,8 @@ if ((lifecycle)) && ((lifecycle_count != 1)); then
     echo "invalid lifecycle evidence: rows=$lifecycle_count" >&2
     exit 1
 fi
-if ((scheduling)) && ((scheduling_count != 1)); then
-    echo "invalid scheduling evidence: rows=$scheduling_count" >&2
+if ((scheduling)) && ((scheduling_count != 1 || authority_count != 1)); then
+    echo "invalid scheduling evidence: rows=$scheduling_count authority_rows=$authority_count" >&2
     exit 1
 fi
 if ((fault_injection)) && ((fault_recovery_count != 1)); then
@@ -523,7 +526,7 @@ if ((lifecycle)); then
     echo 'lifecycle revocation: map revoke, stale token rejection, and rebind verified'
 fi
 if ((scheduling)); then
-    echo 'scheduling lease: sibling denied, software/control/cap expiry, and fresh rebind verified'
+    echo 'scheduling lease: sibling denied, software/control/cap expiry, revoke/move, and fresh rebind verified'
 fi
 if ((fault_injection)); then
     echo 'fault recovery: server fault, terminal retry, record consumption, and rebind verified'

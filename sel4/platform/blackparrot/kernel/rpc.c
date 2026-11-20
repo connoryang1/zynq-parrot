@@ -396,6 +396,16 @@ void bp_rpc_finalise_endpoint(endpoint_t *endpoint)
     }
 }
 
+void bp_rpc_cap_change(cap_t cap)
+{
+    /* Revoke can have no descendants to finalise, and move/rotate need not
+     * finalise any cap. End the conservative lease before those operations
+     * change endpoint authority; the global record is not an MDB child. */
+    if (cap_get_capType(cap) == cap_endpoint_cap) {
+        bp_rpc_finalise_endpoint(EP_PTR(cap_endpoint_cap_get_capEPPtr(cap)));
+    }
+}
+
 void bp_rpc_finalise_tcb(tcb_t *tcb)
 {
     if (bp_rpc_binding.caller == tcb || bp_rpc_binding.server == tcb) {

@@ -71,7 +71,8 @@ static void fixture(void)
                                       (word_t)&endpoint};
     endpoint = (endpoint_t){EPState_Recv, {&server, &server}};
     server_cap.cap = (cap_t){.type = cap_thread_cap, .ptr = (word_t)&server};
-    endpoint_cap = (cap_t){.ptr = (word_t)&endpoint, .badge = 24090};
+    endpoint_cap = (cap_t){.type = cap_endpoint_cap,
+                           .ptr = (word_t)&endpoint, .badge = 24090};
     current_extra_caps.excaprefs[0] = &server_cap;
     const word_t args[] = {0x10000, 0x20000, 0, 0, 0x404};
     memcpy(arguments, args, sizeof(args));
@@ -119,6 +120,15 @@ static void test_lease(void)
     bp_rpc_kernel_exit(); expect_revoked();
     fixture(); bind_ok(); bp_rpc_finalise_tcb(&server); expect_revoked();
     fixture(); bind_ok(); bp_rpc_finalise_tcb(&caller); expect_revoked();
+
+    fixture(); bind_ok();
+    bp_rpc_cap_change(server_cap.cap); /* unrelated TCB capability */
+    endpoint_t other = {0};
+    cap_t other_cap = {.type = cap_endpoint_cap, .ptr = (word_t)&other};
+    bp_rpc_cap_change(other_cap);
+    assert(revokes == 0 && queries == 0);
+    bp_rpc_cap_change(endpoint_cap);
+    expect_revoked();
 }
 
 static void make_ineligible(unsigned kind)

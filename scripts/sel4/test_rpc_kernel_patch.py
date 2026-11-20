@@ -79,6 +79,15 @@ def main():
         finalise = (work / "src/object/objecttype.c").read_text()
         endpoint = finalise.split("case cap_endpoint_cap:", 1)[1]
         assert endpoint.index("bp_rpc_finalise_endpoint(") < endpoint.index("if (final)")
+        cnode = (work / "src/object/cnode.c").read_text()
+        for name, hook, mutation in [
+            ("cteMove", "bp_rpc_cap_change(srcSlot->cap)", "destSlot->cap = newCap"),
+            ("cteSwap", "bp_rpc_cap_change(slot1->cap)", "slot1->cap = cap2"),
+            ("cteSwap", "bp_rpc_cap_change(slot2->cap)", "slot1->cap = cap2"),
+            ("cteRevoke", "bp_rpc_cap_change(slot->cap)", "for (nextPtr"),
+        ]:
+            body = function(cnode, name)
+            assert body.index(hook) < body.index(mutation)
 
         # Execute the actual common->arch hook chain with the real adapter and
         # a same-VSpace sibling; the surrounding register restoration is asm.

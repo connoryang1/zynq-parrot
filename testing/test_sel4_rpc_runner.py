@@ -73,12 +73,14 @@ class Sel4RpcRunnerTests(unittest.TestCase):
     def test_scheduling_gate_requires_one_complete_marker(self):
         marker = ("SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified "
                   "tcb-control=verified cap-delete=verified rebind=verified")
+        authority = "SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified"
         model = self.model.read_text()
         environment = self.environment(1)
         environment["SEL4_RPC_SCHEDULING"] = "1"
         for count in (0, 1, 2):
             with self.subTest(marker_count=count):
-                self.model.write_text(model + ("echo '" + marker + "'\n") * count)
+                self.model.write_text(model + (("echo '" + marker + "'\n")
+                                               + ("echo '" + authority + "'\n")) * count)
                 result = subprocess.run(
                     [str(RUNNER), str(self.image), str(self.work / "scheduling.log")],
                     env=environment, text=True,

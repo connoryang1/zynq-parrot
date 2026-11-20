@@ -16,7 +16,7 @@ enum { EXCEPTION_NONE, EXCEPTION_SYSCALL_ERROR };
 enum { seL4_NoError, seL4_IllegalOperation, seL4_TruncatedMessage,
        seL4_InvalidCapability, seL4_DeleteFirst, seL4_InvalidArgument,
        seL4_FailedLookup };
-enum { cap_page_table_cap, cap_thread_cap };
+enum { cap_page_table_cap, cap_thread_cap, cap_endpoint_cap };
 enum { EPState_Recv, EPState_Idle };
 enum { ThreadState_Running, ThreadState_BlockedOnReceive,
        ThreadState_Inactive, ThreadState_Restart };

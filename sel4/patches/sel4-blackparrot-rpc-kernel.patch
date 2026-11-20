@@ -232,3 +232,51 @@ index 493cca4..6468f13 100644
  }
 
  /* ASM trap entry. */
+diff --git a/src/object/cnode.c b/src/object/cnode.c
+index 8b8540b..bc5ec61 100644
+--- a/src/object/cnode.c
++++ b/src/object/cnode.c
+@@ -21,6 +21,9 @@
+ #include <model/preemption.h>
+ #include <model/statedata.h>
+ #include <util.h>
++#ifdef CONFIG_PLAT_BLACKPARROT
++#include <plat/machine/rpc.h>
++#endif
+
+ struct finaliseSlot_ret {
+     exception_t status;
+@@ -447,6 +450,10 @@ void cteMove(cap_t newCap, cte_t *srcSlot, cte_t *destSlot)
+     mdb_node_t mdb;
+     word_t prev_ptr, next_ptr;
+
++#ifdef CONFIG_PLAT_BLACKPARROT
++    bp_rpc_cap_change(srcSlot->cap);
++#endif
++
+     /* Haskell error: "cteMove to non-empty destination" */
+     assert(cap_get_capType(destSlot->cap) == cap_null_cap);
+     /* Haskell error: "cteMove: mdb entry must be empty" */
+@@ -491,6 +498,11 @@ void cteSwap(cap_t cap1, cte_t *slot1, cap_t cap2, cte_t *slot2)
+     mdb_node_t mdb1, mdb2;
+     word_t next_ptr, prev_ptr;
+
++#ifdef CONFIG_PLAT_BLACKPARROT
++    bp_rpc_cap_change(slot1->cap);
++    bp_rpc_cap_change(slot2->cap);
++#endif
++
+     slot1->cap = cap2;
+     slot2->cap = cap1;
+
+@@ -530,6 +542,10 @@ exception_t cteRevoke(cte_t *slot)
+     cte_t *nextPtr;
+     exception_t status;
+
++#ifdef CONFIG_PLAT_BLACKPARROT
++    bp_rpc_cap_change(slot->cap);
++#endif
++
+     /* there is no need to check for a NullCap as NullCaps are
+        always accompanied by null mdb pointers */
+     for (nextPtr = CTE_PTR(mdb_node_get_mdbNext(slot->cteMDBNode));

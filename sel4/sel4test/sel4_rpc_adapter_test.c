@@ -800,6 +800,17 @@ static int test_blackparrot_hardware_binding(env_t env)
                            mailbox_base, &control_endpoint);
         return sel4test_get_result();
     }
+    cspacepath_t moved_probe_path;
+    error = vka_cspace_alloc_path(&env->vka, &moved_probe_path);
+    test_eq(error, 0);
+    if (error != 0) {
+        test_eq(vka_cnode_delete(&deletion_probe_path), 0);
+        vka_cspace_free_path(&env->vka, deletion_probe_path);
+        vka_free_object(&env->vka, &scheduling_trigger);
+        destroy_rpc_server(env, &server, shadow_stack, shared_base,
+                           mailbox_base, &control_endpoint);
+        return sel4test_get_result();
+    }
 #endif
     helper_thread_t scheduling_sibling;
     create_helper_thread(env, &scheduling_sibling);
@@ -820,6 +831,7 @@ static int test_blackparrot_hardware_binding(env_t env)
 #ifndef SEL4_RPC_FAULT_INJECTION
         test_eq(vka_cnode_delete(&deletion_probe_path), 0);
         vka_cspace_free_path(&env->vka, deletion_probe_path);
+        vka_cspace_free_path(&env->vka, moved_probe_path);
 #endif
         vka_free_object(&env->vka, &scheduling_trigger);
         destroy_rpc_server(env, &server, shadow_stack, shared_base,
@@ -921,6 +933,7 @@ static int test_blackparrot_hardware_binding(env_t env)
             cleanup_helper(env, &scheduling_sibling);
             test_eq(vka_cnode_delete(&deletion_probe_path), 0);
             vka_cspace_free_path(&env->vka, deletion_probe_path);
+            vka_cspace_free_path(&env->vka, moved_probe_path);
             vka_free_object(&env->vka, &scheduling_trigger);
 #endif
             destroy_rpc_server(env, &server, shadow_stack, shared_base,
@@ -979,7 +992,7 @@ static int test_blackparrot_hardware_binding(env_t env)
     /* All scheduling/lifecycle probes are untimed and follow every hardware
      * sample. Each revocation must reject the old generation before a fresh
      * BIND and complete normal bounded-search operation can succeed. */
-    for (unsigned probe = 0; probe < 4; probe++) {
+    for (unsigned probe = 0; probe < 6; probe++) {
         if (probe == 0) {
             seL4_SetMR(0, scheduling_token);
             seL4_MessageInfo_t probe_reply = seL4_Call(
@@ -998,11 +1011,19 @@ static int test_blackparrot_hardware_binding(env_t env)
             seL4_UserContext registers = {0};
             test_eq(seL4_TCB_ReadRegisters(server.thread.tcb.cptr, false,
                                            0, 1, &registers), seL4_NoError);
+        } else if (probe == 3) {
+            /* No caps were derived from this duplicate. Revoke must end the
+             * lease even when its ordinary descendant deletion loop is empty. */
+            test_eq(vka_cnode_revoke(&deletion_probe_path), seL4_NoError);
+        } else if (probe == 4) {
+            test_eq(vka_cnode_move(&moved_probe_path, &deletion_probe_path),
+                    seL4_NoError);
+            vka_cspace_free_path(&env->vka, deletion_probe_path);
         } else {
             /* Other endpoint copies remain live, so this is nonfinal cap
              * deletion rather than endpoint destruction. */
-            test_eq(vka_cnode_delete(&deletion_probe_path), seL4_NoError);
-            vka_cspace_free_path(&env->vka, deletion_probe_path);
+            test_eq(vka_cnode_delete(&moved_probe_path), seL4_NoError);
+            vka_cspace_free_path(&env->vka, moved_probe_path);
         }
         test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
                 PROTECTED_RPC_REVOKED);
@@ -1024,6 +1045,7 @@ static int test_blackparrot_hardware_binding(env_t env)
     }
     printf("SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified "
            "tcb-control=verified cap-delete=verified rebind=verified\n");
+    printf("SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified\n");
 #endif
 
     /* Mapping any page into a bound VSpace must synchronously revoke before
