@@ -34,7 +34,26 @@
     "qemu_ordinary_ipc": "pass; 3 tests including 256 complete bounded-search calls",
     "runner_and_evidence_unit_tests": "6 passed",
     "session_reservation_mock_tests": "4 passed",
-    "blackparrot_execution": "pending accepted-route restoration",
-    "new_performance_claim": "none"
+    "blackparrot_execution": "fault/lifecycle traced simulation running; no test verdict; physical run pending route",
+    "new_performance_claim": "none",
+    "blackparrot_model_clean_build": "pass; traced V2 model from the accepted source and seL4 configuration"
+  },
+  "simulation_model": {
+    "source": "efb2e5b04c1203b0d8175e4e018c4e8fa87b8f7d",
+    "rtl": "7ad23b7c697e75b3519f19ffb41884210dc3f823",
+    "cfg": "e_bp_unicore_zynqparrot_sel4_cfg",
+    "num_threads": 2,
+    "num_contexts": 4,
+    "trace": true,
+    "model_sha256": "266f15c60f2c4e0cc72c281530f9aa4e5d705b6d27a7349517635242da0a02cd",
+    "durable_model": "/home/coyang/zynq-parrot-sel4-integration/artifacts/Vbsg_sel4_integration_v2_trace"
+  },
+  "simulation_diagnostic": {
+    "scope": "early diagnostic stop, not acceptance",
+    "instructions_retired": 446712,
+    "pc": "0x80010098",
+    "location": "OpenSBI libfdt fdt_offset_ptr",
+    "first_guest_console": "not yet observed",
+    "interpretation": "firmware instructions execute; no stalled-PC diagnosis established"
   }
 }

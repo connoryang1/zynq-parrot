@@ -75,7 +75,10 @@ operations through the dedicated ordinary-IPC server. Firmware packaging uses
 the pinned OpenSBI source with task-local Ubuntu GCC 9.4.0 and matching binutils
 2.34; the bare-metal linker lacks required PIE support. These are host,
 cross-build, and ordinary-IPC guest results; the new scheduling behavior still
-requires BlackParrot execution.
+requires BlackParrot execution. A clean traced V2 model from the accepted
+source and seL4 configuration now builds; its fault/lifecycle run is in progress
+without a test verdict. The model identity is recorded in
+`results/sel4-integration-validation.json`.
 
 Hardware still defers interrupts throughout an accepted call. Service boundedness
 is trusted, and non-MCS timer accounting observes the caller rather than a
