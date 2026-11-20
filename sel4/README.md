@@ -79,6 +79,9 @@ requires BlackParrot execution. A clean traced V2 model from the accepted
 source and seL4 configuration now builds; its fault/lifecycle run is in progress
 without a test verdict. The model identity is recorded in
 `results/sel4-integration-validation.json`.
+A one-hour traced run reached kernel `init_freemem` before its native limit,
+without reaching the RPC cases. Its boot diagnostic is retained separately from
+the pending auxiliary fault and scheduling-smoke execution gates.
 
 Hardware still defers interrupts throughout an accepted call. Service boundedness
 is trusted, and non-MCS timer accounting observes the caller rather than a

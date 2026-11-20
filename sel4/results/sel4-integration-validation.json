@@ -34,9 +34,10 @@
     "qemu_ordinary_ipc": "pass; 3 tests including 256 complete bounded-search calls",
     "runner_and_evidence_unit_tests": "6 passed",
     "session_reservation_mock_tests": "4 passed",
-    "blackparrot_execution": "fault/lifecycle traced simulation running; no test verdict; physical run pending route",
+    "blackparrot_execution": "native-limited traced boot diagnostic; isolated fault and scheduling-smoke runs in progress without acceptance; physical run pending route",
     "new_performance_claim": "none",
-    "blackparrot_model_clean_build": "pass; traced V2 model from the accepted source and seL4 configuration"
+    "blackparrot_model_clean_build": "pass; traced V2 model from the accepted source and seL4 configuration",
+    "scheduling_smoke_guest_clean_build_and_package": "pass; execution pending; correctness-only reduced sample counts"
   },
   "simulation_model": {
     "source": "efb2e5b04c1203b0d8175e4e018c4e8fa87b8f7d",
@@ -55,5 +56,28 @@
     "location": "OpenSBI libfdt fdt_offset_ptr",
     "first_guest_console": "not yet observed",
     "interpretation": "firmware instructions execute; no stalled-PC diagnosis established"
+  },
+  "simulation_native_limit_diagnostic": {
+    "scope": "native-limit boot diagnostic; no RPC acceptance",
+    "native_limit_seconds": 3600,
+    "runner_exit": 1,
+    "instructions_retired": 2078145,
+    "pc_raw_39bit": "0x7f80200ae2",
+    "pc_sign_extended": "0xffffffff80200ae2",
+    "function": "init_freemem",
+    "exact_rpc_verdict_observed": false,
+    "trace_sha256": "f503105162bc3ce87c4b562e346461bd8d1401d6180b84d824e76d198e71d105",
+    "trace": "/dev/shm/sel4-integration-fault-scheduling-full.fst",
+    "raw_log_sha256": "6c65d797d2f8e8e44f469bd5a861d93b3be18ed8672569d536b93429810ca05d",
+    "host_teardown": "known DPI-GPIO finalization assertion after the native stop; no guest failure marker"
+  },
+  "scheduling_smoke_image": {
+    "scope": "correctness smoke only; no performance claim",
+    "source_checkpoint": "f43f6884",
+    "smoke": true,
+    "scheduling": true,
+    "nbf": "/home/coyang/zynq-parrot-sel4-integration/artifacts/sel4-scheduling-smoke.nbf",
+    "nbf_sha256": "d2f5f3966542551d737f22acc190fd7103f0b4fcc1adf517c06c928092659aed",
+    "native_limit_seconds": 14400
   }
 }
