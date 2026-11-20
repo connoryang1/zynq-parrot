@@ -88,6 +88,16 @@ protected_rpc_status_t protected_rpc_blackparrot_bind(
     const uint64_t token = seL4_GetMR(0);
     protected_rpc_status_t status = protected_rpc_blackparrot_attach(
         endpoint, token);
+    if (status == PROTECTED_RPC_DENIED && token != 0) {
+        /* Successful kernel BIND proves the old slot was reaped and this is
+         * fresh authority. Scheduling/lifetime revocation may have consumed a
+         * fault record before userspace UNBIND, leaving a terminal local
+         * association. Replace only this endpoint's stale association; never
+         * discard one merely because UNBIND or a new BIND was denied. */
+        if (protected_rpc_blackparrot_detach(endpoint) == PROTECTED_RPC_OK) {
+            status = protected_rpc_blackparrot_attach(endpoint, token);
+        }
+    }
     if (status != PROTECTED_RPC_OK) {
         /* Do not leave a live kernel descriptor detached from the adapter. */
         (void)invoke_binding(endpoint, BP_RPC_SEL4_UNBIND_LABEL, NULL);
