@@ -1,0 +1,40 @@
+{
+  "scope": "prepared candidate images; no physical acceptance yet",
+  "kernel_checkpoint": "4d8f5b0e",
+  "adapter_checkpoint": "cda3188a",
+  "qemu_version": "xPack QEMU 9.2.4-1",
+  "qemu_ordinary_rpc": "3 tests passed; complete 1 KiB bounded-search service via dedicated ordinary IPC",
+  "sel4_compiler": "GCC 15.2.0",
+  "firmware_compiler": "Ubuntu GCC 9.4.0 with matching binutils 2.34",
+  "images": {
+    "artifacts/sel4-scheduling.nbf": "27910538b406ea57d1b99c9109ea64ebd86b3d883fd683571f959c782b0536db",
+    "artifacts/sel4-fault-scheduling.nbf": "c31f16dfd2953e51e1d7324182d5aca253be148091ca5352aef585d4fd2a5eca",
+    "artifacts/sel4-build/elfloader/elfloader": "1922e510638a0d563b79d6468f62a56dbd3bd0984762ab24402f9c94c7db7631",
+    "artifacts/sel4-fault-build/elfloader/elfloader": "c8b11d67043554c2fab36eae78dbc56f7914341fe1cdb3737f734d50000c2b9d",
+    "artifacts/sel4-package/opensbi-build/platform/generic/blackparrot/firmware/fw_payload.elf": "b4e7b818805c60b3182dd52351106e895f449e0bd690a17efb6c8332c1ba7ed0",
+    "artifacts/sel4-fault-package/opensbi-build/platform/generic/blackparrot/firmware/fw_payload.elf": "d0113f55beeb6a2c7d157768c40330a77b14db15a829762a5c07a67d0ae5ac63"
+  },
+  "guest_regression_checkpoint": "6c4e21d2",
+  "qemu_transcript_sha256": "c1d61f1db0a71211d63f1cc7972d79604b73837abfe35e4b3184f791e379bc25",
+  "route_restoration": {
+    "job": "20261120T075423Z-efb2e5b0",
+    "source": "efb2e5b04c1203b0d8175e4e018c4e8fa87b8f7d",
+    "rtl": "7ad23b7c697e75b3519f19ffb41884210dc3f823",
+    "cfg": "e_bp_unicore_zynqparrot_sel4_cfg",
+    "status": "running; no new route acceptance yet"
+  },
+  "authority_checkpoint": "f43f6884",
+  "source_checkpoint": "f43f6884",
+  "qualification": {
+    "host_contracts": "pass",
+    "asan_ubsan": "pass; leak sanitizer disabled under ptrace",
+    "pinned_kernel_patch_and_return_hooks": "pass",
+    "normal_blackparrot_guest_cross_build_and_package": "pass",
+    "fault_blackparrot_guest_cross_build_and_package": "pass",
+    "qemu_ordinary_ipc": "pass; 3 tests including 256 complete bounded-search calls",
+    "runner_and_evidence_unit_tests": "6 passed",
+    "session_reservation_mock_tests": "4 passed",
+    "blackparrot_execution": "pending accepted-route restoration",
+    "new_performance_claim": "none"
+  }
+}

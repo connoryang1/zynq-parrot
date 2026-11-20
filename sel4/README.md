@@ -2,6 +2,114 @@ This directory contains the reproducible seL4/RV64 baseline used to develop the 
 
 # seL4 IPC acceleration workspace
 
+## Scheduling audit candidate
+
+The `experiment/sel4-integration-audit` branch contains a host-tested and
+cross-built kernel candidate; it has not replaced the accepted FPGA image.
+The retained lifecycle run measures warm complete-service medians of
+2,934/3,461/5,440 cycles for direct/hardware/ordinary IPC. Its pre-plus-post
+component medians are 34/570/2,457 cycles, leaving a 536-cycle hardware
+transport premium over direct execution. Hardware removes 77.9% of ordinary
+IPC's transport premium. The direct reference is only 1.18x faster than the
+hardware service, so these measurements favor closing authority gaps before
+adding another hardware mechanism. They do not isolate individual software
+instructions inside the wrappers. Reproduce the evidence-derived calculation
+with:
+
+```sh
+python3 scripts/sel4/analyze_rpc_overhead.py \
+  sel4/results/sel4test-rpc-lifecycle-fpga.log
+```
+
+The compact, source-hashed output is
+[`results/sel4-integration-overhead.json`](results/sel4-integration-overhead.json).
+It describes the retained FPGA baseline, not the candidate's performance.
+Component arrays are sorted independently; adding their medians is not a
+measurement of a total latency. The failed-probe-plus-software fallback row
+is excluded from the ordinary-IPC comparison.
+
+The audit found that the hardware's SATP check identifies an address space,
+whereas kernel BIND authorizes a TCB. The candidate restricts a binding to the
+authorized caller's current scheduling interval. Before every RISC-V kernel
+return, including IPC fastpath and idle returns, it synchronously revokes if
+another TCB will run or the sole blocked receiver and scheduling policy no
+longer qualify. Admission requires equal caller/server priority and domain,
+no bound notifications, one hart, and non-MCS scheduling. Any control invocation
+on either bound TCB conservatively revokes, including register reads and failed
+invocations; finalizing any cap to the endpoint also revokes. Endpoint revoke,
+move/mutate, and rotation end the lease before cap metadata changes, including
+`CNode_Revoke` with no descendants to finalize. A returning caller must obtain
+a new generation after expiry. This policy uses the existing atomic
+hardware revocation primitive and adds no per-call hardware-path work.
+
+Fault-record cleanup now accepts arbitrary diagnostic PCs, including zero and
+out-of-user-range instruction-fault PCs, while still requiring a token-matched
+record and a synchronous cause. Successful kernel BIND is authoritative
+permission for the seL4 adapter to replace that same endpoint's stale or
+terminal local association. Denied control calls leave local state intact;
+another endpoint's local state is preserved and a failed attach rolls back the
+new kernel binding. Generic runtime implementation files are unchanged.
+
+Offline verification:
+
+```sh
+scripts/sel4/test_blackparrot_rpc_kernel.sh /path/to/pinned/sel4/kernel
+ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  scripts/sel4/test_blackparrot_rpc_kernel.sh /path/to/pinned/sel4/kernel
+scripts/sel4/test_protected_rpc_interface.sh
+python3 -m unittest testing/test_sel4_rpc_runner.py testing/test_sel4_rpc_overhead.py
+```
+
+The kernel test executes the actual adapter against mocked seL4 objects and SBI
+operations. With the optional pinned kernel path, it checks original Git blob
+identities, applies/reverses the patch, executes the real common-to-architecture
+exit-hook chain, and checks slow/fast restore ordering. A second test links the
+real router, hardware backend, and seL4 wrapper to exercise terminal cleanup,
+fresh-generation recovery, and precisely one uncommitted AUTO fallback.
+The patched pinned BlackParrot kernel links with GCC 15.2.0; the changed userspace
+binding adapter also cross-compiles against its generated RV64 libsel4 headers.
+The complete normal and fault-only BlackParrot guests also build and package.
+The three-test focused QEMU suite passes, including 256 complete bounded-search
+operations through the dedicated ordinary-IPC server. Firmware packaging uses
+the pinned OpenSBI source with task-local Ubuntu GCC 9.4.0 and matching binutils
+2.34; the bare-metal linker lacks required PIE support. These are host,
+cross-build, and ordinary-IPC guest results; the new scheduling behavior still
+requires BlackParrot execution.
+
+Hardware still defers interrupts throughout an accepted call. Service boundedness
+is trusted, and non-MCS timer accounting observes the caller rather than a
+schedulable server continuation. Neither a deadline nor server CPU accounting is
+enforced. Hardware service work belongs to the caller's scheduling interval;
+ordinary IPC schedules the server TCB with its own remaining time slice. Equal
+priority/domain admission therefore does not establish per-TCB accounting
+equivalence with ordinary IPC. A kernel-chosen execution bound with a precise
+terminal unwind is the next substantial hardware prerequisite for admitting
+less trusted services;
+MCS donation, resumable faults, SMP, and multiple bindings remain unsupported.
+
+The prepared BlackParrot guest gate covers same-VSpace sibling scheduling,
+ordinary IPC while bound, bound-server control, nonfinal endpoint-cap deletion,
+empty revoke, cap move, stale rejection, and a complete service under every
+fresh generation. The fault-only image also covers fault-then-schedule-then-
+rebind and cleanup/rebind after jumping outside the positive user range.
+The strict checker requires the extra markers when invoked with `--scheduling`
+or `--fault-injection --fault-lifecycle`; the simulator runner forwards
+`SEL4_RPC_SCHEDULING=1` and `SEL4_RPC_FAULT_LIFECYCLE=1`, respectively.
+
+The retained V2 FPGA package was absent from the local and board artifact
+search. Job `20261120T075423Z-efb2e5b0` restores the exact accepted top-level
+`efb2e5b0` / BlackParrot `7ad23b7c6` source and seL4 configuration, using RAM for
+build intermediates and durable reports/package under the canonical
+`logs/fpga/` directory. It is still running; no new FPGA result is claimed.
+The coordinator confirmed all three agents'
+acknowledgment of `/home/coyang/fpga-artifacts/pynq-session.lock` on November 20.
+Physical qualification still requires a verified routed package. Hold an
+exclusive `flock` on that existing file through uploads, recovery, resets, overlay
+loading, tests, and final recovery; never delete or recreate it. Continue using
+the repository's serialized runners and board-side
+`~/bp-logs/.control-program.lock` inside the session reservation.
+
 ## Pinned upstream baseline
 
 - `sel4test-manifest`: `ae4780bcdc221959949a0ec0aeb559337ea503d0`

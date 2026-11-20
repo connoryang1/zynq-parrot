@@ -74,8 +74,8 @@ ambient authority when seL4 schedules a different process in the same physical
 hardware slot.
 
 Installation and revocation are M-mode operations reached through one private
-OpenSBI extension.  seL4 first suspends the caller and server, pins and
-prefaults their required mappings, and validates the endpoint relationship.
+OpenSBI extension. seL4 validates the live mappings and endpoint relationship
+while the invoking caller is in the kernel and the ordinary server is blocked.
 OpenSBI then atomically publishes the complete descriptor.  Installation must
 not expose a partially written descriptor.  Revocation clears `valid` before
 the slot can be reused and fails with `BUSY` while a protected continuation is
@@ -187,6 +187,12 @@ to an ordinary seL4 fault IPC can restart this RPC. Blocking, timeouts, maskable
 interrupts, and asynchronous cancellation remain separate state transitions
 rather than being relabeled synchronous faults.
 
+Fault PC and `tval` are diagnostic architectural values, not proposed entry
+addresses. A token-authenticated instruction-fault record may contain zero,
+a negative canonical PC, or a noncanonical PC. Kernel cleanup must not apply
+the descriptor's positive-user-entry admission restriction to that record;
+it still rejects a record with an interrupt cause or failed authentication.
+
 The directed full-core model now injects illegal-instruction, instruction-page,
 load-page, and store-page faults after a visible server-side counter update.
 Each returns the caller exactly once with zero reply words and `SERVER_FAULT`;
@@ -233,6 +239,34 @@ The ordinary seL4 IPC fastpath must divert both labels to the invocation
 decoder even when an operation such as zero-word `UNBIND` otherwise has a
 fastpath-eligible message shape; it must never deliver either label to the
 blocked fallback server.
+
+The scheduling-audit candidate narrows this experimental contract to a caller
+execution lease. Admission requires a single hart, non-MCS scheduling, equal
+caller/server priorities and domains, and no bound notifications. Both ordinary
+and fastpath RISC-V returns synchronously revoke before another TCB, including
+a sibling sharing the caller's VSpace or the idle TCB, can run. A same-caller
+return retains the lease only while the server remains the endpoint's sole
+blocked receiver and the scheduling predicates remain true. Scheduling the
+caller again never restores an expired generation.
+
+Every TCB control invocation on a bound TCB conservatively revokes, even a read
+or a rejected invocation. Finalizing any endpoint cap to the bound endpoint
+also revokes, rather than waiting for its last cap. These conservative rules
+avoid introducing new hardware identity or capability state. They do not create
+a durable binding capability. Revoke, move/mutate, and rotate additionally end
+the lease before cap metadata changes, including a revoke with no descendants
+to finalize. Copies and mints leave an existing lease unchanged. Selective
+authority tracking and independent binding-capability lifetime remain future
+work.
+
+Lease expiry before a call is `REVOKED` and remains fallback-safe. The current
+committed-failure call never falls back. The runtime can subsequently issue a
+new ordinary operation, but that is not a retry of the failed operation.
+Implicit kernel cleanup can precede userspace `UNBIND`, so denied `UNBIND`
+alone cannot release a terminal local association. A successful fresh kernel
+`BIND` is authoritative evidence that the previous slot has been reaped and
+permits replacing that same endpoint's local association. It cannot erase a
+different endpoint's local state or turn a denied `BIND` into authority.
 
 ## Privileged control operations
 
@@ -317,6 +351,12 @@ revoke for an unrelated mapping in either VSpace; multiple or selectively
 pinned bindings should move state into a real kernel capability object rather
 than extending the global record.
 
+The scheduling-audit candidate additionally ends leases at kernel return and
+TCB-control/endpoint-cap finalization boundaries as specified above. Its kernel
+and adapter are host-tested and cross-built; the historical FPGA lifecycle and
+performance evidence predates these additions. See the current verification
+scope in [`README.md`](README.md#scheduling-audit-candidate).
+
 ## Resident-server construction
 
 The privileged installer constructs reserved logical context 1 before
@@ -335,6 +375,17 @@ accepted `pcall` until its matching `preturn`; the service is bounded,
 prefaulted, and nonblocking. An interrupt already selected before the atomic
 acceptance prevents the call from starting. Synchronous server faults remain
 outside the version-1 fast path and must never cause an automatic retry.
+
+Deferring interrupts does not enforce service boundedness: a nonreturning
+service can prevent the kernel regaining control. The non-MCS caller remains
+`ksCurThread`, so timer-driven policy/accounting is deferred until return or
+terminal fault completion, with no separate schedulable server budget. This
+uses the caller's execution interval, while ordinary endpoint IPC schedules the
+server TCB and its remaining slice; equal priority/domain does not make those
+per-TCB accounting semantics equivalent. This
+candidate closes TCB identity and stale-policy admission gaps; a kernel-chosen
+execution limit with a precise committed-failure unwind remains required before
+admitting potentially unbounded services.
 
 ## Required acceptance tests
 
