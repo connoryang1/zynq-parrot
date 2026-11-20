@@ -114,7 +114,8 @@ __attribute__((noinline))
 static int staged_call(prpc_blackparrot *b, const prpc_call *request, prpc_result *result)
 {
     prpc_packet packet;
-    prpc_pack_validated(request, &packet);
+    prpc_pack_validated_layout(request, &packet,
+                               b->flags & PRPC_BP_PACKED ? PRPC_LAYOUT_PACKED : 0);
     int rc = prpc_blackparrot_exchange(b, &packet);
     return rc ? rc : prpc_unpack(request, &packet, result);
 }
@@ -127,7 +128,8 @@ int prpc_blackparrot_call(prpc_blackparrot *b, const prpc_call *c, prpc_result *
     }
     prpc_call original = *c;
     size_t used;
-    if (prpc_call_validate(&original, &used) || !prpc_result_disjoint(&original, r))
+    unsigned layout = b->flags & PRPC_BP_PACKED ? PRPC_LAYOUT_PACKED : 0;
+    if (prpc_call_validate_layout(&original, &used, layout) || !prpc_result_disjoint(&original, r))
         return PRPC_INVALID;
     memset(r, 0, sizeof(*r));
     size_t length = offsetof(prpc_packet, data) + used;
@@ -147,7 +149,7 @@ int prpc_blackparrot_call(prpc_blackparrot *b, const prpc_call *c, prpc_result *
          * publishes. Keep saved descriptors and reply header in private memory. */
         rc = begin(b);
         if (rc) return rc;
-        prpc_pack_validated(&original, (prpc_packet *)shared);
+        prpc_pack_validated_layout(&original, (prpc_packet *)shared, layout);
         ((prpc_packet *)shared)->sequence = b->sequence;
         rc = complete(b, shared, length, PRPC_INVOKE, &private_header);
         if (!rc) rc = prpc_decode(&original, &private_header,

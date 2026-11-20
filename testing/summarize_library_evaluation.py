@@ -8,11 +8,15 @@ import statistics
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--session', type=Path)
+parser.add_argument('--output', type=Path)
+parser.add_argument('--native', type=Path)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-out = root/'software/results'
-native = json.loads((out/'library-native-summary.json').read_text())
+out = args.output or root/'software/results'
+out.mkdir(parents=True, exist_ok=True)
+native = json.loads((args.native or root/'software/results/library-native-summary.json').read_text())
 hardware = []
+hardware_modes = ('function','runtime-direct','staged','mailbox')
 if args.session:
     state = json.loads((args.session/'session.json').read_text())
     assert state['state'] == 'passed' and 'released' in state
@@ -20,9 +24,11 @@ if args.session:
     for run in state['runs']:
         if run['library'] != 'control':
             source.extend(json.loads((args.session/(run['library']+'-trial'+str(run['trial'])+'.json')).read_text())['rows'])
-    assert len(source) == 21*4*3
+    if any(row['path']=='mailbox-packed' for row in source):
+        hardware_modes += ('staged-packed','mailbox-packed')
+    assert len(source) == 21*len(hardware_modes)*3
     for case in native:
-        for mode in ('function','runtime-direct','staged','mailbox'):
+        for mode in hardware_modes:
             rows = [row for row in source if row['case'] == case['case'] and row['path'] == mode]
             assert len(rows) == 3
             entry = {'case':case['case'], 'path':mode, 'trials':len(rows),
@@ -44,16 +50,20 @@ if args.session:
               '/'.join(str(rows[p]['median_cycles']) for p in ('function','runtime-direct','staged','mailbox')),
               'mailbox_reduction=%.2f%%'%(100*(staged-mailbox)/staged),
               'mailbox_vs_direct=%.3fx'%(mailbox/direct))
+        if 'mailbox-packed' in rows:
+            packed = rows['mailbox-packed']['median_cycles']
+            print('  aligned_mailbox_vs_packed_reduction=%.2f%%'%(100*(packed-mailbox)/packed))
 
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 plt.rcParams.update({'font.size':9,'pdf.fonttype':42,'svg.fonttype':'none'})
-colors = {'function':'#777777','runtime-direct':'#277da8','staged':'#e69f00','mailbox':'#159774','process':'#a23e79'}
+colors = {'function':'#777777','runtime-direct':'#277da8','staged':'#e69f00','mailbox':'#159774','process':'#a23e79',
+          'staged-packed':'#b57120','mailbox-packed':'#75a397'}
 
 def figure(kind):
     fig, axes = plt.subplots(2,2,figsize=(11,7),constrained_layout=True)
-    modes = ('function','runtime-direct','process') if kind=='native' else ('function','runtime-direct','staged','mailbox')
+    modes = ('function','runtime-direct','process') if kind=='native' else hardware_modes
     for ax,library in zip(axes.flat,('json','lz4','blake2','zlib')):
         cases = [case for case in native if case['case'].startswith(library+'/')]
         width = .8/len(modes)

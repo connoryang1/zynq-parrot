@@ -15,6 +15,15 @@ static int invoke(prpc_context *ctx, uint32_t method, const uint64_t in[4],
     (void)in;
     assert(prpc_alloc(&ctx->scratch, 7));
     if (method == 9) { out[0] = n ? *(unsigned char *)b[0].data : 0x5a; return 0; }
+    if (method == 10) {
+        assert(n == 3);
+        for (size_t i = 0; i < n; i++) assert(!((uintptr_t)b[i].data & 7));
+        uint64_t value;
+        memcpy(&value, b[1].data, sizeof(value));
+        value += *(const unsigned char *)b[0].data;
+        memcpy(b[2].data, &value, sizeof(value));
+        return 0;
+    }
     assert(n == 4);
     out[0] = 0xcafe;
     memset(b[0].data, 0x99, b[0].size); /* IN is private copy, not hardware RO. */
@@ -84,8 +93,10 @@ int main(void)
         {inout, sizeof(inout), PRPC_IN | PRPC_OUT}, {empty, sizeof(empty), PRPC_OUT}}};
     prpc_blackparrot b;
     prpc_result result;
-    for (unsigned mode = 0; mode < 3; mode++) {
-        setup(&b, mode == 1 ? PRPC_BP_STAGED : 0, mode == 2 ? 1 : 0);
+    for (unsigned mode = 0; mode < 5; mode++) {
+        unsigned flags = mode == 1 || mode == 4 ? PRPC_BP_STAGED : 0;
+        if (mode >= 3) flags |= PRPC_BP_PACKED;
+        setup(&b, flags, mode == 2 ? 1 : 0);
         memset(input, 0x12, sizeof(input)); memset(output, 0xa5, sizeof(output));
         memset(inout, 0xa5, sizeof(inout)); memset(empty, 0xa5, sizeof(empty));
         assert(prpc_blackparrot_call(&b, &call, &result) == 0);
@@ -96,8 +107,8 @@ int main(void)
         for (size_t i = 3; i < sizeof(output); i++) assert(output[i] == 0xa5);
         for (size_t i = 2; i < sizeof(inout); i++) assert(inout[i] == 0xa5);
         for (size_t i = 0; i < sizeof(empty); i++) assert(empty[i] == 0xa5);
-        assert(last_request == offsetof(prpc_packet, data) + 25);
-        assert(last_reply == offsetof(prpc_packet, data) + 5);
+        assert(last_request == offsetof(prpc_packet, data) + (mode >= 3 ? 25 : 28));
+        assert(last_reply == offsetof(prpc_packet, data) + (mode >= 3 ? 5 : 10));
         assert(server.context.scratch.used == 0);
         for (unsigned method = 2; method <= 8; method++) {
             call.method = method;
@@ -107,7 +118,7 @@ int main(void)
                 assert(rc == PRPC_PROTOCOL && b.poisoned);
                 for (size_t i = 0; i < sizeof(output); i++) assert(output[i] == 0xa5);
                 assert(server.context.scratch.used == 0);
-                setup(&b, mode == 1 ? PRPC_BP_STAGED : 0, mode == 2 ? 1 : 0);
+                setup(&b, flags, mode == 2 ? 1 : 0);
             } else {
                 assert(rc == 0);
                 if (method == 2) {
@@ -142,5 +153,20 @@ int main(void)
     unsigned before = calls;
     assert(prpc_blackparrot_call(&b, &call, &result) == PRPC_INVALID && calls == before);
     assert(((unsigned char *)&result)[0] == 0x55);
-    puts("PASS v2: short output, no IN echo, private authority, alias fallback, hostile replies and views");
+    setup(&b, 0, 0);
+    unsigned char unaligned[9] = {0}; uint64_t value = UINT64_C(0x123456789abcdef0), decoded = 0;
+    memcpy(unaligned + 1, &value, sizeof(value)); input[0] = 7;
+    call = (prpc_call){.method = 10, .count = 3, .buffers = {
+        {input, 3, PRPC_IN}, {unaligned + 1, 8, PRPC_IN}, {&decoded, 8, PRPC_OUT}}};
+    assert(!prpc_blackparrot_call(&b, &call, &result) && decoded == value + 7);
+    prpc_packet packet; memset(&packet, 0xa5, sizeof(packet));
+    assert(!prpc_pack(&call, &packet));
+    for (unsigned i = 3; i < 8; i++) assert(packet.data[i] == 0);
+    static unsigned char maximum[PRPC_DATA_SIZE];
+    call = (prpc_call){.count = 2, .buffers = {
+        {maximum, PRPC_DATA_SIZE - 1, PRPC_IN}, {input, 1, PRPC_IN}}};
+    assert(prpc_pack(&call, &packet) == PRPC_INVALID); /* alignment counts toward the bound */
+    call.count = 1; call.buffers[0].size = PRPC_DATA_SIZE;
+    assert(!prpc_pack(&call, &packet));
+    puts("PASS output views: short prefixes, no IN echo, aligned/packed layouts, alias fallback and completion checks");
 }

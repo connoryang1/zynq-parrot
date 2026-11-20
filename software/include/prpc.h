@@ -4,7 +4,9 @@
 #include <stdint.h>
 
 #define PRPC_ABI 1u /* plugin registration ABI */
-#define PRPC_WIRE_ABI 2u /* copied envelope protocol, independent of hardware ABI */
+#define PRPC_WIRE_ABI 3u /* aligned views; independent of plugin/hardware ABI */
+#define PRPC_LAYOUT_PACKED 1u /* reserved-field bit: matched byte-packed control */
+#define PRPC_BUFFER_ALIGNMENT 8u
 #define PRPC_MAX_BUFFERS 4u
 #define PRPC_DATA_SIZE 8192u
 #define PRPC_CALLBACK_LIMIT 8u
@@ -83,7 +85,7 @@ typedef struct { PRPC_HEADER_FIELDS } prpc_header;
  * allocating payload capacity on a fast caller's private stack. Wire layout
  * and existing packet field access remain unchanged. */
 typedef union {
-    prpc_header header;
+    _Alignas(PRPC_BUFFER_ALIGNMENT) prpc_header header;
     struct { PRPC_HEADER_FIELDS unsigned char data[PRPC_DATA_SIZE]; };
 } prpc_packet;
 #undef PRPC_HEADER_FIELDS

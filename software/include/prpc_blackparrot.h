@@ -6,6 +6,7 @@
  * Map this mailbox only to the paired domains. Offset is relative to each
  * domain's own shared-region base; raw virtual pointers never cross the gate. */
 #define PRPC_BP_STAGED 1u /* retained matched copy-path control */
+#define PRPC_BP_PACKED 2u /* matched layout control; default views are 8-byte aligned */
 typedef struct {
     uint64_t capability;
     void *shared;

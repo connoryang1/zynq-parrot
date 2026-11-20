@@ -69,13 +69,17 @@ for library in ('json','lz4','blake2','zlib'):
         kind,flags,fileoff,vaddr,paddr,filesz,memsz,align=struct.unpack_from('<IIQQQQQQ',data,phoff+index*phentsize)
         if kind==1 and vaddr<=address< vaddr+filesz: offset=fileoff+address-vaddr;break
     assert offset is not None
-    config=args.samples | (1<<8) | (15<<16)
+    config=args.samples | (1<<8) | (63<<16)
     struct.pack_into('<Q',data,offset,config);patched.write_bytes(data)
     package('prpc-eval-'+library,patched)
 manifest={'boot_mode':'machine (BP_FPGA_PROGRAM; no NBF debug pulse)',
     'top':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
     'rtl':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root/'import/black-parrot',text=True).strip(),
-    'contexts':args.contexts,'samples':args.samples,'config_modes':['function','runtime-direct','staged','mailbox'],
+    'contexts':args.contexts,'samples':args.samples,
+    'config_modes':['function','runtime-direct','staged','mailbox','staged-packed','mailbox-packed'],
     'commands':commands,'images':images,'crt_sha256':hashlib.sha256(crt_object.read_bytes()).hexdigest()}
+sources=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','software','testing'],cwd=root,text=True).splitlines()
+manifest['source_sha256']={name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in sources
+    if Path(name).suffix in ('.c','.h','.S','.ld','.py') or Path(name).name.startswith('Makefile')}
 (out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print('BUILT',len(images),'board programs without accessing the board:',out)

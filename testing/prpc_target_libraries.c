@@ -38,7 +38,7 @@ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_ent
     uint64_t config = report->config;
     unsigned samples = config & 255u;
     unsigned all_sizes = (config >> 8) & 1u;
-    unsigned modes = (config >> 16) & 15u;
+    unsigned modes = (config >> 16) & 63u;
     CHECK(samples && samples <= PRPC_BENCH_SAMPLES && modes);
     report->count = 0;
     prpc_packet init = {.abi = PRPC_WIRE_ABI, .kind = PRPC_INIT};
@@ -50,7 +50,7 @@ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_ent
         const prpc_fixture *fixture = &prpc_library_fixtures[index];
         if (fixture->library != PRPC_BENCH_LIBRARY_ID ||
             (!all_sizes && (fixture->input_size > 100 || fixture->output_size > 64))) continue;
-        for (unsigned mode = 0; mode < 4; mode++) {
+        for (unsigned mode = 0; mode < 6; mode++) {
             if (!(modes & (1u << mode))) continue;
             CHECK(report->count < PRPC_BENCH_ROWS);
             prpc_benchmark_row *row = &report->rows[report->count++];
@@ -65,7 +65,8 @@ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_ent
                 row->init = cycle() - begin;
                 client = prpc_direct_client(&direct);
             } else {
-                binding.flags = mode == 2 ? PRPC_BP_STAGED : 0;
+                binding.flags = mode == 2 || mode == 4 ? PRPC_BP_STAGED : 0;
+                if (mode >= 4) binding.flags |= PRPC_BP_PACKED;
                 client = prpc_blackparrot_client(&binding);
                 row->init = hardware_init;
             }

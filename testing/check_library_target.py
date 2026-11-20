@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 FIELDS = 'fixture mode calls samples input output init first min median p95 max arena'.split()
-MODES = ('function', 'runtime-direct', 'staged', 'mailbox')
+MODES = ('function', 'runtime-direct', 'staged', 'mailbox', 'staged-packed', 'mailbox-packed')
 
 
 def check(path, library, minimum=64, physical=False):
@@ -21,14 +21,14 @@ def check(path, library, minimum=64, physical=False):
     headers = re.findall(r'PRPC_LIBRARY_TARGET config=(0x[0-9a-f]+)\s+rows=(0x[0-9a-f]+)', text)
     assert len(headers) == 1, 'missing or repeated report'
     config, count = map(lambda value: int(value, 16), headers[0])
-    samples, all_sizes, modes = config & 255, (config >> 8) & 1, (config >> 16) & 15
-    assert minimum <= samples <= 128 and modes and not config & ~0xf01ff
+    samples, all_sizes, modes = config & 255, (config >> 8) & 1, (config >> 16) & 63
+    assert minimum <= samples <= 128 and modes and not config & ~0x3f01ff
     root = Path(__file__).resolve().parents[1]
     fixtures = json.loads((root/'software/results/library-fixtures.json').read_text())['cases']
     expected = {(index, mode) for index, fixture in enumerate(fixtures)
                 if fixture['name'].split('/')[0] == library and
                 (all_sizes or (fixture['input_bytes'] <= 100 and fixture['output_bytes'] <= 64))
-                for mode in range(4) if modes & (1 << mode)}
+                for mode in range(6) if modes & (1 << mode)}
     matches = re.findall(r'PRPC_LIBRARY_CYCLES name=([^\s]+) fields=([^\n]*?) raw=([^\n]*)', text)
     assert len(matches) == count == len(expected), 'incomplete row count'
     rows, seen = [], set()

@@ -2,7 +2,7 @@
 #define PRPC_BENCHMARK_REPORT_H
 #include <stdint.h>
 #define PRPC_BENCH_SAMPLES 128u
-#define PRPC_BENCH_ROWS 32u
+#define PRPC_BENCH_ROWS 40u
 #define PRPC_BENCH_PASS UINT64_C(0x5052504342454e43)
 typedef struct {
     uint64_t fixture, mode, calls, samples, input, output;

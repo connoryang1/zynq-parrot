@@ -1,0 +1,20 @@
+make: Entering directory '/home/coyang/zynq-parrot-runtime/software'
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude -rdynamic runtime/prpc.c runtime/prpc_worker.c -ldl -o /tmp/prpc-alignment-check/prpc-worker
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude -shared -fPIC examples/text_plugin.c -o /tmp/prpc-alignment-check/text-plugin.so
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude runtime/prpc.c runtime/prpc_process.c tests/runtime_test.c -o /tmp/prpc-alignment-check/runtime-test
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude -DPRPC_BP_TEST runtime/prpc.c runtime/prpc_blackparrot.c tests/core_test.c -o /tmp/prpc-alignment-check/core-test
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude -rdynamic runtime/prpc.c runtime/prpc_process.c tests/runtime_bench.c -ldl -o /tmp/prpc-alignment-check/runtime-bench
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude runtime/prpc.c tests/bad_worker.c -o /tmp/prpc-alignment-check/bad-worker
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude runtime/prpc.c runtime/prpc_process.c examples/text_client.c -o /tmp/prpc-alignment-check/text-client
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude -DPRPC_BP_TEST runtime/prpc.c runtime/prpc_blackparrot.c tests/v2_test.c -o /tmp/prpc-alignment-check/v2-test
+/tmp/prpc-alignment-check/core-test
+PASS core and BlackParrot adapter: ranges, allocator, lifecycle, precise outcomes, no retry
+/tmp/prpc-alignment-check/v2-test
+PASS output views: short prefixes, no IN echo, aligned/packed layouts, alias fallback and completion checks
+/tmp/prpc-alignment-check/runtime-test /tmp/prpc-alignment-check/prpc-worker /tmp/prpc-alignment-check/text-plugin.so /tmp/prpc-alignment-check/bad-worker
+prpc worker: /does/not/exist.so: cannot open shared object file: No such file or directory
+PASS native runtime: lifecycle, state, buffers, allocation, callbacks, fault, timeout, no replay
+/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -ffreestanding -msmall-data-limit=0 -Iinclude -c runtime/prpc.c -o /tmp/prpc-alignment-check/prpc-rv64.o
+/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -ffreestanding -msmall-data-limit=0 -Iinclude -c runtime/prpc_blackparrot.c -o /tmp/prpc-alignment-check/prpc-blackparrot-rv64.o
+/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc -c runtime/prpc_blackparrot_entry.S -o /tmp/prpc-alignment-check/prpc-entry-rv64.o
+make: Leaving directory '/home/coyang/zynq-parrot-runtime/software'

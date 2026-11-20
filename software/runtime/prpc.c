@@ -2,6 +2,8 @@
 #include "prpc_internal.h"
 #include <string.h>
 #include <stdalign.h>
+_Static_assert(offsetof(prpc_packet, data) % PRPC_BUFFER_ALIGNMENT == 0,
+               "packet payload must preserve view alignment");
 
 int prpc_invoke(const prpc_client *client, uint32_t method, const uint64_t words[4],
                 const prpc_buffer *buffers, size_t count, prpc_result *result)
@@ -47,10 +49,11 @@ size_t prpc_packet_size(const prpc_packet *p)
 int prpc_header_valid(const prpc_header *p)
 {
     if (!p || p->abi != PRPC_WIRE_ABI || p->count > PRPC_MAX_BUFFERS ||
-        p->used > PRPC_DATA_SIZE || p->reserved) return 0;
+        p->used > PRPC_DATA_SIZE || (p->reserved & ~PRPC_LAYOUT_PACKED)) return 0;
     size_t next = 0;
     for (unsigned i = 0; i < p->count; i++) {
         const prpc_span *s = &p->spans[i];
+        next = prpc_span_start(next, p->reserved, s->size);
         if (!s->flags || (s->flags & ~(PRPC_IN | PRPC_OUT)) ||
             s->offset != next || s->offset > p->used ||
             s->size > p->used - s->offset) return 0;
@@ -62,12 +65,13 @@ int prpc_header_valid(const prpc_header *p)
 int prpc_packet_valid(const prpc_packet *p)
 { return p && prpc_header_valid(&p->header); }
 
-int prpc_call_validate(const prpc_call *c, size_t *used)
+int prpc_call_validate_layout(const prpc_call *c, size_t *used, unsigned layout)
 {
     if (!c || c->count > PRPC_MAX_BUFFERS) return PRPC_INVALID;
     size_t total = 0;
     for (unsigned i = 0; i < c->count; i++) {
         const prpc_buffer *b = &c->buffers[i];
+        total = prpc_span_start(total, layout, b->size);
         uintptr_t start = (uintptr_t)b->data;
         if ((!b->data && b->size) || !b->flags ||
             (b->flags & ~(PRPC_IN | PRPC_OUT)) || b->size > PRPC_DATA_SIZE - total ||
@@ -84,6 +88,9 @@ int prpc_call_validate(const prpc_call *c, size_t *used)
     return PRPC_OK;
 }
 
+int prpc_call_validate(const prpc_call *c, size_t *used)
+{ return prpc_call_validate_layout(c, used, 0); }
+
 int prpc_result_disjoint(const prpc_call *c, const prpc_result *r)
 {
     uintptr_t start = (uintptr_t)r;
@@ -96,7 +103,7 @@ int prpc_result_disjoint(const prpc_call *c, const prpc_result *r)
     return 1;
 }
 
-void prpc_pack_validated(const prpc_call *c, prpc_packet *p)
+void prpc_pack_validated_layout(const prpc_call *c, prpc_packet *p, unsigned layout)
 {
     memset(p, 0, offsetof(prpc_packet, data));
     p->abi = PRPC_WIRE_ABI;
@@ -104,8 +111,12 @@ void prpc_pack_validated(const prpc_call *c, prpc_packet *p)
     p->method = c->method;
     memcpy(p->words, c->words, sizeof(p->words));
     p->count = (uint32_t)c->count;
+    p->reserved = layout;
     for (unsigned i = 0; i < c->count; i++) {
         const prpc_buffer *b = &c->buffers[i];
+        size_t next = prpc_span_start(p->used, layout, b->size);
+        memset(p->data + p->used, 0, next - p->used);
+        p->used = (uint32_t)next;
         p->spans[i] = (prpc_span){p->used, (uint32_t)b->size, b->flags};
         if ((b->flags & PRPC_IN) && b->size)
             memcpy(p->data + p->used, b->data, b->size);
@@ -113,6 +124,9 @@ void prpc_pack_validated(const prpc_call *c, prpc_packet *p)
         p->used += (uint32_t)b->size;
     }
 }
+
+void prpc_pack_validated(const prpc_call *c, prpc_packet *p)
+{ prpc_pack_validated_layout(c, p, 0); }
 
 int prpc_pack(const prpc_call *c, prpc_packet *p)
 {
@@ -185,6 +199,7 @@ void prpc_dispatch(prpc_server *s, prpc_packet *p)
         const unsigned count = p->count;
         const uint32_t method = p->method;
         const uint64_t sequence = p->sequence;
+        const unsigned layout = p->reserved;
         prpc_span original[PRPC_MAX_BUFFERS];
         prpc_buffer buffers[PRPC_MAX_BUFFERS];
         for (unsigned i = 0; i < count; i++) {
@@ -210,6 +225,9 @@ void prpc_dispatch(prpc_server *s, prpc_packet *p)
         for (unsigned i = 0; i < count; i++) {
             uint32_t n = !service_status && (original[i].flags & PRPC_OUT) ?
                           (uint32_t)buffers[i].size : 0;
+            uint32_t aligned = (uint32_t)prpc_span_start(next, layout, n);
+            memset(p->data + next, 0, aligned - next);
+            next = aligned;
             if (n && next != original[i].offset)
                 memmove(p->data + next, p->data + original[i].offset, n);
             p->spans[i] = (prpc_span){next, n, original[i].flags};
@@ -221,7 +239,7 @@ void prpc_dispatch(prpc_server *s, prpc_packet *p)
         p->count = count;
         p->sequence = sequence;
         p->used = next;
-        p->reserved = 0;
+        p->reserved = layout;
         p->service_status = service_status;
         memcpy(p->words, result, sizeof(result));
     } else return;
