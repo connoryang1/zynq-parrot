@@ -42,8 +42,10 @@ images=[]
 def package(name,elf):
     mem=out/(name+'.mem');nbf=out/(name+'.nbf')
     run([objcopy,'-O','verilog',elf,mem]);mem.write_text(mem.read_text().replace('@8','@0'))
+    # BP_FPGA_PROGRAM enters ordinary M mode. Debug entry would require the
+    # simulator's explicit DRET startup and prevent normal MRET-to-U execution.
     run(['python3',root/'import/black-parrot/bp_common/software/py/nbf.py','--skip_zeros','--keep_mem_zeros',
-         '--config','--debug','--mem',mem,'--ncpus','1'],nbf)
+         '--config','--mem',mem,'--ncpus','1'],nbf)
     images.append({'name':name,'elf':str(elf),'nbf':str(nbf),'sha256':hashlib.sha256(nbf.read_bytes()).hexdigest()})
 control=out/'rpc_control.riscv'
 run(common+['-DPRPC_OPERATION_CONTROL','-o',control,crt_object,root/'testing/mt_protected_rpc_hardware_test.c'])
@@ -70,7 +72,8 @@ for library in ('json','lz4','blake2','zlib'):
     config=args.samples | (1<<8) | (15<<16)
     struct.pack_into('<Q',data,offset,config);patched.write_bytes(data)
     package('prpc-eval-'+library,patched)
-manifest={'top':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
+manifest={'boot_mode':'machine (BP_FPGA_PROGRAM; no NBF debug pulse)',
+    'top':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
     'rtl':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root/'import/black-parrot',text=True).strip(),
     'contexts':args.contexts,'samples':args.samples,'config_modes':['function','runtime-direct','staged','mailbox'],
     'commands':commands,'images':images,'crt_sha256':hashlib.sha256(crt_object.read_bytes()).hexdigest()}

@@ -119,3 +119,19 @@ The first FPGA session reached the hardware control's 120-second deadline after 
 Target `init` covers service initialization through the runtime after image loading, mapping and descriptor construction; those privileged setup costs are excluded and must not be presented as complete instance startup. The native process `init` includes spawn, dynamic loading and plugin initialization. `first` is the first operation for that fixture/path after selection, rather than a guaranteed hierarchy-cold call or a fresh instance for every hardware row. Output reset and oracle checking are outside each target timed interval. The timing interval includes the common API, all calls in the operation, marshalling, dispatch, service execution, reply checks and output publication.
 
 The practical API benefit is that internal library pointers and allocator callbacks remain private. Only arguments at the application boundary need flat buffers or scalar handles; a zlib `z_stream`, parser token array or incremental hash context never has to be serialized back into application memory. Call sites can retain ordinary synchronous control flow through small typed wrappers over `prpc_invoke`. This is still an adapter API: it does not transparently preserve arbitrary C pointer arguments, global variables shared with the host, callbacks into arbitrary application code, or general nested execution.
+
+Reproducibility commands for the retained native data are:
+
+```sh
+make -C software -f Makefile.runtime BUILD=/tmp/prpc-final-check test check-libraries
+# Repeat for trial 0, 1 and 2; each rotates the path order.
+/tmp/prpc-final-check/library-bench /tmp/prpc-final-check/prpc-worker /tmp/prpc-final-check 128 0
+python3 testing/check_library_results.py software/results/library-native-trial{0,1,2}.log --summary software/results/library-native-summary.json
+# Figure generation requires matplotlib; runtime/build/test code does not.
+python3 testing/summarize_library_evaluation.py
+python3 testing/build_library_board_images.py --output /path/to/board-images
+```
+
+The board-session helper accepts an exact verified package, bitstream hash and image manifest. It opens the existing common reservation file without creating it, obtains a nonblocking exclusive flock, uses the repository's staging/overlay/serialized-run helpers, and retains full remote transcripts plus recomputed sample reports. A busy reservation exits 75 before board interaction. A failed launched test stops the suite and recovers the board before releasing ownership. The ordinary-call control excludes the old test's extra malformed/legacy interface probes; it still checks successful direct/protected operation results and privileged completion.
+
+The board startup mismatch is now confirmed by a same-ELF comparison. The ordinary-call control timed out with the debug-entry NBF, then passed with only the three debug-pulse/fence records removed. `BP_FPGA_PROGRAM` omits the simulator's DRET startup; its board image must request ordinary machine-mode entry. The corrected builder records that mode and the session launcher rejects incompatible manifests before any board interaction. No RTL or library code changed for this correction.

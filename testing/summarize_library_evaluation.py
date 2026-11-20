@@ -79,7 +79,10 @@ def figure(kind):
     fig.suptitle('Native: median of three batch averages (range across trials)' if kind=='native' else
                  'PYNQ-Z2: median of three 64-sample medians (range across trials)',y=1.065,fontsize=12)
     for extension in ('pdf','svg','png'):
-        fig.savefig(out/('library-'+kind+'.'+extension),dpi=170,bbox_inches='tight')
+        path = out/('library-'+kind+'.'+extension)
+        fig.savefig(path,dpi=170,bbox_inches='tight')
+        if extension == 'svg':
+            path.write_text('\n'.join(line.rstrip() for line in path.read_text().splitlines())+'\n')
     plt.close(fig)
 
 figure('native')

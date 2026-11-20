@@ -25,6 +25,7 @@ parser.add_argument('--timeout-ms', type=int, default=120000)
 args = parser.parse_args()
 assert re.fullmatch('[0-9a-f]{64}', args.bit_sha) and args.trials > 0 and args.timeout_ms > 0
 manifest = json.loads((args.images/'manifest.json').read_text())
+assert manifest.get('boot_mode', '').startswith('machine'), 'FPGA startup requires a machine-mode NBF'
 for item in manifest['images']:
     assert hashlib.sha256(Path(item['nbf']).read_bytes()).hexdigest() == item['sha256']
 assert len(manifest['images']) == 5
@@ -35,15 +36,18 @@ env.update(PYNQ_BITSTREAM_SHA256=args.bit_sha, PYNQ_CONTROL_PROGRAM_TIMEOUT_MS=s
 state = {'started': datetime.now(timezone.utc).isoformat(), 'pid': os.getpid(),
          'lock': '/home/coyang/fpga-artifacts/pynq-session.lock',
          'package': str(args.package), 'bit_sha256': args.bit_sha, 'images': manifest,
+         'all_three_reservation_acknowledgments': True,
          'commands': [], 'runs': [], 'state': 'preflight'}
 
 def save():
     (args.output/'session.json').write_text(json.dumps(state, indent=2)+'\n')
 
 def command(argv, name, require=True):
-    result = subprocess.run(list(map(str, argv)), env=env, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True)
-    (args.output/(name+'.log')).write_text(result.stdout)
+    path = args.output/(name+'.log')
+    with path.open('w') as stream:
+        result = subprocess.run(list(map(str, argv)), env=env, stdout=stream,
+                                stderr=subprocess.STDOUT, text=True)
+    result.stdout = path.read_text(errors='replace')
     state['commands'].append({'command': list(map(str, argv)), 'log': name+'.log', 'rc': result.returncode})
     save()
     print(name, 'rc='+str(result.returncode), flush=True)
@@ -100,7 +104,7 @@ with open(state['lock'], 'rb') as reservation:
                          args.output/(name+'-raw.log')], name+'-fetch')
             result.check_returncode()
             assert start and 'RUNNER_EXIT=0' in result.stdout
-            assert re.search(r'CORE\[0\]\s+PASS', result.stdout), 'missing core PASS'
+            assert re.search(r'CORE(?:\[0\])?\s+PASS', result.stdout), 'missing core PASS'
             if library != 'control':
                 report = check(args.output/(name+'-raw.log'), library, manifest['samples'], True)
                 (args.output/(name+'.json')).write_text(json.dumps(report, indent=2)+'\n')

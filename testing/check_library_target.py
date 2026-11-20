@@ -14,9 +14,10 @@ def check(path, library, minimum=64, physical=False):
     # The host heartbeat can interrupt even an individual hexadecimal value.
     text = re.sub(r'ps\.cpp: Heartbeat - [^\n]*\n', '', text)
     assert '[BSG-PASS] protected real library operations' in text, 'guest did not pass'
-    assert not re.search(r'\[BSG-FAIL\]|CORE\[\d+\] FAIL|runtime limit|TIMEOUT', text), 'failed run'
+    assert not re.search(r'\[BSG-FAIL\]|BSG FAIL|CORE(?:\[\d+\])? FAIL|runtime limit|TIMEOUT', text), 'failed run'
     if physical:
-        assert re.search(r'CORE\[0\]\s+PASS', text), 'missing physical core verdict'
+        assert re.search(r'CORE(?:\[0\])?\s+PASS', text), 'missing physical core verdict'
+        assert 'BSG PASS' in text, 'missing physical host verdict'
     headers = re.findall(r'PRPC_LIBRARY_TARGET config=(0x[0-9a-f]+)\s+rows=(0x[0-9a-f]+)', text)
     assert len(headers) == 1, 'missing or repeated report'
     config, count = map(lambda value: int(value, 16), headers[0])
