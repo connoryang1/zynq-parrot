@@ -1,0 +1,8 @@
+make: Entering directory '/home/coyang/zynq-parrot-runtime/software'
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude -shared -fPIC examples/libraries/json_plugin.c -o /tmp/prpc-alignment-check/json-plugin.so
+cc -std=c11 -Wall -O2 -g -Iinclude -DLZ4_FREESTANDING=1 -DLZ4_memcpy=memcpy -DLZ4_memmove=memmove -DLZ4_memset=memset -include string.h -shared -fPIC examples/libraries/lz4_plugin.c vendor/lz4/lz4.c -o /tmp/prpc-alignment-check/lz4-plugin.so
+cc -std=c11 -Wall -O2 -g -Iinclude -shared -fPIC examples/libraries/blake2_plugin.c vendor/blake2/blake2s-ref.c -o /tmp/prpc-alignment-check/blake2-plugin.so
+cc -std=c11 -Wall -O2 -g -Iinclude -DZ_SOLO -DNO_GZIP -DHAVE_MEMCPY -include string.h -shared -fPIC examples/libraries/zlib_plugin.c vendor/zlib/inflate.c vendor/zlib/inftrees.c vendor/zlib/inffast.c vendor/zlib/zutil.c vendor/zlib/adler32.c -o /tmp/prpc-alignment-check/zlib-plugin.so
+cc -std=c11 -Wall -Wextra -Werror -pedantic -O2 -g -Iinclude -Itests -rdynamic runtime/prpc.c runtime/prpc_process.c tests/library_workloads.c tests/library_fixtures.c tests/library_bench.c -ldl -o /tmp/prpc-alignment-check/library-bench
+make: '/tmp/prpc-alignment-check/prpc-worker' is up to date.
+make: Leaving directory '/home/coyang/zynq-parrot-runtime/software'

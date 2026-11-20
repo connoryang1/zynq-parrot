@@ -1,0 +1,882 @@
+{
+  "started": "2026-11-20T09:39:48.176237+00:00",
+  "pid": 173041,
+  "lock": "/home/coyang/fpga-artifacts/pynq-session.lock",
+  "package": "/home/coyang/zynq-parrot/logs/fpga/20261101T234415Z-a0d6756c/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+  "bit_sha256": "b78b54c3e139a8cc44cb803a3424979bc507dcdfc11a67280261d2ac9b3b42bc",
+  "images": {
+    "boot_mode": "machine (BP_FPGA_PROGRAM; no NBF debug pulse)",
+    "top": "cb1a1fb92bab6ce85449c5ece5ec8aad1e03332e",
+    "rtl": "1500f7b6bf82f50d828489bbfb1c9b2ee672f179",
+    "contexts": 4,
+    "samples": 64,
+    "config_modes": [
+      "function",
+      "runtime-direct",
+      "staged",
+      "mailbox",
+      "staged-packed",
+      "mailbox-packed"
+    ],
+    "commands": [
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-I/home/coyang/zynq-parrot-runtime/testing/fpga_crt",
+        "-mcmodel=medany",
+        "-mstrict-align",
+        "-c",
+        "/home/coyang/zynq-parrot-runtime/testing/fpga_crt/early_start.S",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/early.o",
+        "-D__ASSEMBLY__"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-I/home/coyang/zynq-parrot-runtime/testing/fpga_crt",
+        "-mcmodel=medany",
+        "-mstrict-align",
+        "-c",
+        "/home/coyang/zynq-parrot-runtime/testing/fpga_crt/crt0.S",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/crt0.o",
+        "-D__ASSEMBLY__",
+        "-D_start=dramfs_start",
+        "-U__riscv_flen"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-I/home/coyang/zynq-parrot-runtime/testing/fpga_crt",
+        "-mcmodel=medany",
+        "-mstrict-align",
+        "-c",
+        "/home/coyang/zynq-parrot-runtime/testing/fpga_crt/crtmain.S",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/crtmain.o",
+        "-D__ASSEMBLY__"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-I/home/coyang/zynq-parrot-runtime/testing/fpga_crt",
+        "-mcmodel=medany",
+        "-mstrict-align",
+        "-c",
+        "/home/coyang/zynq-parrot-runtime/testing/fpga_crt/tls.c",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/tls.o",
+        "-fno-common",
+        "-fno-builtin",
+        "-nostdlib",
+        "-nostartfiles"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-I/home/coyang/zynq-parrot-runtime/testing/fpga_crt",
+        "-mcmodel=medany",
+        "-mstrict-align",
+        "-c",
+        "/home/coyang/zynq-parrot-runtime/testing/fpga_crt/traps.c",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/traps.o",
+        "-fno-common",
+        "-fno-builtin",
+        "-nostdlib",
+        "-nostartfiles"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-I/home/coyang/zynq-parrot-runtime/testing/fpga_crt",
+        "-mcmodel=medany",
+        "-mstrict-align",
+        "-c",
+        "/home/coyang/zynq-parrot-runtime/testing/fpga_crt/main.c",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/main.o",
+        "-fno-common",
+        "-fno-builtin",
+        "-nostdlib",
+        "-nostartfiles"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-ld",
+        "-r",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/dramfs_integer_crt0.o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/early.o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/crt0.o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/crtmain.o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/tls.o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/traps.o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/main.o"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-O2",
+        "-I/home/coyang/zynq-parrot-runtime/software/include",
+        "-I/home/coyang/zynq-parrot/install/riscv64-unknown-elf/include",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/dramfs.specs",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/perch.specs",
+        "-DNUM_THREADS=2",
+        "-DBP_NUM_THREADS=2",
+        "-DBP_NUM_CONTEXTS=4",
+        "-DBP_FPGA_PROGRAM",
+        "-nostartfiles",
+        "-DPRPC_OPERATION_CONTROL",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/rpc_control.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/dramfs_integer_crt0.o",
+        "/home/coyang/zynq-parrot-runtime/testing/mt_protected_rpc_hardware_test.c"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-objcopy",
+        "-O",
+        "verilog",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/rpc_control.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-control.mem"
+      ],
+      [
+        "python3",
+        "/home/coyang/zynq-parrot-runtime/import/black-parrot/bp_common/software/py/nbf.py",
+        "--skip_zeros",
+        "--keep_mem_zeros",
+        "--config",
+        "--mem",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-control.mem",
+        "--ncpus",
+        "1"
+      ],
+      [
+        "make",
+        "-C",
+        "testing",
+        "/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/json/images.S",
+        "PRPC_LIBRARY=json",
+        "ZP_INSTALL_DIR=/home/coyang/zynq-parrot/install"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-O2",
+        "-I/home/coyang/zynq-parrot-runtime/software/include",
+        "-I/home/coyang/zynq-parrot/install/riscv64-unknown-elf/include",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/dramfs.specs",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/perch.specs",
+        "-DNUM_THREADS=2",
+        "-DBP_NUM_THREADS=2",
+        "-DBP_NUM_CONTEXTS=4",
+        "-DBP_FPGA_PROGRAM",
+        "-nostartfiles",
+        "-I/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/json",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/json.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/dramfs_integer_crt0.o",
+        "/home/coyang/zynq-parrot-runtime/testing/mt_protected_library_workloads_test.c",
+        "/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/json/images.S"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-objcopy",
+        "-O",
+        "verilog",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/json-samples.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-json.mem"
+      ],
+      [
+        "python3",
+        "/home/coyang/zynq-parrot-runtime/import/black-parrot/bp_common/software/py/nbf.py",
+        "--skip_zeros",
+        "--keep_mem_zeros",
+        "--config",
+        "--mem",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-json.mem",
+        "--ncpus",
+        "1"
+      ],
+      [
+        "make",
+        "-C",
+        "testing",
+        "/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/lz4/images.S",
+        "PRPC_LIBRARY=lz4",
+        "ZP_INSTALL_DIR=/home/coyang/zynq-parrot/install"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-O2",
+        "-I/home/coyang/zynq-parrot-runtime/software/include",
+        "-I/home/coyang/zynq-parrot/install/riscv64-unknown-elf/include",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/dramfs.specs",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/perch.specs",
+        "-DNUM_THREADS=2",
+        "-DBP_NUM_THREADS=2",
+        "-DBP_NUM_CONTEXTS=4",
+        "-DBP_FPGA_PROGRAM",
+        "-nostartfiles",
+        "-I/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/lz4",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/lz4.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/dramfs_integer_crt0.o",
+        "/home/coyang/zynq-parrot-runtime/testing/mt_protected_library_workloads_test.c",
+        "/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/lz4/images.S"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-objcopy",
+        "-O",
+        "verilog",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/lz4-samples.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-lz4.mem"
+      ],
+      [
+        "python3",
+        "/home/coyang/zynq-parrot-runtime/import/black-parrot/bp_common/software/py/nbf.py",
+        "--skip_zeros",
+        "--keep_mem_zeros",
+        "--config",
+        "--mem",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-lz4.mem",
+        "--ncpus",
+        "1"
+      ],
+      [
+        "make",
+        "-C",
+        "testing",
+        "/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/blake2/images.S",
+        "PRPC_LIBRARY=blake2",
+        "ZP_INSTALL_DIR=/home/coyang/zynq-parrot/install"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-O2",
+        "-I/home/coyang/zynq-parrot-runtime/software/include",
+        "-I/home/coyang/zynq-parrot/install/riscv64-unknown-elf/include",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/dramfs.specs",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/perch.specs",
+        "-DNUM_THREADS=2",
+        "-DBP_NUM_THREADS=2",
+        "-DBP_NUM_CONTEXTS=4",
+        "-DBP_FPGA_PROGRAM",
+        "-nostartfiles",
+        "-I/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/blake2",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/blake2.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/dramfs_integer_crt0.o",
+        "/home/coyang/zynq-parrot-runtime/testing/mt_protected_library_workloads_test.c",
+        "/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/blake2/images.S"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-objcopy",
+        "-O",
+        "verilog",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/blake2-samples.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-blake2.mem"
+      ],
+      [
+        "python3",
+        "/home/coyang/zynq-parrot-runtime/import/black-parrot/bp_common/software/py/nbf.py",
+        "--skip_zeros",
+        "--keep_mem_zeros",
+        "--config",
+        "--mem",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-blake2.mem",
+        "--ncpus",
+        "1"
+      ],
+      [
+        "make",
+        "-C",
+        "testing",
+        "/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/zlib/images.S",
+        "PRPC_LIBRARY=zlib",
+        "ZP_INSTALL_DIR=/home/coyang/zynq-parrot/install"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc",
+        "-O2",
+        "-I/home/coyang/zynq-parrot-runtime/software/include",
+        "-I/home/coyang/zynq-parrot/install/riscv64-unknown-elf/include",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/dramfs.specs",
+        "--specs=/home/coyang/zynq-parrot/install/riscv64-unknown-elf/lib/perch.specs",
+        "-DNUM_THREADS=2",
+        "-DBP_NUM_THREADS=2",
+        "-DBP_NUM_CONTEXTS=4",
+        "-DBP_FPGA_PROGRAM",
+        "-nostartfiles",
+        "-I/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/zlib",
+        "-o",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/zlib.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/crt/dramfs_integer_crt0.o",
+        "/home/coyang/zynq-parrot-runtime/testing/mt_protected_library_workloads_test.c",
+        "/home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/zlib/images.S"
+      ],
+      [
+        "/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-objcopy",
+        "-O",
+        "verilog",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/zlib-samples.riscv",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-zlib.mem"
+      ],
+      [
+        "python3",
+        "/home/coyang/zynq-parrot-runtime/import/black-parrot/bp_common/software/py/nbf.py",
+        "--skip_zeros",
+        "--keep_mem_zeros",
+        "--config",
+        "--mem",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-zlib.mem",
+        "--ncpus",
+        "1"
+      ]
+    ],
+    "images": [
+      {
+        "name": "prpc-eval-control",
+        "elf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/rpc_control.riscv",
+        "nbf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-control.nbf",
+        "sha256": "0269df212f8757141ba5121a4dc446a8d88578c75c8b85c3f1351ea723b2a8fa"
+      },
+      {
+        "name": "prpc-eval-json",
+        "elf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/json-samples.riscv",
+        "nbf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-json.nbf",
+        "sha256": "8571cc16e5c7c03240c034bf19d2eb5437cb4a29021d0baeef1e487c4507d873"
+      },
+      {
+        "name": "prpc-eval-lz4",
+        "elf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/lz4-samples.riscv",
+        "nbf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-lz4.nbf",
+        "sha256": "52c23f5604056f30bfa6df2e4d940a45f206be0a43e6755e2b91a6428c09bfa6"
+      },
+      {
+        "name": "prpc-eval-blake2",
+        "elf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/blake2-samples.riscv",
+        "nbf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-blake2.nbf",
+        "sha256": "985d4d4510684d10cd8975cab3cf4a92689d35dfa2c517ec5106c96e673ee828"
+      },
+      {
+        "name": "prpc-eval-zlib",
+        "elf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/zlib-samples.riscv",
+        "nbf": "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-zlib.nbf",
+        "sha256": "59a01be7d6ddb10526fb21ffec0b12e706a75088ef3a48a27fcdf4623841c548"
+      }
+    ],
+    "crt_sha256": "66453d7164c74d728e940f2d8b2fd7e8486422abd51570ecd492f49212e78ff1",
+    "source_sha256": {
+      "software/Makefile": "67f905251c812859ba5bfdc49bf17ea96f258bfeb6a08e39fc67d642e1854ac4",
+      "software/Makefile.libraries": "ff7c57ddbcd31ab83a31e4c6ad6c9fae1123f8793670841d6d07eb638aa4843b",
+      "software/Makefile.runtime": "cb63815c53702306241582c368dc80a4ec441aaa7168dc1489fa85eac3427a6c",
+      "software/examples/libraries/blake2_plugin.c": "302e1c87554b2207470349dd93883430ef6d1d862ce75c746b3843ed6d35d719",
+      "software/examples/libraries/json_plugin.c": "4fafb7291ae40f8475905dc6501307ef8c677edeb7dd5778d8338c6bcfaa075b",
+      "software/examples/libraries/lz4_plugin.c": "f2c691726656435474f044f0a0629d51a4c96876d6fddf4bf11175d630662be4",
+      "software/examples/libraries/zlib_plugin.c": "48852edfcf419e0da0d5be6e3ea0f30b3cf1db738b73873b8ca229559502572b",
+      "software/examples/text_client.c": "c7e28ef5c3f30a36cbe1088fd042e54c5712c5dbe1255c8e30972cdac502bf05",
+      "software/examples/text_plugin.c": "eb934ece42b405a873c6fb7ea20ad5c373a00acc7a9cf11807b56eb30254948f",
+      "software/include/bp_load_ahead.h": "34147216cdcd9e90a64179df7fed2c839b42677339e9763cdb62b12ced079ca4",
+      "software/include/bp_prefetch.h": "1c31fe34c5402f55027e895ab2d1ff460210e92681df18b1084cbcf026ab7f61",
+      "software/include/bp_protected_rpc.h": "16744275d727b18762b1f6351e5c06d17d6e66674e3d86e2e66f57a04fe9e712",
+      "software/include/prpc.h": "8c6c7d40ec6d3653e269d2963f7e2b3ca0cc8cc623bf1e367e97048220701779",
+      "software/include/prpc_blackparrot.h": "ea9d6b76d65db658c5e47b626af5f366e2d1379a64fbed4794eb72397c72eba0",
+      "software/include/prpc_process.h": "c379c7507d4af60e689203287690cb1d6cc4e28ffe5871064fcda82b639ede95",
+      "software/mk/Makefile.env": "6e88de8452a104daa960641d150a44d8b6bd508320225750b7b3ade21ec20e70",
+      "software/mk/Makefile.pynqz2": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "software/mk/Makefile.ultra96v2": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "software/mk/Makefile.x86": "7fd304541dfcf0950a792767ee614d6a435332c252e27e161c81ecadc233eb6f",
+      "software/runtime/prpc.c": "c59544e6dacac755f782b96c283eaa74cc5775e8f518c31c67d9bfc7226979bb",
+      "software/runtime/prpc_blackparrot.c": "ca70d2e8aa2078a6d555ba5c019d1e7d81dcbbe2fef92666659f481aeb7fca94",
+      "software/runtime/prpc_blackparrot_entry.S": "1a5b36472fcbbb187174112c5aacfe1ed791c3f667920f61d30191e35db6ccad",
+      "software/runtime/prpc_internal.h": "e958b5d4f8b48d4bfb51e7ddba79960296f82dff50eba741a20931e884b7d3f3",
+      "software/runtime/prpc_io.h": "d60ff92d545e935e96c4c2b277b871cbf64786897b1cd7e452740fc67d409f3b",
+      "software/runtime/prpc_process.c": "7ee9d0270e791d7912a6b7083aff3d7ad0d0c538751ab0548c32f0335be0d3f6",
+      "software/runtime/prpc_worker.c": "ebe3ca39ce7ea83e7465c4a44134fdc9eab7247c63cdc9ddf4bf11803a159c02",
+      "software/tests/bad_worker.c": "eb3e77a9e7852aedd5500e5eed95db0918ae7fdc7beee4e92a8fbe4dbf5d4593",
+      "software/tests/core_test.c": "746161a1e469f39e09d345b70926ef8d63478e63d836c3cebd4e4961c4e44b21",
+      "software/tests/library_bench.c": "12d444113acbd056d4b35dfa3c0a7332c19e9dd324974867d4b3dd52355ab582",
+      "software/tests/library_fixture_names.h": "5318813783c46d28c3905adb38c80bc29c7ada33d4d4aec03a74fcc20e5a3bda",
+      "software/tests/library_fixtures.c": "12a5d6a75664f005ce7ba62db48f520a5a87a6ea98ee71291aeb656bda03ae0c",
+      "software/tests/library_workloads.c": "4e1650a3cf49debdd54c9d514e5dd082cf124eeb63f779efe95838dcaaffdb8d",
+      "software/tests/library_workloads.h": "e18d1c5c4f5f0ed8eaaf45649f450ee55cd3e933a50a90ffa02714aa54009134",
+      "software/tests/runtime_bench.c": "67b1252145ae1109e1a99c1056822d46c67a99cd333c9655efcbd38f78d3bcfd",
+      "software/tests/runtime_test.c": "a4aa42d26d66d2c1e43ce4ef3937f7959a5b79e3fea0efee7765857d216d22f4",
+      "software/tests/v2_test.c": "8223e9ba31f2bfad2b6200cd3127226889da99646785904f6bfaf382b871676a",
+      "software/vendor/blake2/blake2-impl.h": "bc0ead7f3259a415325fa40ddebb1876f903d5062d888fc5994e8b2d9e616ec4",
+      "software/vendor/blake2/blake2.h": "389bc87a83cdd9e25569a294d01a3347970d117237a66eee9df8edd6058736a4",
+      "software/vendor/blake2/blake2s-ref.c": "645fb0212db0d6e15a1568da210ac3f7123da1ab4330d4fc0e33312d742d569a",
+      "software/vendor/jsmn/jsmn.h": "1ed6154dedf009212a08a397e9c4ed50a0ce31d5a8301bb294e137ae3188c13b",
+      "software/vendor/lz4/lz4.c": "9396f7de527bc8435de9c7569fb7998e56545a84b4f3c2d808c0235c01774539",
+      "software/vendor/lz4/lz4.h": "26b82efc53d1570f3b54eef02e9c4764c1ad374ff03cac04e2ced5ea4d4c552f",
+      "software/vendor/zlib/adler32.c": "9cd1443a24ff2a3053961695bd432035c58347386a420d3388232376ebabe211",
+      "software/vendor/zlib/crc32.c": "8fd16f0a7714d51c89c2eb37eb98ec15e8a4dc57ba343e7b7398b19144039fda",
+      "software/vendor/zlib/crc32.h": "9a2223575183ac2ee8a247f20bf3ac066e8bd0140369556bdbdffc777435749e",
+      "software/vendor/zlib/inffast.c": "e6ef64ce5dc0a4cd5c7ad08ceeb2b2a698b8447f6bd156057caeb2edab68c0cb",
+      "software/vendor/zlib/inffast.h": "05cc5dc9ff1da7b8b52a4bd8bda0d8a5c236a2f39efe84b941516ea13857e6c5",
+      "software/vendor/zlib/inffixed.h": "237ba710f090e432b62ebf963bee8b302867e9691406b2d3f8ee89ee7bfef9b0",
+      "software/vendor/zlib/inflate.c": "34c998ce0037c0537c04b03b276f680b945f9b2c9d1e01b287605bd6879f7fd2",
+      "software/vendor/zlib/inflate.h": "e8d4a51b07694bf48cb91979c19974cf6a5ab0b8a09d26ec0d14df349230673e",
+      "software/vendor/zlib/inftrees.c": "5d4f335221d2dc76f17abd2577d92c2d7baf68fa6d7f23373b360830493d1563",
+      "software/vendor/zlib/inftrees.h": "0a0fcaf2ae2fae57426bdc06637270e9bba974f35202cadbdba479d946e6409d",
+      "software/vendor/zlib/zconf.h": "f5134250a67d57459234b63858f0d9d3ef8dcc48e9e1028d3f4fdcf6eae677ae",
+      "software/vendor/zlib/zlib.h": "8a5579af72ea4f427ff00a4150f0ccb3fc5c1e4379f726e101133b1ab9fc600c",
+      "software/vendor/zlib/zutil.c": "8ced40d8c88588811edd2bdb35b7439983d5e1f8e9e32b8a3b244731f3c317b7",
+      "software/vendor/zlib/zutil.h": "dddb2dc7a1dc339ecf2c8e089b366f08bb731c0839c7110240d17ce731bb4fea",
+      "testing/Makefile": "1477c4b4946bff467ad67c8856ace318c84d39da4770e12c9d7e7c68b93ff56a",
+      "testing/build_library_board_images.py": "66f00c41378b3ec8830b03591c7d92e0e8db66cda405759c954f125c2e7f8799",
+      "testing/check_library_results.py": "f53fdbc2839aed8e095375ad7b9d6a717cc4f6f712ae922fb019807109a9192f",
+      "testing/check_library_target.py": "448f340fed6f13917f83a5a259c84386c34069a64de1f2a941153d7209794589",
+      "testing/check_run.py": "1d45d7d12b7167d0cf5969e25421981c6e28eb8ea50826f9411c6b58781ec96e",
+      "testing/dependent_stream_data.h": "971ff02e96639a4249200c40cc55e7bf4a19486cf032d6927c08e3a2317c1008",
+      "testing/fpga_crt/asm.h": "f2f459c26a507f61f762d57a7080b45c306726199a85ea48ecef28d64d7e6bac",
+      "testing/fpga_crt/crt0.S": "e4a30049aba731b49158464f1731f3b8ab1e8602f7536bb3d6ee2dd8d9e47591",
+      "testing/fpga_crt/crtmain.S": "00f81a6a58a79b644ab2875460a85ffc6bad75beeb9f3771551d6d72b065d0e3",
+      "testing/fpga_crt/early_start.S": "092a9ecd71c66cf398617fa364c3d614e6b60b420d56b712a00a913340b7aaa6",
+      "testing/fpga_crt/encoding.h": "e7781a2ef1d1d046506be60eed37634b450d3854e6df988d9f3fb1b19a3877e7",
+      "testing/fpga_crt/main.c": "e26e82bddfdf8b76dcbd7c918c5d3153cdf4b0174da2e6062f6780c2b32dc934",
+      "testing/fpga_crt/tls.c": "1a5371b7ab65e9251a77cdac24e35f421515bbdd3406e046657ce55d358f49b7",
+      "testing/fpga_crt/traps.c": "ecf740447fd794d3e8d20d7d6e5d1ad9f0aafcaf874788de0cec614743508a60",
+      "testing/generate_dependent_stream_data.py": "0188871ecb98e78ea636440aad2be98e66ad4873195770ff5b5c81cdc7f522e4",
+      "testing/make_library_fixtures.py": "e9e9154e5702fecaf7745f87b4a5ac1afd9d1564d8fbbd5679524820ac331d5a",
+      "testing/mt_abi_preservation_test.c": "a45f14166a962fab520481d1786b075742ac3b5156659620db983d820043bce7",
+      "testing/mt_cache_miss_trace_test.c": "2f88ef85743b3634879c28dea2ed60617bd753ef93c5ee8e2181438b93f2f632",
+      "testing/mt_context_csr_rebind_test.c": "620accc7140d9f6796932080709e7c0c2407815e379ba44abadeeff9d29ff5ca",
+      "testing/mt_context_resume_prefix_benchmark.c": "c99daa1a807d94e6904588045f0e56f6223e43ba51d0f3499d9454f49147f431",
+      "testing/mt_csr_isolation_test.c": "511cb9e5437999b45d4e25aa279d791f51f008c3c0cca15fd27005bc4d989af7",
+      "testing/mt_ctxtsw_gpr_ring_stress.c": "b12003f97d7794cdfc9a798dd43293a53e893fbc9d7800b61d94220795ec72b0",
+      "testing/mt_ctxtsw_late_wb_hazard_test.c": "a04eb4b11273146a8c26e383f5fae34d885fdb97a596aa6d94ca59192eb61830",
+      "testing/mt_ctxtsw_load_overlap_test.c": "a4fb776ddabbf71bc5710ac03b05413662315570589a7e02b0573916b9d9271e",
+      "testing/mt_ctxtsw_logical_csr_readback_test.c": "41a6f196e46579d625634b00dc24b12d762ca54807e682d3e35dd898d79b0e5b",
+      "testing/mt_ctxtsw_nonresident_overhead_benchmark.c": "a81c6f8c037919a84565b83979eb11fe276050c9aa5736a0f86539bd88338cdc",
+      "testing/mt_ctxtsw_pure_ring_stress_test.c": "f3db27f817d4e19029a552c5f03bdaf9a5952afcd5f7c1457d365261764c42d3",
+      "testing/mt_ctxtsw_register_target_test.c": "b0714a9542b6b74ca4c7c6700240a808cc66747e8a830b0a7d373ca1ccc23e16",
+      "testing/mt_ctxtsw_smoke_test.c": "3f1b95834f49ab8b28a507b474d80c5b3112c0ac3c1a6376079aaccea2332b77",
+      "testing/mt_ctxtsw_store_handoff_benchmark.c": "d23ae53421920777f51dc836eeb5c0905188868a09b363d5a8835ae1efadf3eb",
+      "testing/mt_ctxtsw_target_bypass_stress_test.c": "89c4e307299fa92ed5296fe6e26996027ee114f2a916688bb9f1ca435de9d41e",
+      "testing/mt_ddr_latency_benchmark.c": "51ad02299e170545402bbe3bedf1bc857590a615d9919fe7bb110489ea8d5ff3",
+      "testing/mt_dependent_stream_benchmark.c": "6c8832bb5771082647cd1f6389b4ea1a9f540092cc25eb569306d304cc755cde",
+      "testing/mt_dirty_eviction_integrity_test.c": "3be8f5821d54ec2f9e141d4e43ee272ee54335557be1073056751871493dcd21",
+      "testing/mt_frf_isolation_test.c": "85b9baaf7af52cb0553e35598e5d1bdbfe4ce4a80cd525c2399b424af8048886",
+      "testing/mt_icache_replay_test.c": "a918b2576c6f28c2840e46eaa65e4e28dd35f21cd96a31fc6691b6aed9ca64d7",
+      "testing/mt_load_ahead_benchmark.c": "defd5177f6f1b7342beb1ecd3d98861c6edd06903cde080e83024fb5c0da5276",
+      "testing/mt_machine_trap_test.c": "98e349ebb66d6223e62625fdfcc564c84074d62bc42ec7caa5f322eb896e8480",
+      "testing/mt_nonresident_independent_late_result_test.c": "58d588fbc73fa665b9b11ec8c9e3f0ffd146019632a8c0a41d7b2005cf1cd865",
+      "testing/mt_opensbi_csr_probe_test.c": "b5cfdcc4fd490bd26b0e7b9a9b0960c504fdec7edab5c8e6bf7523ea1b277ebb",
+      "testing/mt_prefetch_dirty_victim_test.c": "25edb589c81dbcc16c8d75a85b6cfb50e9b4b2f83d581988c79afb0119698422",
+      "testing/mt_prefetch_handoff_lifecycle_test.c": "bd431f852e9bbea2c9b13067bee26d2d8b659bc4a8c33f9899a3bc0f2a19a94c",
+      "testing/mt_prefetch_hint_test.c": "1495ee2267aaa9c9d71a90813f30ff8076fbe6948be3097b6df00541f324a66a",
+      "testing/mt_prefetch_interleave_benchmark.c": "cc58a1355f86b0490b1a448451c3d1dd87937d1f3e7d923c8b5d62fa8c2d6e34",
+      "testing/mt_prefetch_nonresident_interleave_benchmark.c": "63cac89aae55932db31407a012e9bb260073442d5b55186342cb16fe13c0c8b2",
+      "testing/mt_prefetch_protocol_test.c": "23148a882def2d7339c5499b278f0bdcda738b31215ee7290b360574f2af0a01",
+      "testing/mt_prefetch_queue_depth_test.c": "395b1ef84feb85b320c224809f1e330669b27ea7b48df85434a9b21006319ca7",
+      "testing/mt_protected_library_runtime_test.c": "9750301daad5a2c7be469d0d8d5879e59c2d12122da35c7e5548b999e52ac8f6",
+      "testing/mt_protected_library_workloads_test.c": "baabbe9de70d3f43c4a0f1b24cf9d1f9bd221eb922c69e9f33c4ee0939f7667c",
+      "testing/mt_protected_rpc_control_test.c": "aad50f126403640e8cf3c49c61bcfc494bd1ecb4e11c8bdfb96d51efdc4dbf8e",
+      "testing/mt_protected_rpc_fault_recovery_test.c": "30a7a8a61b10fd1e70f6a177e983a78fb95d40832d2569598e123fd9e67a49c9",
+      "testing/mt_protected_rpc_hardware_test.c": "14b62a7d104e303019745ed21876c24d9fafbf52cee3f32c3fff2a21dbaf3b61",
+      "testing/mt_protected_rpc_instruction_fault_recovery_test.c": "1fe4c8428d04288ff5ab3c255a8cf5bb6827087e63185b4f246b337901153dd0",
+      "testing/mt_protected_rpc_library_test.c": "f28aad676ae77d937783c9512e5cf46003a1a7f1aa574e2e6f7c2de5bd2f2973",
+      "testing/mt_protected_rpc_load_fault_recovery_test.c": "ab6593ffdc74c3949f15faf332901b15b09335844588a04e4db0a294ccd7e5f9",
+      "testing/mt_protected_rpc_reference_test.c": "4de7db545595502297dad95da4add2147356aa05c201dc2052e3846aed7c06c5",
+      "testing/mt_protected_rpc_sbi_prepare_test.c": "52cb6664c68e778d7633199e47103a6f8832317a91437c6b6238cda698badf75",
+      "testing/mt_protected_rpc_store_fault_recovery_test.c": "1c767fea2d59867b32d3fc417a6acd4c213e3b96201b9b11c44b852fa0703950",
+      "testing/mt_protected_rpc_v2_hardware_test.c": "4c595d3f396249a7d92185f2f116c4999909b5de80d10d02ca208e293b480d79",
+      "testing/mt_regfile_test.c": "37d283a1a201a2219db92d334624fda555c5838ae5912f664a316c29ab767ce3",
+      "testing/mt_remote_seed_order_test.c": "9b6e8072a4067da01091bfc138c8ee200093ba7fc879da201b2d74b60ad2602e",
+      "testing/mt_request_interleave_benchmark.c": "c55d9e97f2ae7d71db40901ba03978b918220a875e506ac05b96ee66993571aa",
+      "testing/mt_resident_relaunch_prefetch_test.c": "08b4da6795794eeeea466b74f9464e00a0f6c49fa53364321cd78345a1d09108",
+      "testing/mt_resident_relaunch_register_test.c": "9e2f2f6839b2c48a3977c1b9618696a1fa67ad521106e84c5ff415005bdfa68f",
+      "testing/mt_resident_reseed_fetch_test.c": "095a920bb4d995c4c9a07a7c00475409ba894a8039213f51e56d31d9db6a7f3a",
+      "testing/mt_resident_reseed_irq_test.c": "cb07bd418a6454483a06c95e7dadb4e9371c495aa218020892b7da26fdc0ae29",
+      "testing/mt_rpc_context_transport_benchmark.c": "285698e93f460a9d15bd52540cc5f5e8418d43bc9986ea4f715f02d85077d4ff",
+      "testing/mt_satp_asid_warl_test.c": "5fc299524b6e60383077c91c2b178a2979d90c8d6943a19dcc7779d06ed0a84f",
+      "testing/mt_seed.h": "f2b82e27b9f242efec101b40b3ec77da9f7152114be196fb8bd3d5f88a5bcbe3",
+      "testing/mt_umode_nonresident_handoff_test.c": "6edaed04ae5e1e8f2c127a83234f93fae4e71407c2a6fe0994ef77428e9229d4",
+      "testing/mt_umode_nonresident_sv39_data_handoff_test.c": "95c9563fe5a65e3c15c276a51e2686db6fd63faea685d07e840bf0e1183a3993",
+      "testing/mt_umode_nonresident_sv39_handoff_test.c": "8927435f000317cba72161a30e65d5af500a9da49f6da0d7152839e382cd61e0",
+      "testing/mt_umode_prefetch_handoff_lifecycle_test.c": "de8a3a26c2cda8996af377e7b3a65c9cef1d82b9790ad1e3b360392a08fcc938",
+      "testing/mt_umode_prefetch_test.c": "189de9dfbcb03bce54cafd1faa265a4d17fabfdaa8195ab1728bed767fc24a1f",
+      "testing/mt_umode_resident_sv39_data_handoff_test.c": "e387e5ad0facec572a46b897b88ad3fbfa928cc2d224f7f2a430d1dddc5475ab",
+      "testing/protected_rpc_demo_service.S": "319f200bf128dce0b375bd8130757cbb938e83f26d8994c9a15bdaf943647cc1",
+      "testing/prpc_benchmark_report.h": "2e246b7cae09cb682d84802c814affa8ccc527f2b01c8dc4449a67e4478bad80",
+      "testing/prpc_image_metadata.py": "7beb05c931bb7b46ce29b3f08264a0d3eccb34253a66cf8f73babf69117e91cd",
+      "testing/prpc_layout.h": "92a1e60306e9165f7ea6c889880b7f4d024135ce2065f7d4ee929874698f14a9",
+      "testing/prpc_target.ld": "b959604f6f412121b8f39c11883821710013a805349f3106aec54692f6db7c1e",
+      "testing/prpc_target_client.c": "11eb85b18987ba13b0e42921a9dd82c027dab7fbb721a1d7f1c1973fc7244a9d",
+      "testing/prpc_target_libraries.c": "f9cb38a629357da8196ea0183a4e6cac180e12389d1c0584498876ffd52409df",
+      "testing/prpc_target_server.c": "c269f86d3a99ce0ee7dfa7f8fca3bcd400ca770e4a290c374fb55858e397aa19",
+      "testing/rtl/run_icache_replay_buffer.py": "47fff5dbf70e53095d5ef9ac23819610907bd6d6f619ecde19e3e1862bbc165a",
+      "testing/rtl/run_icache_replay_ctrl.py": "47e11d8ca6474df065b5c835d570fc8ce1b17fb6c8cdb89ac8c03cfe0c518e50",
+      "testing/rtl/run_l2_prefetch.py": "2d9ab56bfb080702ea7f62ccd4c73c8aec451d9f4fca3dc7cfd8dab0f920cefa",
+      "testing/rtl/run_prefetch_axi_master.py": "762ec38939c65762f6bb1e06bcdda43c9a1539973166923ce945639c2c242b10",
+      "testing/rtl/run_prefetch_mshr_table.py": "1a980c17ea5e4ec5209207d2abece13c8d46bfe06ff201b0152268def55eb975",
+      "testing/rtl/run_uce_icache_replay.py": "f1656e752040fc5f1a2cee31dbeeea7530bb576dd7215be3a0eed893fd278972",
+      "testing/rtl/run_uce_icache_side.py": "d62f68a9f9c1ee22c1e2c66ccf4ca27e00b19f33b3bfb31b9f3497608a149079",
+      "testing/rtl/run_uce_prefetch.py": "6fcbb59af85ac189b547ff4057b6d9d331fa24a4b222a5c7c458a973872d15d0",
+      "testing/run_library_board_session.py": "9762cc696c26677a6ec7c2723b4c84b54b587a13b02df661fffa4acdcad5defd",
+      "testing/summarize_library_evaluation.py": "b2e467ce30c7e5f501a9f2ef57c75cddd530759a951fdda14171a0a7c423e5df",
+      "testing/test_check_run.py": "5f8645befa7ebe875ddc55af1c59e223b87e43bc814877614604090e1b846cba",
+      "testing/test_sel4_rpc_runner.py": "bc93f109ff1b1cd81381a38379cc1c9cd67c4996d24109f8874df3edf0cf7ed3"
+    },
+    "runtime_source_checkpoint": "fada23600d37ea17274827aa3235aa50d02ed0c4"
+  },
+  "all_three_reservation_acknowledgments": true,
+  "commands": [
+    {
+      "command": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35",
+        "cd ~/zynq-parrot/cosim/black-parrot-example/zynq && sha256sum control-program && test -f build.log && ! grep -q -- -DDRAM_TEST build.log"
+      ],
+      "log": "preflight.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/stage_pynq_artifacts.sh",
+        "/home/coyang/zynq-parrot/logs/fpga/20261101T234415Z-a0d6756c/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-control.nbf",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-json.nbf",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-lz4.nbf",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-blake2.nbf",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-zlib.nbf"
+      ],
+      "log": "stage.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/load_pynq_overlay.sh",
+        "xilinx@192.168.4.35"
+      ],
+      "log": "overlay.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-control.nbf"
+      ],
+      "log": "control-trial0.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-control-20261120T094026Z-173346.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/control-trial0-raw.log"
+      ],
+      "log": "control-trial0-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-json.nbf"
+      ],
+      "log": "json-trial0.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-json-20261120T094052Z-173462.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/json-trial0-raw.log"
+      ],
+      "log": "json-trial0-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-lz4.nbf"
+      ],
+      "log": "lz4-trial0.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-lz4-20261120T094103Z-173504.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/lz4-trial0-raw.log"
+      ],
+      "log": "lz4-trial0-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-blake2.nbf"
+      ],
+      "log": "blake2-trial0.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-blake2-20261120T094113Z-173555.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/blake2-trial0-raw.log"
+      ],
+      "log": "blake2-trial0-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-zlib.nbf"
+      ],
+      "log": "zlib-trial0.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-zlib-20261120T094131Z-173614.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/zlib-trial0-raw.log"
+      ],
+      "log": "zlib-trial0-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-lz4.nbf"
+      ],
+      "log": "lz4-trial1.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-lz4-20261120T094145Z-173668.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/lz4-trial1-raw.log"
+      ],
+      "log": "lz4-trial1-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-blake2.nbf"
+      ],
+      "log": "blake2-trial1.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-blake2-20261120T094155Z-173714.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/blake2-trial1-raw.log"
+      ],
+      "log": "blake2-trial1-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-zlib.nbf"
+      ],
+      "log": "zlib-trial1.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-zlib-20261120T094212Z-173783.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/zlib-trial1-raw.log"
+      ],
+      "log": "zlib-trial1-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-json.nbf"
+      ],
+      "log": "json-trial1.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-json-20261120T094226Z-173851.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/json-trial1-raw.log"
+      ],
+      "log": "json-trial1-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-blake2.nbf"
+      ],
+      "log": "blake2-trial2.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-blake2-20261120T094237Z-173893.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/blake2-trial2-raw.log"
+      ],
+      "log": "blake2-trial2-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-zlib.nbf"
+      ],
+      "log": "zlib-trial2.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-zlib-20261120T094254Z-173944.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/zlib-trial2-raw.log"
+      ],
+      "log": "zlib-trial2-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-json.nbf"
+      ],
+      "log": "json-trial2.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-json-20261120T094308Z-174009.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/json-trial2-raw.log"
+      ],
+      "log": "json-trial2-fetch.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "/home/coyang/zynq-parrot-runtime/codex-skills/bp-fpga-synthesis/scripts/run_pynq_serial.sh",
+        "xilinx@192.168.4.35",
+        "/home/coyang/zynq-parrot-runtime/logs/protected-library-evaluation-20261120/board-images-aligned/prpc-eval-lz4.nbf"
+      ],
+      "log": "lz4-trial2.log",
+      "rc": 0
+    },
+    {
+      "command": [
+        "scp",
+        "-o",
+        "BatchMode=yes",
+        "xilinx@192.168.4.35:/home/xilinx/bp-logs/prpc-eval-lz4-20261120T094318Z-174051.log",
+        "logs/protected-library-evaluation-20261120/fpga-alignment-session1/lz4-trial2-raw.log"
+      ],
+      "log": "lz4-trial2-fetch.log",
+      "rc": 0
+    }
+  ],
+  "runs": [
+    {
+      "library": "control",
+      "trial": 0,
+      "raw_log": "control-trial0-raw.log"
+    },
+    {
+      "library": "json",
+      "trial": 0,
+      "raw_log": "json-trial0-raw.log"
+    },
+    {
+      "library": "lz4",
+      "trial": 0,
+      "raw_log": "lz4-trial0-raw.log"
+    },
+    {
+      "library": "blake2",
+      "trial": 0,
+      "raw_log": "blake2-trial0-raw.log"
+    },
+    {
+      "library": "zlib",
+      "trial": 0,
+      "raw_log": "zlib-trial0-raw.log"
+    },
+    {
+      "library": "lz4",
+      "trial": 1,
+      "raw_log": "lz4-trial1-raw.log"
+    },
+    {
+      "library": "blake2",
+      "trial": 1,
+      "raw_log": "blake2-trial1-raw.log"
+    },
+    {
+      "library": "zlib",
+      "trial": 1,
+      "raw_log": "zlib-trial1-raw.log"
+    },
+    {
+      "library": "json",
+      "trial": 1,
+      "raw_log": "json-trial1-raw.log"
+    },
+    {
+      "library": "blake2",
+      "trial": 2,
+      "raw_log": "blake2-trial2-raw.log"
+    },
+    {
+      "library": "zlib",
+      "trial": 2,
+      "raw_log": "zlib-trial2-raw.log"
+    },
+    {
+      "library": "json",
+      "trial": 2,
+      "raw_log": "json-trial2-raw.log"
+    },
+    {
+      "library": "lz4",
+      "trial": 2,
+      "raw_log": "lz4-trial2-raw.log"
+    }
+  ],
+  "state": "passed",
+  "runner_sha256": "2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30",
+  "released": "2026-11-20T09:43:29.277483+00:00"
+}

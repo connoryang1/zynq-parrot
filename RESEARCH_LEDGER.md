@@ -684,6 +684,17 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Meaning:** this closes a concrete accidental-stale-envelope gap. The untrusted service can still return stale or false content with the current sequence; application-level result validation remains necessary.
 - **Limits:** the native backend is same-UID fault containment, not a syscall sandbox. The service-side dispatcher shares the service's domain and cannot constrain a malicious service. Availability and cache/speculation side channels remain outside the current hardware contract.
 
+### RL-074 — Generic buffer layout and lifecycle make ordinary protected libraries measurable
+
+- **Status:** common runtime/native/sanitizer checks and repeated complete-operation FPGA matrix accepted (2026-11-20).
+- **Scope:** unmodified jsmn, LZ4, unkeyed BLAKE2s and zlib; one synchronous bounded pair, no seL4 software or RTL/hardware-ABI change.
+- **Prior hypothesis:** private ordinary-library state and callbacks can remain local while only boundary arguments need marshalling. The accepted packed-layout matrix exposed a generic SDK memcpy alignment cost, motivating aligned intermediate views rather than workload-specific library changes.
+- **Implementation:** common client facade, initialization/persistent state, bounded arenas, prefix-sized outputs with no IN echo, direct-mailbox marshalling, and default eight-byte nonempty buffer views. Software wire ABI 3 zeroes/counts padding and retains packed/staged controls; plugin ABI stays 1. Adapters contain 18–50 physical source lines, upstream sources unchanged.
+- **Decisive evidence:** `fada2360` passes 21 operations × six paths × three program trials × 64 warm samples (24,192 complete operations) on the accepted `b78b54c3` descriptor-v1 route. Host checkers recompute every quantile; target operations verify exact output bytes/counts/digests and untouched tails. A digest transaction includes four calls and zlib includes three.
+- **Results:** same-image aligned mailbox versus packed mailbox is 25,294 versus 39,576 cycles for 3 KiB binary LZ4 (36.1% less), 50,008 versus 78,563 for binary zlib (36.3%), and 68,469 versus 82,615 for log-shaped zlib (17.1%). JSON/digest layout effects are below 0.3%. Combined mailbox/alignment savings versus packed staging are 41.6%/40.2% for the binary codec cases. The fast wrapper frame remains 320 versus original 8,512 bytes, excluding complete call-chain peak.
+- **Artifacts:** `software/RUNTIME.md`, `software/results/alignment/` raw logs/sample reports/CSV/JSON/native trials/figures, exact source and ELF/NBF/runner/route identities in `library-fpga-evidence.json`; durable images and native binaries under `logs/protected-library-evaluation-20261120/`. Native and physical results are separate.
+- **Limits:** bounded library operations are not whole applications; mapping/loading/descriptor startup is outside timed target init. Fixed path order and warm medians are explicit; native host contention is uncontrolled. Production loading/TLS, free/realloc, hardware callbacks, arbitrary blocking/nesting/cancellation remain open. This normal-operation route does not qualify newer V2 fault recovery. All board operations used the exclusive common reservation through recovery and final release.
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration

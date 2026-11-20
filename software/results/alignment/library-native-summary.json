@@ -1,0 +1,527 @@
+[
+  {
+    "case": "json/config-64",
+    "input_bytes": 64,
+    "output_bytes": 0,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 368,
+        "batch_ns_per_operation_min": 361,
+        "batch_ns_per_operation_max": 368
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 456,
+        "batch_ns_per_operation_min": 454,
+        "batch_ns_per_operation_max": 490
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 79730,
+        "batch_ns_per_operation_min": 70191,
+        "batch_ns_per_operation_max": 83852
+      }
+    }
+  },
+  {
+    "case": "json/config-512",
+    "input_bytes": 512,
+    "output_bytes": 0,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1816,
+        "batch_ns_per_operation_min": 1703,
+        "batch_ns_per_operation_max": 1970
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1863,
+        "batch_ns_per_operation_min": 1826,
+        "batch_ns_per_operation_max": 2536
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 79750,
+        "batch_ns_per_operation_min": 76669,
+        "batch_ns_per_operation_max": 86554
+      }
+    }
+  },
+  {
+    "case": "json/config-3072",
+    "input_bytes": 3072,
+    "output_bytes": 0,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 12512,
+        "batch_ns_per_operation_min": 12298,
+        "batch_ns_per_operation_max": 20079
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 12780,
+        "batch_ns_per_operation_min": 12765,
+        "batch_ns_per_operation_max": 23434
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 98660,
+        "batch_ns_per_operation_min": 81234,
+        "batch_ns_per_operation_max": 473172
+      }
+    }
+  },
+  {
+    "case": "lz4/log-64",
+    "input_bytes": 62,
+    "output_bytes": 64,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 98,
+        "batch_ns_per_operation_min": 91,
+        "batch_ns_per_operation_max": 282
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 261,
+        "batch_ns_per_operation_min": 258,
+        "batch_ns_per_operation_max": 619
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 79124,
+        "batch_ns_per_operation_min": 75326,
+        "batch_ns_per_operation_max": 240782
+      }
+    }
+  },
+  {
+    "case": "zlib/log-64",
+    "input_bytes": 65,
+    "output_bytes": 64,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 700,
+        "batch_ns_per_operation_min": 674,
+        "batch_ns_per_operation_max": 730
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1072,
+        "batch_ns_per_operation_min": 1061,
+        "batch_ns_per_operation_max": 1087
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 216758,
+        "batch_ns_per_operation_min": 211499,
+        "batch_ns_per_operation_max": 231133
+      }
+    }
+  },
+  {
+    "case": "lz4/binary-64",
+    "input_bytes": 66,
+    "output_bytes": 64,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 90,
+        "batch_ns_per_operation_min": 88,
+        "batch_ns_per_operation_max": 169
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 258,
+        "batch_ns_per_operation_min": 254,
+        "batch_ns_per_operation_max": 448
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 78914,
+        "batch_ns_per_operation_min": 78226,
+        "batch_ns_per_operation_max": 174452
+      }
+    }
+  },
+  {
+    "case": "zlib/binary-64",
+    "input_bytes": 75,
+    "output_bytes": 64,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 385,
+        "batch_ns_per_operation_min": 379,
+        "batch_ns_per_operation_max": 399
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 754,
+        "batch_ns_per_operation_min": 746,
+        "batch_ns_per_operation_max": 756
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 224633,
+        "batch_ns_per_operation_min": 223882,
+        "batch_ns_per_operation_max": 238780
+      }
+    }
+  },
+  {
+    "case": "blake2/one-shot-64",
+    "input_bytes": 64,
+    "output_bytes": 32,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 327,
+        "batch_ns_per_operation_min": 299,
+        "batch_ns_per_operation_max": 549
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 538,
+        "batch_ns_per_operation_min": 453,
+        "batch_ns_per_operation_max": 745
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 81215,
+        "batch_ns_per_operation_min": 73035,
+        "batch_ns_per_operation_max": 109207
+      }
+    }
+  },
+  {
+    "case": "blake2/stream-64",
+    "input_bytes": 64,
+    "output_bytes": 32,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 500,
+        "batch_ns_per_operation_min": 474,
+        "batch_ns_per_operation_max": 1420
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 771,
+        "batch_ns_per_operation_min": 765,
+        "batch_ns_per_operation_max": 1442
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 299592,
+        "batch_ns_per_operation_min": 287420,
+        "batch_ns_per_operation_max": 586391
+      }
+    }
+  },
+  {
+    "case": "lz4/log-512",
+    "input_bytes": 68,
+    "output_bytes": 512,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 154,
+        "batch_ns_per_operation_min": 146,
+        "batch_ns_per_operation_max": 171
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 343,
+        "batch_ns_per_operation_min": 331,
+        "batch_ns_per_operation_max": 416
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 74546,
+        "batch_ns_per_operation_min": 71107,
+        "batch_ns_per_operation_max": 122035
+      }
+    }
+  },
+  {
+    "case": "zlib/log-512",
+    "input_bytes": 68,
+    "output_bytes": 512,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1080,
+        "batch_ns_per_operation_min": 1073,
+        "batch_ns_per_operation_max": 1119
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1502,
+        "batch_ns_per_operation_min": 1494,
+        "batch_ns_per_operation_max": 1569
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 221032,
+        "batch_ns_per_operation_min": 219264,
+        "batch_ns_per_operation_max": 241118
+      }
+    }
+  },
+  {
+    "case": "lz4/binary-512",
+    "input_bytes": 515,
+    "output_bytes": 512,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 106,
+        "batch_ns_per_operation_min": 99,
+        "batch_ns_per_operation_max": 139
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 304,
+        "batch_ns_per_operation_min": 303,
+        "batch_ns_per_operation_max": 404
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 73826,
+        "batch_ns_per_operation_min": 70867,
+        "batch_ns_per_operation_max": 99984
+      }
+    }
+  },
+  {
+    "case": "zlib/binary-512",
+    "input_bytes": 523,
+    "output_bytes": 512,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 614,
+        "batch_ns_per_operation_min": 569,
+        "batch_ns_per_operation_max": 718
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 990,
+        "batch_ns_per_operation_min": 975,
+        "batch_ns_per_operation_max": 1090
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 218061,
+        "batch_ns_per_operation_min": 206813,
+        "batch_ns_per_operation_max": 230249
+      }
+    }
+  },
+  {
+    "case": "blake2/one-shot-512",
+    "input_bytes": 512,
+    "output_bytes": 32,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1494,
+        "batch_ns_per_operation_min": 1446,
+        "batch_ns_per_operation_max": 2835
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1643,
+        "batch_ns_per_operation_min": 1639,
+        "batch_ns_per_operation_max": 2780
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 78691,
+        "batch_ns_per_operation_min": 72313,
+        "batch_ns_per_operation_max": 168679
+      }
+    }
+  },
+  {
+    "case": "blake2/stream-512",
+    "input_bytes": 512,
+    "output_bytes": 32,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1684,
+        "batch_ns_per_operation_min": 1683,
+        "batch_ns_per_operation_max": 2014
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 2197,
+        "batch_ns_per_operation_min": 1934,
+        "batch_ns_per_operation_max": 2402
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 284954,
+        "batch_ns_per_operation_min": 278241,
+        "batch_ns_per_operation_max": 466249
+      }
+    }
+  },
+  {
+    "case": "lz4/log-3072",
+    "input_bytes": 78,
+    "output_bytes": 3072,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 400,
+        "batch_ns_per_operation_min": 375,
+        "batch_ns_per_operation_max": 402
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 813,
+        "batch_ns_per_operation_min": 801,
+        "batch_ns_per_operation_max": 967
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 81258,
+        "batch_ns_per_operation_min": 74169,
+        "batch_ns_per_operation_max": 83382
+      }
+    }
+  },
+  {
+    "case": "zlib/log-3072",
+    "input_bytes": 85,
+    "output_bytes": 3072,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 4646,
+        "batch_ns_per_operation_min": 4610,
+        "batch_ns_per_operation_max": 6188
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 5525,
+        "batch_ns_per_operation_min": 5333,
+        "batch_ns_per_operation_max": 5938
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 244782,
+        "batch_ns_per_operation_min": 235803,
+        "batch_ns_per_operation_max": 257101
+      }
+    }
+  },
+  {
+    "case": "lz4/binary-3072",
+    "input_bytes": 3085,
+    "output_bytes": 3072,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 214,
+        "batch_ns_per_operation_min": 183,
+        "batch_ns_per_operation_max": 277
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 739,
+        "batch_ns_per_operation_min": 688,
+        "batch_ns_per_operation_max": 978
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 84480,
+        "batch_ns_per_operation_min": 77395,
+        "batch_ns_per_operation_max": 97574
+      }
+    }
+  },
+  {
+    "case": "zlib/binary-3072",
+    "input_bytes": 3083,
+    "output_bytes": 3072,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 1631,
+        "batch_ns_per_operation_min": 1593,
+        "batch_ns_per_operation_max": 1680
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 2308,
+        "batch_ns_per_operation_min": 2292,
+        "batch_ns_per_operation_max": 2626
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 241421,
+        "batch_ns_per_operation_min": 213297,
+        "batch_ns_per_operation_max": 244726
+      }
+    }
+  },
+  {
+    "case": "blake2/one-shot-3072",
+    "input_bytes": 3072,
+    "output_bytes": 32,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 8171,
+        "batch_ns_per_operation_min": 7964,
+        "batch_ns_per_operation_max": 8591
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 8530,
+        "batch_ns_per_operation_min": 8166,
+        "batch_ns_per_operation_max": 8771
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 91421,
+        "batch_ns_per_operation_min": 80722,
+        "batch_ns_per_operation_max": 93734
+      }
+    }
+  },
+  {
+    "case": "blake2/stream-3072",
+    "input_bytes": 3072,
+    "output_bytes": 32,
+    "paths": {
+      "function": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 8296,
+        "batch_ns_per_operation_min": 8215,
+        "batch_ns_per_operation_max": 9043
+      },
+      "runtime-direct": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 8637,
+        "batch_ns_per_operation_min": 8524,
+        "batch_ns_per_operation_max": 8946
+      },
+      "process": {
+        "trials": 3,
+        "batch_ns_per_operation_median": 305374,
+        "batch_ns_per_operation_min": 292484,
+        "batch_ns_per_operation_max": 314436
+      }
+    }
+  }
+]

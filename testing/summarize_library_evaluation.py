@@ -23,7 +23,9 @@ if args.session:
     source = []
     for run in state['runs']:
         if run['library'] != 'control':
-            source.extend(json.loads((args.session/(run['library']+'-trial'+str(run['trial'])+'.json')).read_text())['rows'])
+            rows=json.loads((args.session/(run['library']+'-trial'+str(run['trial'])+'.json')).read_text())['rows']
+            for row in rows: row['trial']=run['trial']
+            source.extend(rows)
     if any(row['path']=='mailbox-packed' for row in source):
         hardware_modes += ('staged-packed','mailbox-packed')
     assert len(source) == 21*len(hardware_modes)*3
@@ -42,7 +44,7 @@ if args.session:
             hardware.append(entry)
     (out/'library-fpga-summary.json').write_text(json.dumps(hardware,indent=2)+'\n')
     with (out/'library-fpga-summary.csv').open('w') as stream:
-        writer = csv.DictWriter(stream,fieldnames=list(hardware[0]));writer.writeheader();writer.writerows(hardware)
+        writer = csv.DictWriter(stream,fieldnames=list(hardware[0]),lineterminator='\n');writer.writeheader();writer.writerows(hardware)
     for case in native:
         rows = {row['path']:row for row in hardware if row['case']==case['case']}
         staged,mailbox,direct = (rows[p]['median_cycles'] for p in ('staged','mailbox','runtime-direct'))
@@ -85,9 +87,9 @@ def figure(kind):
         ax.set_yscale('log');ax.set_ylabel('µs per complete operation' if kind=='native' else 'cycles per complete operation')
         ax.grid(axis='y',which='major',alpha=.2);ax.set_axisbelow(True)
     handles,labels=axes[0,0].get_legend_handles_labels()
-    fig.legend(handles,labels,loc='upper center',bbox_to_anchor=(.5,1.025),ncol=len(modes))
+    fig.legend(handles,labels,loc='upper center',bbox_to_anchor=(.5,1.06),ncol=len(modes))
     fig.suptitle('Native: median of three batch averages (range across trials)' if kind=='native' else
-                 'PYNQ-Z2: median of three 64-sample medians (range across trials)',y=1.065,fontsize=12)
+                 'PYNQ-Z2: median of three 64-sample medians (range across trials)',y=1.115,fontsize=12)
     for extension in ('pdf','svg','png'):
         path = out/('library-'+kind+'.'+extension)
         fig.savefig(path,dpi=170,bbox_inches='tight')
@@ -97,3 +99,39 @@ def figure(kind):
 
 figure('native')
 if hardware: figure('fpga')
+if 'mailbox-packed' in hardware_modes:
+    fig, axes = plt.subplots(2,2,figsize=(10,6),constrained_layout=True)
+    gains = []
+    for ax,library in zip(axes.flat,('json','lz4','blake2','zlib')):
+        cases = [case for case in native if case['case'].startswith(library+'/')]
+        for index,mode in enumerate(('staged','mailbox')):
+            values, lows, highs = [], [], []
+            for case in cases:
+                rows={row['path']:row for row in hardware if row['case']==case['case']}
+                packed, aligned = rows[mode+'-packed']['median_cycles'], rows[mode]['median_cycles']
+                gain = 100*(packed-aligned)/packed
+                values.append(gain)
+                trial_values=[]
+                for trial in range(3):
+                    a=next(row['median'] for row in source if row['case']==case['case'] and row['path']==mode and row['trial']==trial)
+                    p=next(row['median'] for row in source if row['case']==case['case'] and row['path']==mode+'-packed' and row['trial']==trial)
+                    trial_values.append(100*(p-a)/p)
+                lows.append(max(0,gain-min(trial_values)));highs.append(max(0,max(trial_values)-gain))
+                gains.append({'case':case['case'],'path':mode,'packed_cycles':packed,
+                              'aligned_cycles':aligned,'reduction_percent':gain,
+                              'paired_trial_reduction_percent':trial_values})
+            ax.bar([i+(index-.5)*.35 for i in range(len(cases))],values,.35,
+                   color=colors[mode],label=mode,yerr=[lows,highs],capsize=2,error_kw={'elinewidth':.6})
+        ax.axhline(0,color='#444444',linewidth=.7)
+        ax.set_ylim(-2,45);ax.set_ylabel('Latency reduction (%)')
+        ax.set_xticks(range(len(cases)));ax.set_xticklabels([case['case'].split('/')[1] for case in cases],rotation=30,ha='right')
+        ax.set_title(library.upper());ax.grid(axis='y',alpha=.2);ax.set_axisbelow(True)
+    handles,labels=axes[0,0].get_legend_handles_labels()
+    fig.legend(handles,labels,loc='upper center',bbox_to_anchor=(.5,1.06),ncol=2)
+    fig.suptitle('Eight-byte views vs packed views: matched FPGA image, unchanged libraries',y=1.115,fontsize=12)
+    for extension in ('pdf','svg','png'):
+        path=out/('library-alignment-gain.'+extension)
+        fig.savefig(path,dpi=170,bbox_inches='tight')
+        if extension=='svg':path.write_text('\n'.join(line.rstrip() for line in path.read_text().splitlines())+'\n')
+    plt.close(fig)
+    (out/'library-alignment-gain.json').write_text(json.dumps(gains,indent=2)+'\n')

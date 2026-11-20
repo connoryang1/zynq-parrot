@@ -1,161 +1,108 @@
-This runtime lets a C application keep its control flow while calling a stateful library in a separate protection domain. It adds lifecycle, checked scalar/buffer arguments, bounded arenas, callback brokering, and explicit failure outcomes above the existing one-pair protected call gate. The native Linux backend runs ordinary shared libraries in an exec-created worker; the BlackParrot backend uses the existing descriptor and call/return instructions without seL4 or RTL changes.
+This runtime calls ordinary stateful C libraries in a separate protection domain while preserving synchronous application control flow. It supplies lifecycle, copied arguments, bounded allocation, explicit completion outcomes and a common client API above the existing one-pair call gate. Linux uses an exec-created worker; BlackParrot uses the existing descriptor and instructions without seL4 or RTL changes.
 
-## Build and use
+## API and build
 
-From the repository root:
-
-```sh
-make -C software -f Makefile.runtime test
-make -C software -f Makefile.runtime bench
-/tmp/prpc-build/text-client /tmp/prpc-build/prpc-worker /tmp/prpc-build/text-plugin.so 'Hello library'
-```
-
-The example prints `HELLO LIBRARY`. Supply absolute worker/plugin paths for predictable loading. The native backend requires Linux `/proc/self/fd`, Unix `SOCK_SEQPACKET`, `posix_spawn`, and `dlopen`; it was built with GCC 9.4 and glibc 2.31. Include `prpc.h` and `prpc_process.h`, open the library once, invoke it repeatedly, and close it when done. `examples/text_client.c` is a complete application; `examples/text_plugin.c` shows the small wrapper around ordinary C/libc work.
-
-A plugin exports `const prpc_plugin prpc_plugin_v1` with `init`, `invoke`, and optional `fini` hooks. Initialization receives a copied configuration blob and constructs service-private `context->state`. Invocation receives four integer words, a method number, up to four local buffer views, and four result words. An adapter may shorten an OUT/INOUT view to its produced prefix; `result.sizes` reports those lengths and caller tails remain unchanged. No caller pointer or function pointer crosses the wire. Caller buffers must remain valid through the whole call, including callbacks; plugin buffer views must not be retained after invocation. Multiple application-facing typed wrappers can share the same plugin instance; wrappers do not need to restructure the application around a server loop.
-
-## Implemented contract
-
-| Capability | Semantics |
-| --- | --- |
-| Initialization | Exactly one successful initialization per instance; calls before init are rejected. Failed initialization is terminal and returns the plugin's status separately. Native startup includes a fresh exec and normal dynamic-loader initialization. |
-| Persistent state | Opaque pointers remain private to the plugin. State persists across successful calls and application errors. Close runs `fini` once when healthy. Reopening reconstructs state from configuration; it never transparently replays requests. |
-| Scalars and buffers | Four 64-bit words, four buffers, 8,192 total payload bytes. Buffer flags are IN, OUT, or IN\|OUT. Input is copied; output-only bytes start zeroed. Overlapping caller buffers, result/buffer aliases, overflow, invalid flags, oversized packets, reply capacity/direction changes, and stale envelopes are rejected. A caller-owned sequence detects replayed envelopes; it cannot prove that a malicious service computed a fresh or correct result. Pointer graphs need an application serializer. |
-| Output publication | All reply spans are checked before copying any result buffer. Output prefixes are published only on transport success and service status zero. IN-only data is omitted from invoke replies. An application error can still change private state and return result words. |
-| Allocation | Zero-filled, aligned bounded bump arenas. Native supplies 64 KiB persistent and 64 KiB scratch. Scratch is erased/reset after each dispatch; persistent is erased on graceful close. No individual free/realloc: reuse persistent objects or recreate the instance. Ordinary native `malloc` remains available through libc, with its normal process-wide limits; arenas do not impose a whole-process memory quota. |
-| Callbacks | Native brokers up to eight synchronous scalar callback requests per operation, including init/fini. The host authorizes each numeric operation. No host pointer is passed to the plugin. Reentry/close on the same busy handle returns BUSY; the callback must return promptly. BlackParrot returns UNSUPPORTED because the one-pair mechanism cannot suspend/resume an arbitrary callback stack. |
-| Faults and revocation | No automatic retry or fallback. A crash, timeout, malformed completion, or committed hardware failure quarantines the binding; later calls return REVOKED. Previously completed callback/external effects are not rolled back. |
-
-`prpc_process_call` returns the transport status; `prpc_result.service_status` is the library's independent application status. Results are cleared before an attempted call. NOT_STARTED is precise only for a failed native launch or the architectural BlackParrot outcome. A native channel failure after queuing work, TIMEOUT, COMMITTED_FAILED, or PROTOCOL means execution may have happened. Reopen/rebind and explicit application recovery are the only way forward.
-
-Use a single owning thread for each instance and serialize all access, including open/close. BUSY detects callback reentry; it is not a multithreaded locking API. The application must retain SIGCHLD disposition and ownership of the worker: do not use SIG_IGN/SA_NOCLDWAIT, reap its PID elsewhere, or change those rules while an instance lives. Open rejects an already incompatible SIGCHLD disposition. The runtime owns that child until `close` reaps it.
-
-Native memory isolation starts from exec, avoiding inheritance of the application's address space. The worker removes unrelated file descriptors before loading plugin constructors, receives an empty environment, disables core dumps, and has a separate process group for cleanup. This provides process memory/fault containment under the same UID. It does not restrict filesystem, network, signals, syscalls, or other same-UID resources; an adversarial-plugin sandbox requires additional OS policy.
-
-The native timeout is an absolute deadline across each socket exchange and its callback exchanges. It does not preempt arbitrary host callback code, bound `posix_spawn`, or bound kernel process cleanup. Native plugins may block or loop until the deadline, after which their process group is signaled for termination; `close` reaps the child and releases its resources. Supporting arbitrary blocking/preemption on BlackParrot remains open. External side effects and plugin destructors cannot be safely completed after a fault, so `fini` is skipped on poisoned instances.
-
-## BlackParrot embedding
-
-`prpc_blackparrot.h` defines a gate adapter, full-call wrapper, fixed-entry trampoline, and server dispatcher. A privileged embedding environment still owns address-space construction, executable loading, page authorization/prefaulting, stack/GP/TLS setup, descriptor v2 installation, generation tokens, fault-record access, revocation, and scrub. This runtime does not provide a Linux driver or change the descriptor ABI. `bp_protected_rpc.h` and every `sel4/` source remain unchanged.
-
-Map a packet-sized mailbox into the paired domains at their own local addresses. The default packet is 8,312 bytes, requiring three 4 KiB pages; the integration test reserves a fourth page for its monitor report. Put `prpc_blackparrot_server`, `prpc_server`, persistent/scratch arenas, and the packet snapshot in server-private pages. Initialize `prpc_blackparrot_current` to that private binding before committing the descriptor. `PRPC_BLACKPARROT_EXTERNAL_BINDING` lets an image supply a statically initialized definition. The entry preserves TP for a real loader's TLS and restores the stack before returning. Only the validated header and used payload are copied; unused capacity stays untouched. Reply envelopes may shrink within the validated request capacity. Four gate arguments carry mailbox offset, request capacity, software wire ABI 2, and zero; the unchanged hardware descriptor still carries four request words and one acknowledgement word. That acknowledgement now reports the exact reply envelope length, independently checked against the private header. Plugin registration remains ABI 1.
-
-The server validates the complete range, takes a private request snapshot, dispatches ordinary C code, and writes back the reply. The caller validates every reply direction/length against its saved request before publishing outputs. The common path marshals directly into the mailbox, snapshots only the reply header privately, and publishes from the inactive peer's mailbox. A retained staged-copy path handles unaligned or aliased mailbox storage and provides a matched comparison. Mailbox aliases are shared protocol storage, so private-buffer immutability/publication guarantees do not extend to them. Result objects must not overlap user buffers; invalid aliases are rejected before writing either. Only the paired domains should access the mailbox; this is copied-message semantics, not concurrent access to application data. The synchronous backend supports one caller, one server, one in-flight call, bounded nonblocking handlers, and no nested calls/callbacks. Existing descriptor-v2 synchronous faults terminate the generation. A host-provided packet cannot authorize a new entry point or service pointer.
-
-For the cross-compile gate:
-
-```sh
-make -C software -f Makefile.runtime check-rv64 RISCV_CC=/path/to/riscv64-unknown-elf-gcc
-```
-
-The end-to-end target test is `mt_protected_library_runtime_test`. It independently links the common runtime and exact text plugin with newlib libc at actual U-mode addresses, materializes BSS, derives RX/RW mappings from those exact ELF symbols, installs separate Sv39 roots/stacks, and measures complete calls using core-wide CSR `0xcc0`. It checks private state, buffer results, application-error publication, allocation exhaustion, callback rejection, precise fault completion, terminal retry, exact privileged fault PC/cause, and revoke. GP/TLS are unnecessary for this selected libc subset; that does not establish general loader/TLS support.
-
-```sh
-make -C testing run-mt_protected_library_runtime_test NUM_THREADS=2 NUM_CONTEXTS=4 TRACE=1
-```
-
-Physical validation must use the repository's serialized board runner while holding an exclusive `flock` on `/home/coyang/fpga-artifacts/pynq-session.lock` through uploads, reset, overlay loading, tests, and recovery. Never delete or recreate that lock file. Retain the board-side `~/bp-logs/.control-program.lock`; it protects only program execution. All three sessions have acknowledged the common session lock; the session runner in `testing/run_library_board_session.py` holds this reservation across staging, execution and recovery.
-
-## Measurements and evidence
-
-`results/native-runtime-20261120.log` records complete native operations on x86_64 host `blackparrot1`, GCC 9.4 `-O2`, caller/worker pinned to one allowed CPU, 512 per-call samples plus a separately bracketed 512-call batch. Function, direct-runtime, and process paths invoke the exact same plugin and verify results/state. The process path includes packing, socket exchange, private dispatch, reply validation, and copy-out; the callback case includes the broker round trip.
-
-The retained native batch averages are 123,353 ns for an empty process call, 133,294 ns for a 1 KiB transform, 135,834 ns for a 4 KiB transform, and 342,030 ns for one callback operation. The corresponding direct-runtime batch averages are 112/2,986/6,519/74 ns. These are one noisy host run, not BlackParrot-cycle measurements or universal performance claims. Per-call CLOCK_MONOTONIC_RAW timer control alone has a 12,012 ns median, making tiny direct-call percentiles unsuitable for comparing runtime overhead; no timer value is subtracted. The batch measurements avoid a timer inside each iteration. Process startup includes spawn/dlopen/init; direct initialization excludes dlopen. Cache state, CPU frequency, and system contention are uncontrolled. Initialization, first call, raw percentiles, batch totals, and rates are retained rather than hidden behind an inferred switch cost.
-
-`results/rv64-runtime.log` records accepted two-resident/four-context traced simulation on BlackParrot `1500f7b6bf82f50d828489bbfb1c9b2ee672f179`. A 64-byte input/output transformation measures 4,375 initialization cycles, 6,210 first-call cycles, and warm median/p95 3,800/3,977 cycles. The exact handler through the direct runtime measures 2,628/2,713 warm median/p95 cycles. The 1,172-cycle median difference includes the protected transition, shared/private packet copies, range/shape validation, and fixed-entry dispatch; it is not the bare call-gate cost. The existing v2 control remains 397/60 protected first/repeat cycles and 250/31 direct cycles. The strict checker accepts guest/core/host PASS, including its documented GPIO teardown exception. Exact ELF/NBF/FST and simulator hashes are in `results/rv64-{baseline,runtime}.sha256`; durable artifacts are under `logs/protected-library-runtime-20261120/`.
-
-The target defaults to 64-byte input and output; set `PRPC_TARGET_BYTES=1024` in the testing command for a larger payload (maximum 2,048 in this 32 KiB-stack test). Image compilation is forced when selecting a size to avoid stale flag combinations. The target uses 16 warm samples and the upper-middle median. Its nearest-rank p95 is the sample maximum. Physical FPGA measurements remain separate from simulator cycles.
-
-## Development findings
-
-- The available glibc lacks `posix_spawn_file_actions_addclosefrom_np`; descriptor cleanup therefore runs in the freshly exec-created worker before `dlopen`. A closed-standard-stream regression covers descriptor-number collisions.
-- The local execution sandbox denies Unix socket sends with EPERM. Native process tests/benchmarks ran with approved local-process execution outside that sandbox. LeakSanitizer likewise required that execution mode; its sandbox ptrace failure is not a sanitizer pass.
-- A first simulator build ran out of real disk space. The sandbox's apparent temporary-memory mount did not describe the external compiler's filesystem. Only this task's generated files were moved to verified `/dev/shm` capacity; a fresh traced build was started there and confirmed successfully before simulation. No result from the failed build is accepted.
-
-The most valuable remaining work is a production loader/OS binding for the common BlackParrot runtime, private per-object allocation with free/realloc or generation handles where applications need it, and a resumable continuation protocol for callbacks/blocking. Those require explicit lifecycle/scheduling semantics; the current gate cannot make them transparent by itself.
-
-The follow-up evaluation on `experiment/protected-library-runtime-evaluation` corrects the original adapter's permanently zero sequence. The binding now owns a monotonic sequence and rejects replayed envelopes; this does not authenticate a malicious service's result. Native timeout signals the worker immediately, and `close` performs reaping. Historical source/binary/measurement manifests above describe the original `2c0fbaff` checkpoint; new evaluation artifacts are named separately.
-
-## Real-library evaluation
-
-The evaluation branch adds a common `prpc_client` handle. An application wrapper can use the same call across native and hardware backends:
+A library adapter exports `const prpc_plugin prpc_plugin_v1` with `init`, `invoke` and optional `fini` hooks. Internal pointers, parser tokens, stream objects and allocator callbacks remain service-private. Only arguments crossing the application boundary need flat buffers or scalar handles; pointer graphs shared with the application require serialization.
 
 ```c
+prpc_client library = prpc_process_client(process); /* or prpc_blackparrot_client(binding) */
 prpc_buffer buffers[] = {prpc_input(encoded, encoded_bytes), prpc_output(decoded, capacity)};
 prpc_result result;
 int transport = prpc_invoke(&library, 1, NULL, buffers, 2, &result);
-/* Check transport, service_status and the library result before using
-   result.sizes[1] valid bytes. Backend construction remains separate. */
+/* Check transport, result.service_status and the library's result word.
+   On success, result.sizes[1] gives the published output prefix. */
 ```
 
-The four adapters in `examples/libraries/` use unmodified jsmn, LZ4, BLAKE2s reference, and zlib implementations. Native functional checks cover 21 operations through the same handler, direct runtime, and isolated process. JSON uses private reusable token storage; the codecs produce bounded output prefixes; incremental hashing carries private state across four calls; zlib carries stream state and uses 40,048 bytes of a 64 KiB private arena, with ordinary allocator callbacks staying inside the service. A complete streamed hash transaction takes four calls and a two-chunk zlib transaction takes three; rows explicitly count the whole transaction.
+Backend construction/lifecycle remains explicit: native uses `prpc_process_open`/`close`; a BlackParrot embedding constructs the address spaces/binding and exchanges INIT/CLOSE envelopes. Small typed wrappers can preserve familiar application function signatures. `examples/text_client.c` is a complete executable, and `examples/libraries/` wraps unmodified jsmn, LZ4, BLAKE2s and zlib in 35/18/30/50 physical source lines respectively, including includes and registration. Their pinned versions, licenses and source hashes are in `vendor/`.
 
 ```sh
-make -C software -f Makefile.runtime check-libraries
-make -C software -f Makefile.runtime bench-libraries
-make -C testing run-mt_protected_library_workloads_test PRPC_LIBRARY=json TRACE=1
+make -C software -f Makefile.runtime test check-libraries
+/tmp/prpc-build/text-client /tmp/prpc-build/prpc-worker /tmp/prpc-build/text-plugin.so 'Hello library'
+make -C software -f Makefile.runtime check-rv64 RISCV_CC=/path/to/riscv64-unknown-elf-gcc
 ```
 
-Native timing uses 128 per-operation samples plus an adaptive batch lasting at least 20 ms, with no clock calls inside the batch. This host's clock-call floor is around 9–10 microseconds, so tiny direct-call percentiles are not a reliable overhead estimate. Early 128-operation batches were too short for small direct operations; those draft rows are retained separately and excluded from final comparisons. The final native comparison must use repeated trials and batch averages, with host timings kept separate from target cycles.
+The client prints `HELLO LIBRARY`. Supply absolute worker/plugin paths. The native backend requires Linux `/proc/self/fd`, Unix `SOCK_SEQPACKET`, `posix_spawn` and `dlopen` (tested with GCC 9.4/glibc 2.31); target compilation uses GCC 15.2/newlib.
 
-The RV64 compiler reports a 320-byte frame for the new fast call wrapper versus 8,512 bytes for the original `2c0fbaff` wrapper using the same compiler/flags. This is a wrapper-frame comparison, not total process memory or complete call-chain stack use. The staged path retains its capacity-sized buffer out of line. The first V2 smoke preserves functionality but measures 3,892 warm cycles versus the original 3,800 for the toy operation; this is not a demonstrated total-latency win. Real-library staged/mailbox comparisons are being measured in the same final image.
+## Supported semantics
 
-This evaluation focuses on runtime cost, API burden, and ordinary-library functionality. The adapters contain 35/18/30/50 physical source lines for JSON/LZ4/BLAKE2s/zlib, including includes and registration; upstream sources are unchanged and pinned by hash. This establishes bounded library-operation compatibility, rather than full application integration, general pointer-graph/TLS compatibility, or end-user application speedups.
+| Capability | Contract |
+| --- | --- |
+| Initialization | Exactly one successful init per instance; calls before init are rejected. Init receives a copied configuration blob. Failed init is terminal, with the plugin status returned separately. Native startup includes fresh exec and dynamic-loader initialization. |
+| Persistent state | Opaque state remains private and survives successful calls and application errors. Healthy close runs fini once. Reopening constructs a new state; requests are never transparently replayed. |
+| Arguments | Four 64-bit words, up to four IN/OUT/INOUT buffers, 8,192 total payload bytes including alignment padding. Nonempty default plugin views are eight-byte aligned; copy into an aligned arena object if greater alignment is required. A single 8,192-byte buffer still fits. No caller pointer/function pointer crosses the envelope. |
+| Output | A plugin may shorten OUT/INOUT views within their capacity. All reply spans are checked before publishing any private caller output. Prefix lengths appear in result.sizes; caller tails remain unchanged. Invoke replies omit IN-only payload. An application error publishes no buffers but can return result words and change private state. |
+| Allocation | Zero-filled, aligned bounded bump arenas; native and real-library target instances supply 64 KiB each of persistent and scratch storage. Scratch is erased/reset after dispatch; persistent is erased on graceful close. No individual free/realloc: reuse objects or recreate the instance. Native libc malloc remains available and is not covered by the arena quota. |
+| Callbacks | Native brokers at most eight synchronous scalar callback requests per operation, including init/fini; the host authorizes numeric operations. Same-handle reentry/close returns BUSY. Host callbacks must return promptly. BlackParrot callbacks return UNSUPPORTED. Ordinary library allocator callbacks, such as zlib's zalloc/zfree, remain local and work on both backends. |
+| Failure | No retry or fallback after uncertain execution. Crash, timeout, malformed completion or committed hardware failure quarantines the binding; later calls return REVOKED. External/callback effects are not rolled back; fini is skipped on poisoned instances. |
 
-Three final native trials each validate all 63 operation/path rows. `results/library-native-summary.json` reports the median and range of three adaptive-batch averages; `results/library-native.pdf` and `.svg` are standalone figures generated by `testing/summarize_library_evaluation.py`. The final trials ran without this task's simulator/compiler workload, but shared-host activity remains uncontrolled. Selected complete-operation batch averages (nanoseconds; median of three trials) are:
+`prpc_invoke` returns transport status independently of `result.service_status` and library-specific result words. NOT_STARTED is precise only for failed native launch or the architectural BlackParrot outcome. Native failure after queuing work, TIMEOUT, COMMITTED_FAILED or PROTOCOL means execution may have happened. Reopen/rebind and explicit application recovery are required. A caller-owned monotonic sequence detects stale envelopes; it does not prove service-result freshness or correctness.
 
-| Operation | Same handler | Direct runtime | Isolated process | Calls per operation |
-| --- | ---: | ---: | ---: | ---: |
-| JSON configuration, 64 bytes | 367 | 442 | 77,037 | 1 |
-| JSON configuration, 3,072 bytes | 12,040 | 12,169 | 93,804 | 1 |
-| LZ4 log decode, 3,072 output bytes | 391 | 824 | 97,093 | 1 |
-| Incremental hash, 3,072 bytes | 8,292 | 8,398 | 282,868 | 4 |
-| zlib log decode, 3,072 output bytes | 4,705 | 5,282 | 213,655 | 3 |
+Use one owning thread per instance and serialize open/call/close. BUSY detects callback reentry, not multithreaded exclusion. Caller buffers must live through the entire operation, including callbacks; plugin views expire on return. Overlapping caller buffers, result/buffer aliases, overflow, invalid flags, oversized messages and invalid reply shapes are rejected. Mailbox aliases are shared protocol storage: the staged fallback preserves marshalling, but private-buffer immutability/publication guarantees do not extend to storage deliberately shared with the peer.
 
-These process measurements show a substantial transport cost for short operations. They motivate a lighter hardware transport, but do not measure its speedup: the processors and execution environments differ. The incremental rows also expose a generic design limit: repeated protected calls can dominate small updates; callers should choose useful transaction sizes, and the runtime should not silently coalesce state-changing operations.
+Native isolation is separate-process memory/fault containment under the same UID. Exec avoids inheriting application memory; the worker closes unrelated descriptors before plugin constructors, uses an empty environment, disables core dumps and has its own process group. Filesystem/network/syscall/signal access remains governed by ordinary OS policy. The application must retain compatible SIGCHLD disposition and worker ownership: do not reap its PID elsewhere or use SIG_IGN/SA_NOCLDWAIT while an instance exists. Open rejects an already incompatible disposition; close reaps the owned child.
 
-The first FPGA session reached the hardware control's 120-second deadline after CRT markers, without a guest verdict. No library measurement was started or accepted. The board was power-cycled, startup readiness verified, and the exact overlay reloaded before releasing the session reservation. `logs/protected-library-evaluation-20261120/fpga-session1/session.json` retains the exact package/runner/images and recovery evidence. The cause is not established; physical measurements remain pending.
+The native exchange deadline covers socket and callback exchanges, but does not preempt host callback code or bound posix_spawn/kernel cleanup. Timeout signals the worker process group; close performs reaping. BlackParrot supports one caller/server pair, one in-flight call, bounded nonblocking handlers and no nesting/callbacks. Arbitrary blocking, preemption, cancellation and unbounded execution remain open.
 
-Target `init` covers service initialization through the runtime after image loading, mapping and descriptor construction; those privileged setup costs are excluded and must not be presented as complete instance startup. The native process `init` includes spawn, dynamic loading and plugin initialization. `first` is the first operation for that fixture/path after selection, rather than a guaranteed hierarchy-cold call or a fresh instance for every hardware row. Output reset and oracle checking are outside each target timed interval. The timing interval includes the common API, all calls in the operation, marshalling, dispatch, service execution, reply checks and output publication.
+## BlackParrot embedding and software protocol
 
-The practical API benefit is that internal library pointers and allocator callbacks remain private. Only arguments at the application boundary need flat buffers or scalar handles; a zlib `z_stream`, parser token array or incremental hash context never has to be serialized back into application memory. Call sites can retain ordinary synchronous control flow through small typed wrappers over `prpc_invoke`. This is still an adapter API: it does not transparently preserve arbitrary C pointer arguments, global variables shared with the host, callbacks into arbitrary application code, or general nested execution.
+The privileged embedding owns executable loading, distinct Sv39 roots, page authorization/prefaulting, SP/GP/TLS construction, descriptor installation, generation tokens, fault records, revocation and scrub. This repository supplies a bare-metal measurement loader, not a production OS driver or general loader. The fixed entry preserves TP for an embedding that supplies real TLS; the tested libc subset does not establish general TLS/C++/global-state compatibility. `bp_protected_rpc.h`, the shared hardware ABI and RTL remain unchanged.
 
-Reproducibility commands for the retained native data are:
+Map the 8,312-byte mailbox only into the paired domains at their local virtual addresses (three 4 KiB pages). Keep server context, arenas and request snapshot private. Four gate arguments carry mailbox offset, request capacity, software wire ABI 3 and zero. The unchanged hardware descriptor carries four request words and one acknowledgement; the acknowledgement is the exact reply-envelope length, checked against a private header snapshot. Plugin registration remains ABI 1. Rebuild callers/workers/server images together when changing software wire ABI; wire ABI 3 is incompatible with the earlier ABI-2 envelope/entry.
+
+The default path packs into the mailbox, copies the request privately at the server, and validates/publishes the reply while the paired peer is inactive. `PRPC_BP_STAGED` retains extra caller staging copies. `PRPC_BP_PACKED` is a diagnostic layout control that opts out of the default eight-byte view alignment. Every transmitted alignment byte is zeroed and counted in the payload limit. Staged fallback also handles unaligned mailboxes and mailbox aliases. These are copied-message semantics under exclusive paired ownership, not concurrent access to application data.
+
+The adapter can sit above existing descriptor-v2 synchronous-fault recovery. The final physical library evaluation deliberately uses an older accepted descriptor-v1 normal-operation route; it does not qualify newer fault-recovery behavior physically.
+
+## Complete-operation FPGA results
+
+The final same-image comparison passes 21 operations through six paths, three program trials and 64 warm samples per combination: 24,192 complete warm operations, plus separate first-operation and init records. Every operation checks exact bytes/digests/token counts and unchanged output tails. The host verifier recomputes min/median/nearest-rank p95/max from unsorted raw samples. The accepted source is `fada2360` on `experiment/protected-library-runtime-alignment`.
+
+The generic improvements are direct-mailbox marshalling, compact output prefixes and aligned buffer views. The SDK RV64 memcpy uses byte copies when source/destination alignments differ; aligning intermediate views avoids that cost without editing or tuning the libraries. Results below are cycles, reported as the median of three per-trial medians. Direct runtime uses aligned views; the two mailbox columns select only the layout within the same executable.
+
+| Complete operation | Same handler | Direct runtime | Packed mailbox | Aligned mailbox | Alignment reduction |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| JSON, 64 input bytes | 2,030 | 3,029 | 3,700 | 3,709 | -0.24% |
+| JSON, 3,072 input bytes | 72,295 | 74,263 | 75,873 | 75,868 | 0.01% |
+| LZ4 binary, 3,072 output bytes | 16,010 | 21,219 | 39,576 | 25,294 | 36.1% |
+| LZ4 log, 3,072 output bytes | 23,555 | 27,844 | 45,145 | 30,661 | 32.1% |
+| Incremental digest, 3,072 bytes, four calls | 110,905 | 115,273 | 118,741 | 118,741 | 0.00% |
+| zlib binary, 3,072 output bytes, three calls | 28,422 | 43,453 | 78,563 | 50,008 | 36.3% |
+| zlib log, 3,072 output bytes, three calls | 41,191 | 62,940 | 82,615 | 68,469 | 17.1% |
+
+Alignment alone improves the codec cases by up to 36.3%; the largest mailbox regressions in unaffected cases are below 0.3%. Combining alignment and the mailbox path reduces LZ4 binary latency from 43,315 packed-staged to 25,294 cycles (41.6%) and zlib binary from 83,690 to 50,008 (40.2%). Aligned mailbox versus aligned staged improves complete operations by 1.1–13.1%. These effects are not additive percentages. The simple gate control measures 60 warm protected versus 31 direct cycles: the earlier roughly 4K-cycle toy result was an entire operation, not a fixed per-call hardware toll.
+
+The fast RV64 wrapper frame is 320 bytes versus 8,512 in the original `2c0fbaff` source with the same compiler/flags. This saves 8,192 bytes in that function frame, not total instance memory or complete call-chain peak. The staged helper keeps its capacity-sized packet out of the fast frame.
+
+## Evaluation scope and method
+
+Unmodified jsmn parses configuration-shaped JSON; LZ4 and zlib decode repetitive log-shaped and deterministic incompressible data; BLAKE2s computes unkeyed one-shot/incremental digests. Cases cover 64/512/3,072-byte messages/outputs. Python json/hashlib/zlib and exact original bytes supply independent oracles. JSON reuses private token storage; zlib uses 40,048 bytes of a private 64 KiB arena and inflateReset reuses allocations. The four-call digest transaction includes reset, two updates and final; the three-call zlib transaction includes reset and two input chunks.
+
+The target interval includes the common API, every call in the operation, packing, protected entry, private dispatch, library work, reply validation and output publication. Output preparation and oracle checking are outside the interval. Init covers service initialization after loading/mapping/descriptor construction, so it is not complete instance-startup cost. Init fields use each backend’s initialization boundary; their difference is not a loader/transport-cost estimate. First is the first operation after selecting a fixture/path, not a guaranteed cold-hierarchy or fresh-instance condition. Path order is fixed within each image; library order rotates across program trials. Warm medians use the upper-middle sample and p95 uses nearest rank. Raw core-wide CSR 0xcc0 cycles are not converted using an assumed FPGA frequency.
+
+Physical measurements use the accepted integer-only two-physical/four-logical-context PYNQ-Z2 route: top `a0d6756c`, RTL `2d744151`, bitstream `b78b54c3`, reviewed runner `2dd9c411`. Exact full hashes are retained in the evidence manifest. There is no seL4 software in these tests. Native and FPGA measurements are separate experiments; different processors/environments preclude a hardware-versus-process speedup claim.
+
+Native checks cover the same 21 operations through handler, direct runtime and isolated process. Three trials each use 128 per-operation samples and an adaptive batch lasting at least 20 ms with no clock calls inside the batch, caller/worker pinned to one allowed CPU. The host clock floor is about 9 microseconds, so small-call percentiles cannot resolve runtime overhead; no timer value is subtracted. Reported native comparisons use the median/range of three batch averages. For example, final 3 KiB JSON costs 12,780 ns through direct runtime versus 98,660 ns through the process; the complete four-call digest costs 8,637 versus 305,374 ns. Shared-host contention/frequency/cache state remain uncontrolled. Native init includes spawn/dlopen; direct init excludes dlopen.
+
+## Reproduction and evidence
 
 ```sh
-make -C software -f Makefile.runtime BUILD=/tmp/prpc-final-check test check-libraries
-# Repeat for trial 0, 1 and 2; each rotates the path order.
-/tmp/prpc-final-check/library-bench /tmp/prpc-final-check/prpc-worker /tmp/prpc-final-check 128 0
-python3 testing/check_library_results.py software/results/library-native-trial{0,1,2}.log --summary software/results/library-native-summary.json
-# Figure generation requires matplotlib; runtime/build/test code does not.
-python3 testing/summarize_library_evaluation.py
+make -C software -f Makefile.runtime BUILD=/tmp/prpc-check test check-libraries
+# Repeat the benchmark with trial 0, 1 and 2; native path order rotates.
+/tmp/prpc-check/library-bench /tmp/prpc-check/prpc-worker /tmp/prpc-check 128 0
+python3 testing/check_library_results.py software/results/alignment/library-native-trial{0,1,2}.log
 python3 testing/build_library_board_images.py --output /path/to/board-images
+# Summary/figures require matplotlib; the runtime does not.
+python3 testing/summarize_library_evaluation.py \
+  --session logs/protected-library-evaluation-20261120/fpga-alignment-session1 \
+  --native software/results/alignment/library-native-summary.json --output software/results/alignment
 ```
 
-The board-session helper accepts an exact verified package, bitstream hash and image manifest. It opens the existing common reservation file without creating it, obtains a nonblocking exclusive flock, uses the repository's staging/overlay/serialized-run helpers, and retains full remote transcripts plus recomputed sample reports. A busy reservation exits 75 before board interaction. A failed launched test stops the suite and recovers the board before releasing ownership. The ordinary-call control excludes the old test's extra malformed/legacy interface probes; it still checks successful direct/protected operation results and privileged completion.
+`testing/run_library_board_session.py` takes exact image/package/bitstream identities and holds an exclusive flock on the existing `/home/coyang/fpga-artifacts/pynq-session.lock` across uploads, overlay loading, tests and recovery. It never creates/deletes/replaces the reservation file. All three sessions acknowledged this reservation. The repository staging/overlay/serialized runners retain the board-side `~/bp-logs/.control-program.lock`. Busy reservations return 75 before board interaction; unsuccessful launched runs stop the suite and recover before release. The accepted alignment session released its reservation after clean completion.
 
-The board startup mismatch is now confirmed by a same-ELF comparison. The ordinary-call control timed out with the debug-entry NBF, then passed with only the three debug-pulse/fence records removed. `BP_FPGA_PROGRAM` omits the simulator's DRET startup; its board image must request ordinary machine-mode entry. The corrected builder records that mode and the session launcher rejects incompatible manifests before any board interaction. No RTL or library code changed for this correction.
+Board images must request ordinary machine-mode startup: BP_FPGA_PROGRAM omits the simulator's DRET step, so NBF debug entry is incompatible. This was established with identical ELFs differing only in three debug pulse/fence records. A separate verdict-parser false negative was corrected to accept both CORE PASS and CORE[0] PASS; failed-attempt transcripts/recovery remain retained, and contribute no library timing samples.
 
-## Accepted physical complete-operation measurements
+Current artifacts are under `results/alignment/`: `library-fpga-summary.{json,csv}`, `fpga/` raw transcripts/sample reports, `library-fpga-evidence.json`, native trial/summary/environment records, sanitizer/functional logs, `stack-usage.txt`, and the exact memcpy disassembly. `library-alignment-gain.{pdf,svg,png}` shows paired layout comparisons; `library-fpga.*` shows all six paths and `library-native.*` shows the separate process experiment. Figure error bars span the three observed trials; they are not confidence intervals. Durable exact ELFs/NBFs and native binaries are in `logs/protected-library-evaluation-20261120/accepted-images-aligned/` and `native-aligned/`, pinned by tracked manifests.
 
-All 21 operations pass on the PYNQ-Z2 through the same handler, direct runtime, staged protected path and mailbox protected path. Three program trials each collect 64 warm samples per combination (16,128 complete operations in total), plus separately recorded init and first-operation measurements. Full transcripts, unsorted samples, independently recomputed quantiles, exact images and package/runner/bitstream identities are retained in `results/library-fpga/` and `results/library-fpga-evidence.json`. The accepted session is `fpga-session5`; the reservation was released after all runs passed.
+Historical evidence stays distinct: `cb1a1fb9`/`results/library-fpga*` is the complete four-path ABI-2 baseline (16,128 warm operations); `2c0fbaff`/`results/rv64-runtime*` is the original traced toy runtime; `98a8585b` records the caller-owned sequence correction. Early native batches that were too short are retained under the ignored evidence directory and excluded from accepted summaries.
 
-The older accepted integer-only route uses two physical/four logical contexts and normal descriptor-v1 calls, with no seL4 software. These results qualify bounded normal operations on that exact route, rather than newer descriptor-v2 fault recovery. The matched gate control measures 60 warm protected versus 31 direct cycles; general runtime operations include substantially more software work. Selected complete-operation cycles below are medians of the three per-trial medians:
-
-| Operation | Direct runtime | Protected staged | Protected mailbox | Mailbox reduction vs staged |
-| --- | ---: | ---: | ---: | ---: |
-| JSON, 64 bytes | 2,909 | 3,893 | 3,613 | 7.2% |
-| JSON, 3,072 bytes | 74,114 | 77,069 | 75,808 | 1.6% |
-| LZ4 binary decode, 3,072 output bytes | 35,303 | 43,218 | 39,061 | 9.6% |
-| Incremental hash, 3,072 bytes, four calls | 114,948 | 120,442 | 118,387 | 1.7% |
-| zlib log decode, 3,072 output bytes, three calls | 76,762 | 86,329 | 82,152 | 4.8% |
-
-Across all cases the mailbox path reduces staged complete-operation latency by 1.1–10.8%. Its premium over the matched direct runtime ranges from 1.2% to 37.2%, depending on operation size and call count. These figures compare identical functions, inputs, verification and code images within each library; they do not establish whole-application speedups. Path order is fixed within each target image, first operations are excluded from warm quantiles, and library order rotates across program trials. Cycles are reported without an assumed FPGA clock conversion.
-
-`results/library-fpga-summary.{json,csv}` contains every case, init/first/median/p95 values and trial ranges; `results/library-fpga.{pdf,svg,png}` contains the standalone figure. Reproduce the summary from the accepted session with `testing/summarize_library_evaluation.py --session logs/protected-library-evaluation-20261120/fpga-session5`. Native and FPGA figures are separate because their timing units and execution platforms differ. The unmodified library cases establish practical stateful interfaces for configuration parsing, log/binary decoding and incremental digest computation; a complete application and production loader remain additional integration work.
-
-## Buffer alignment experiment
-
-Branch `experiment/protected-library-runtime-alignment` retains the accepted packed-layout checkpoint `cb1a1fb9` and evaluates a general eight-byte alignment guarantee for nonempty plugin buffer views. Software wire ABI 3 changes only local envelope layout semantics; plugin ABI 1 and the hardware descriptor/RTL remain unchanged. All participating callers/workers/server images must be rebuilt together. Alignment padding is zero-filled and counts toward the 8,192-byte payload limit; a single 8,192-byte buffer remains supported. Views requiring greater alignment should be copied into an appropriately aligned private arena object.
-
-`PRPC_BP_PACKED` is a measurement control that opts out of the default view-alignment guarantee. The target image includes function, direct runtime, aligned staged/mailbox and packed staged/mailbox paths so every library/input is compared in the same executable. Native functional/core/process and sanitizer checks pass, and all target images compile; the physical alignment comparison remains pending. This candidate is motivated by the SDK RV64 memcpy implementation, which uses byte copies when source/destination alignments differ, rather than by a codec-specific change.
+The defensible result is a reusable bounded runtime and a measured software cost reduction across unmodified stateful library operations with small adapters. This does not establish whole-application speedup, transparent support for arbitrary C pointer/global-state interfaces, a production loader, free/realloc, or resumable blocking/nested hardware execution. Those remain explicit integration/runtime research gaps.

@@ -1,0 +1,78 @@
+Exact LZ4 client ELF SHA256: 6440cd7f9ee121817d9a27c0d921116a2e0d171d257cf3e1b3f17507fd34827c
+Command: riscv64-unknown-elf-objdump -d testing/.prpc-libraries/lz4/client.elf
+0000000000011be0 <memcpy>:
+   11be0:	00a5c7b3          	xor	a5,a1,a0
+   11be4:	8b9d                	andi	a5,a5,7
+   11be6:	00c508b3          	add	a7,a0,a2
+   11bea:	e7b1                	bnez	a5,11c36 <memcpy+0x56>
+   11bec:	00863613          	sltiu	a2,a2,8
+   11bf0:	e239                	bnez	a2,11c36 <memcpy+0x56>
+   11bf2:	00757793          	andi	a5,a0,7
+   11bf6:	872a                	mv	a4,a0
+   11bf8:	e7cd                	bnez	a5,11ca2 <memcpy+0xc2>
+   11bfa:	ff88f613          	andi	a2,a7,-8
+   11bfe:	40e606b3          	sub	a3,a2,a4
+   11c02:	04000793          	li	a5,64
+   11c06:	04d7c463          	blt	a5,a3,11c4e <memcpy+0x6e>
+   11c0a:	86ae                	mv	a3,a1
+   11c0c:	87ba                	mv	a5,a4
+   11c0e:	02c77163          	bgeu	a4,a2,11c30 <memcpy+0x50>
+   11c12:	0006b803          	ld	a6,0(a3)
+   11c16:	07a1                	addi	a5,a5,8
+   11c18:	06a1                	addi	a3,a3,8
+   11c1a:	ff07bc23          	sd	a6,-8(a5)
+   11c1e:	fec7eae3          	bltu	a5,a2,11c12 <memcpy+0x32>
+   11c22:	167d                	addi	a2,a2,-1
+   11c24:	8e19                	sub	a2,a2,a4
+   11c26:	9a61                	andi	a2,a2,-8
+   11c28:	05a1                	addi	a1,a1,8
+   11c2a:	0721                	addi	a4,a4,8
+   11c2c:	95b2                	add	a1,a1,a2
+   11c2e:	9732                	add	a4,a4,a2
+   11c30:	01176663          	bltu	a4,a7,11c3c <memcpy+0x5c>
+   11c34:	8082                	ret
+   11c36:	872a                	mv	a4,a0
+   11c38:	ff157ee3          	bgeu	a0,a7,11c34 <memcpy+0x54>
+   11c3c:	0005c783          	lbu	a5,0(a1)
+   11c40:	0705                	addi	a4,a4,1
+   11c42:	0585                	addi	a1,a1,1
+   11c44:	fef70fa3          	sb	a5,-1(a4)
+   11c48:	fee89ae3          	bne	a7,a4,11c3c <memcpy+0x5c>
+   11c4c:	8082                	ret
+   11c4e:	6194                	ld	a3,0(a1)
+   11c50:	0085b283          	ld	t0,8(a1)
+   11c54:	0105bf83          	ld	t6,16(a1)
+   11c58:	0185bf03          	ld	t5,24(a1)
+   11c5c:	0205be83          	ld	t4,32(a1)
+   11c60:	0285be03          	ld	t3,40(a1)
+   11c64:	0305b303          	ld	t1,48(a1)
+   11c68:	0385b803          	ld	a6,56(a1)
+   11c6c:	e314                	sd	a3,0(a4)
+   11c6e:	61b4                	ld	a3,64(a1)
+   11c70:	04870713          	addi	a4,a4,72
+   11c74:	fc573023          	sd	t0,-64(a4)
+   11c78:	fed73c23          	sd	a3,-8(a4)
+   11c7c:	fdf73423          	sd	t6,-56(a4)
+   11c80:	40e606b3          	sub	a3,a2,a4
+   11c84:	fde73823          	sd	t5,-48(a4)
+   11c88:	fdd73c23          	sd	t4,-40(a4)
+   11c8c:	ffc73023          	sd	t3,-32(a4)
+   11c90:	fe673423          	sd	t1,-24(a4)
+   11c94:	ff073823          	sd	a6,-16(a4)
+   11c98:	04858593          	addi	a1,a1,72
+   11c9c:	fad7c9e3          	blt	a5,a3,11c4e <memcpy+0x6e>
+   11ca0:	b7ad                	j	11c0a <memcpy+0x2a>
+   11ca2:	0005c683          	lbu	a3,0(a1)
+   11ca6:	0705                	addi	a4,a4,1
+   11ca8:	00777793          	andi	a5,a4,7
+   11cac:	fed70fa3          	sb	a3,-1(a4)
+   11cb0:	0585                	addi	a1,a1,1
+   11cb2:	d7a1                	beqz	a5,11bfa <memcpy+0x1a>
+   11cb4:	0005c683          	lbu	a3,0(a1)
+   11cb8:	0705                	addi	a4,a4,1
+   11cba:	00777793          	andi	a5,a4,7
+   11cbe:	fed70fa3          	sb	a3,-1(a4)
+   11cc2:	0585                	addi	a1,a1,1
+   11cc4:	fff9                	bnez	a5,11ca2 <memcpy+0xc2>
+   11cc6:	bf15                	j	11bfa <memcpy+0x1a>
+   11cc8:	0001                	nop
