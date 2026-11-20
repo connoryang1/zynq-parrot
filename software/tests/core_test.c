@@ -39,12 +39,14 @@ uint64_t prpc_test_gate(uint64_t token, uint64_t offset, uint64_t size,
     if (outcome) return outcome;
     if (replay) {
         memcpy(mailbox + offset, &previous, prpc_packet_size(&previous));
-        *reply = 0; *meta = 1;
+        *reply = prpc_packet_size(&previous); *meta = 1;
         return 0;
     }
     prpc_packet private_packet;
     *reply = prpc_blackparrot_serve(&server, mailbox, sizeof(mailbox),
                                     offset, size, &private_packet);
+    if (!*reply) *reply = prpc_packet_size(&private_packet);
+    else *reply = UINT64_MAX;
     if (inject_failure_status) {
         private_packet.status = PRPC_NOT_STARTED;
         memcpy(mailbox + offset, &private_packet, prpc_packet_size(&private_packet));
@@ -83,7 +85,7 @@ int main(void)
     prpc_blackparrot binding = {.capability = 123, .shared = mailbox,
         .shared_size = sizeof(mailbox), .offset = 16};
     memset(mailbox, 0xa5, sizeof(mailbox));
-    p = (prpc_packet){.abi = PRPC_ABI, .kind = PRPC_INIT, .used = 8};
+    p = (prpc_packet){.abi = PRPC_WIRE_ABI, .kind = PRPC_INIT, .used = 8};
     assert(prpc_blackparrot_exchange(&binding, &p) == 0 && init_calls == 1);
     assert(last_length == offsetof(prpc_packet, data) + 8);
     for (size_t i = 16 + last_length; i < sizeof(mailbox); i++) assert(mailbox[i] == 0xa5);
@@ -125,7 +127,7 @@ int main(void)
                                   sizeof(p), &p) == PRPC_INVALID);
     uint64_t in[4] = {0}, out[4];
     assert(prpc_callback(&server.context, 1, in, out) == PRPC_UNSUPPORTED);
-    p = (prpc_packet){.abi = PRPC_ABI, .kind = PRPC_CLOSE};
+    p = (prpc_packet){.abi = PRPC_WIRE_ABI, .kind = PRPC_CLOSE};
     prpc_dispatch(&server, &p); assert(p.status == 0 && fini_calls == 1);
     prpc_dispatch(&server, &p); assert(p.status == PRPC_REVOKED && fini_calls == 1);
     puts("PASS core and BlackParrot adapter: ranges, allocator, lifecycle, precise outcomes, no retry");

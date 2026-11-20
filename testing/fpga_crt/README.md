@@ -1,0 +1,3 @@
+This directory retains the reviewed integer-only board startup used by earlier accepted PYNQ tests. The runtime application images use ordinary C/newlib code; this startup applies only to the privileged bare-metal test loader so it reaches main without the SDK CRT's floating-point initialization. Exact source hashes and the prior evidence location are recorded in `source-manifest.json`.
+
+The build preserves the historical `-U__riscv_flen` startup selection, early integer trap reporting, TLS initialization, and the installed dramfs/perch linker specifications. It does not change RTL or the call descriptor. Sources are copied unchanged from the retained `context-switch-drain-interlock-20261007/board-collateral` CRT.

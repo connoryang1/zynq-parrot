@@ -1,0 +1,72 @@
+make: Entering directory '/home/coyang/zynq-parrot-runtime/testing'
+/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc -O2 -std=c11 -Wall -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -msmall-data-limit=0 -mcmodel=medany -DPRPC_LARGE_IMAGES -DPRPC_BENCH_LIBRARY_ID=0 -I/home/coyang/zynq-parrot-runtime/software/include -I/home/coyang/zynq-parrot-runtime/testing -nostartfiles -nostdlib  -Wl,--gc-sections -Wl,--defsym,IMAGE_LIMIT=0x80000 -Wl,--defsym,IMAGE_BASE=0x10000 -Wl,-T,/home/coyang/zynq-parrot-runtime/testing/prpc_target.ld /home/coyang/zynq-parrot-runtime/software/runtime/prpc.c /home/coyang/zynq-parrot-runtime/software/runtime/prpc_blackparrot.c /home/coyang/zynq-parrot-runtime/software/examples/libraries/json_plugin.c  /home/coyang/zynq-parrot-runtime/software/tests/library_workloads.c /home/coyang/zynq-parrot-runtime/software/tests/library_fixtures.c /home/coyang/zynq-parrot-runtime/testing/prpc_target_libraries.c -lc -lgcc -o /home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/json/client.elf
+/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-objcopy -O binary /home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/json/client.elf /home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/json/client.bin
+python3 /home/coyang/zynq-parrot-runtime/testing/prpc_image_metadata.py /home/coyang/zynq-parrot-runtime/testing/.prpc-libraries/json /home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-nm
+  [CC]    Compiling mt_protected_library_workloads_test.riscv (Threads: 2)...
+  [CLEAN] Refreshing mt_protected_library_workloads_test environment...
+  [RUN]   Executing mt_protected_library_workloads_test in simulator...
+BSG-INFO: TOP.bsg_nonsynth_zynq_testbench.tracer trace enable: /dev/shm/prpc-runtime-sim/library-json-smoke.fst, intially off...
+BSG-INFO: TOP.bsg_nonsynth_zynq_testbench.tracer trace begin at time               525000
+BSG-INFO:    ps.cpp: reading three base registers
+BSG-INFO:    ps.cpp: reset(lo)=0, dram_init=0, dram_base=0
+BSG-INFO:    ps.cpp: attempting to write and read register 0x8
+BSG-INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+BSG-INFO:    Creating host: 0x7fff0491e510 40000030 40000028
+BSG-INFO:    Setting non-blocking terminal mode
+BSG-INFO:    ps.cpp: CSRs do not contain a DRAM base pointer; calling allocate dram with size 134217728
+BSG-INFO:      bsg_zynq_pl: Allocated dummy DRAM
+BSG-INFO:    ps.cpp: received 0x7fbdddef8000 (phys = 7fbdddef8000)
+BSG-INFO:    ps.cpp: wrote and verified base register
+BSG-INFO:    ps.cpp: zeroed 134217728 bytes of simulated AXI RAM
+BSG-INFO:    ps.cpp: beginning config
+BSG-INFO:    ps.cpp: beginning nbf load
+BSG-INFO:    ps.cpp: NBF file has 45640 lines. Starting load...
+BSG-INFO:    ps.cpp: NBF Load Progress: 0%
+BSG-INFO:    ps.cpp: NBF Load Progress: 5%
+BSG-INFO:    ps.cpp: NBF Load Progress: 10%
+BSG-INFO:    ps.cpp: NBF Load Progress: 15%
+BSG-INFO:    ps.cpp: NBF Load Progress: 20%
+BSG-INFO:    ps.cpp: NBF Load Progress: 25%
+BSG-INFO:    ps.cpp: NBF Load Progress: 30%
+BSG-INFO:    ps.cpp: NBF Load Progress: 35%
+BSG-INFO:    ps.cpp: NBF Load Progress: 40%
+BSG-INFO:    ps.cpp: NBF Load Progress: 45%
+BSG-INFO:    ps.cpp: NBF Load Progress: 50%
+BSG-INFO:    ps.cpp: NBF Load Progress: 55%
+BSG-INFO:    ps.cpp: NBF Load Progress: 60%
+BSG-INFO:    ps.cpp: NBF Load Progress: 65%
+BSG-INFO:    ps.cpp: NBF Load Progress: 70%
+BSG-INFO:    ps.cpp: NBF Load Progress: 75%
+BSG-INFO:    ps.cpp: NBF Load Progress: 80%
+BSG-INFO:    ps.cpp: NBF Load Progress: 85%
+BSG-INFO:    ps.cpp: NBF Load Progress: 90%
+BSG-INFO:    ps.cpp: NBF Load Progress: 95%
+BSG-INFO:    ps.cpp: NBF Load Progress: 100%
+BSG-INFO:    ps.cpp: initialized 45632 AXI RAM writes directly
+BSG-INFO:    ps.cpp: NBF load took 0.152231 seconds
+BSG-INFO:    ps.cpp: trace timeout armed for 900 seconds
+ps.cpp: Heartbeat - Retired 168497 instructions...
+PRPC_LIBRARY_TARGET config=0x00000000000f0002 rows=0x0000000000000004
+PRPC_LIBRARY_CYCLES name=json/config-64 fields=0x0000000000000000 0x0000000000000000 0x0000000000000001 0x0000000000000002 0x0000000000000040 0x0000000000000000 0x000000000000b7b3 0x000000000000111b 0x0000000000000803 0x0000000000000812 0x0000000000000812 0x0000000000000812 0x0000000000000000  raw=0x0000000000000812 0x0000000000000803 
+PRPC_LIBRARY_CYCLES name=json/config-64 fields=0x0000000000000000 0x0000000000000001 0x0000000000000001 0x0000000000000002 0x0000000000000040 0x0000000000000000 0x0000000000001bc3 0x000000000000134b 0x0000000000000b5b 0x0000000000000b77 0x0000000000000b77 0x0000000000000b77 0x0000000000000000  raw=0x0000000000000b77 0x0000000000000b5b 
+PRPC_LIBRARY_CYCLES name=json/config-64 fields=0x0000000000000000 0x0000000000000002 0x0000000000000001 0x0000000000000002 0x0000000000000040 0x0000000000000000 0x0000000000008b68 0x00000000000020d6 0x0000000000000f3a 0x0000000000000f89 0x0000000000000f8ps.cpp: Heartbeat - Retired 214349 instructions...
+PRPC_LIBRARY_CYCLES name=json/config-64 fields=0x0000000000000000 0x0000000000000003 0x0000000000000001 0x0000000000000002 0x0000000000000040 0x0000000000000000 0x0000000000008b68 0x0000000000000e32 0x0000000000000e1d 0x0000000000000e2b 0x0000000000000e2b 0x0000000000000e2b 0x0000000000000000  raw=0x0000000000000e2b 0x0000000000000e1d 
+[BSG-PASS] protected real library operations
+BSG-INFO:    CORE PASS
+BSG-INFO:    ps.cpp: end polling i/o
+BSG-INFO:    ps.cpp: minstret (instructions retired):                0 (               0)
+BSG-INFO:    ps.cpp: minstret (instructions retired):           235434 (           397aa)
+BSG-INFO:    ps.cpp: minstret delta:                            235434 (           397aa)
+BSG-INFO:    ps.cpp: wall clock time                :     583380501134 (      87d430028e) ns
+BSG-I/bin/bash: line 1: 155688 Aborted                 (core dumped) ./obj_dir/Vbsg_nonsynth_zynq_testbench +c_args=prog.nbf +bsg_trace=/dev/shm/prpc-runtime-sim/library-json-smoke.fst 2>&1
+     155689 Done                    | tee -i run.log
+make[1]: *** [/home/coyang/zynq-parrot-runtime/cosim/mk/Makefile.verilator:40: run] Error 134
+NFO:      bsg_zynq_pl: done() called, exiting
+BSG-INFO:    Restoring terminal settings
+BSG-INFO:    Returning from ps_main with RC: 0
+BSG-INFO:    BSG PASS
+[44762650000] %Fatal: bsg_nonsynth_dpi_gpio.sv:64: Assertion failed in TOP.bsg_nonsynth_zynq_testbench.axil0.aclk_gpio: BSG ERROR (TOP.bsg_nonsynth_zynq_testbench.axil0.aclk_gpio): final block executed before fini() was called
+%Error: /home/coyang/zynq-parrot-runtime/import/black-parrot/external/basejump_stl/bsg_test/bsg_nonsynth_dpi_gpio.sv:64: Verilog $stop
+Aborting...
+VALID RUN: guest and host PASS
+make: Leaving directory '/home/coyang/zynq-parrot-runtime/testing'

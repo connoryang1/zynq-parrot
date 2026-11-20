@@ -3,7 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define PRPC_ABI 1u
+#define PRPC_ABI 1u /* plugin registration ABI */
+#define PRPC_WIRE_ABI 2u /* copied envelope protocol, independent of hardware ABI */
 #define PRPC_MAX_BUFFERS 4u
 #define PRPC_DATA_SIZE 8192u
 #define PRPC_CALLBACK_LIMIT 8u
@@ -23,7 +24,25 @@ typedef struct {
     size_t count;
     prpc_buffer buffers[PRPC_MAX_BUFFERS];
 } prpc_call;
-typedef struct { uint64_t words[4]; int32_t service_status; } prpc_result;
+typedef struct {
+    uint64_t words[4];
+    int32_t service_status;
+    size_t sizes[PRPC_MAX_BUFFERS]; /* published OUT prefixes; IN and errors = 0 */
+} prpc_result;
+/* Application wrappers use the same handle with process, hardware, and direct
+ * controls. Backend construction/lifecycle stays with the embedding runtime. */
+typedef struct {
+    void *cookie;
+    int (*call)(void *, const prpc_call *, prpc_result *);
+} prpc_client;
+static inline prpc_buffer prpc_input(const void *data, size_t size)
+{ return (prpc_buffer){(void *)data, size, PRPC_IN}; }
+static inline prpc_buffer prpc_output(void *data, size_t size)
+{ return (prpc_buffer){data, size, PRPC_OUT}; }
+static inline prpc_buffer prpc_inout(void *data, size_t size)
+{ return (prpc_buffer){data, size, PRPC_IN | PRPC_OUT}; }
+int prpc_invoke(const prpc_client *, uint32_t method, const uint64_t words[4],
+                const prpc_buffer *, size_t count, prpc_result *);
 typedef struct { unsigned char *base; size_t size, used; } prpc_arena;
 /* Arenas must begin at max_align_t alignment. Allocation is zero-filled;
  * persistent storage lives until close, scratch storage until dispatch ends. */
@@ -53,14 +72,22 @@ typedef struct {
  * This is a software protocol; it does not change the hardware descriptor. */
 enum { PRPC_INIT = 1, PRPC_INVOKE, PRPC_CLOSE, PRPC_CALLBACK, PRPC_CALLBACK_REPLY };
 typedef struct { uint32_t offset, size, flags; } prpc_span;
-typedef struct {
-    uint32_t abi, kind, method, count;
-    uint64_t sequence, words[4];
-    int32_t status, service_status;
-    uint32_t used, reserved;
+#define PRPC_HEADER_FIELDS \
+    uint32_t abi, kind, method, count; \
+    uint64_t sequence, words[4]; \
+    int32_t status, service_status; \
+    uint32_t used, reserved; \
     prpc_span spans[PRPC_MAX_BUFFERS];
-    unsigned char data[PRPC_DATA_SIZE];
+typedef struct { PRPC_HEADER_FIELDS } prpc_header;
+/* The union's common initial sequence permits header-only operations without
+ * allocating payload capacity on a fast caller's private stack. Wire layout
+ * and existing packet field access remain unchanged. */
+typedef union {
+    prpc_header header;
+    struct { PRPC_HEADER_FIELDS unsigned char data[PRPC_DATA_SIZE]; };
 } prpc_packet;
+#undef PRPC_HEADER_FIELDS
+
 typedef struct {
     const prpc_plugin *plugin;
     prpc_context context;

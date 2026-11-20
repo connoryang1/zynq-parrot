@@ -11,7 +11,7 @@ prpc_blackparrot_entry:
      * a5 must encode exactly four request words. Keep TP available for TLS. */
     li t0, 4
     bne a5, t0, 1f
-    li t0, 1
+    li t0, 2
     bne a2, t0, 1f
     bnez a3, 1f
     mv a4, a1
@@ -29,8 +29,14 @@ prpc_blackparrot_entry:
     call prpc_blackparrot_serve
     ld ra, 0(sp)
     addi sp, sp, 16
+    bnez a0, 1f
+    lla t1, prpc_blackparrot_current
+    ld t1, 0(t1)
+    ld t1, 24(t1)
+    lwu a0, 64(t1)
+    addi a0, a0, 120
     j 2f
-1:  li a0, 1
+1:  li a0, -1
 2:  li a1, 0
     li a2, 0
     li a3, 0

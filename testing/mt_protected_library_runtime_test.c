@@ -5,6 +5,12 @@
 #include <stdint.h>
 
 #include "prpc_target_metadata.h"
+#include "prpc_layout.h"
+#ifdef PRPC_WORKLOAD_TEST
+#include "prpc_benchmark_report.h"
+#include "../software/tests/library_fixture_names.h"
+static volatile uint64_t prpc_benchmark_config __attribute__((used)) = (UINT64_C(15) << 16) | 2;
+#endif
 #include "bp_utils.h"
 #include "../sel4/internal/blackparrot_rpc_abi.h"
 
@@ -16,14 +22,14 @@
 #define SV39_MODE        (UINT64_C(8) << 60)
 #define SATP_ASID_SHIFT  44
 
-#define CALLER_ENTRY_VA  UINT64_C(0x10000)
-#define SERVER_ENTRY_VA  UINT64_C(0x20000)
-#define PRIVATE_VA       UINT64_C(0x40000)
-#define CALLER_SHARED_VA UINT64_C(0x50000)
-#define STACK_VA         UINT64_C(0x90000)
-#define SERVER_STACK_VA  UINT64_C(0xa0000)
-#define SERVER_SHARED_VA UINT64_C(0x70000)
-#define STACK_TOP_VA     (SERVER_STACK_VA + UINT64_C(0x7ff0))
+#define CALLER_ENTRY_VA  PRPC_CALLER_BASE
+#define SERVER_ENTRY_VA  PRPC_SERVER_BASE
+#define PRIVATE_VA       PRPC_PRIVATE_PAGE
+#define CALLER_SHARED_VA PRPC_CALLER_SHARED
+#define STACK_VA         PRPC_CALLER_STACK
+#define SERVER_STACK_VA  PRPC_SERVER_STACK
+#define SERVER_SHARED_VA PRPC_SERVER_SHARED
+#define STACK_TOP_VA     (SERVER_STACK_VA + PRPC_STACK_SIZE - 16)
 
 #define RPC_CAPABILITY          UINT64_C(1)
 static uint64_t caller_root[512] __attribute__((aligned(4096)));
@@ -33,9 +39,9 @@ static uint64_t server_root[512] __attribute__((aligned(4096)));
 static uint64_t server_middle[512] __attribute__((aligned(4096)));
 static uint64_t server_leaf[512] __attribute__((aligned(4096)));
 
-static uint64_t shared_page[2048] __attribute__((aligned(4096)));
-static uint64_t caller_stack[4096] __attribute__((aligned(4096)));
-static uint64_t server_stack[4096] __attribute__((aligned(4096)));
+static uint64_t shared_page[PRPC_SHARED_SIZE/8] __attribute__((aligned(4096)));
+static uint64_t caller_stack[PRPC_STACK_SIZE/8] __attribute__((aligned(4096)));
+static uint64_t server_stack[PRPC_STACK_SIZE/8] __attribute__((aligned(4096)));
 
 static uint64_t server_satp_value __attribute__((used));
 static uint64_t monitor_sp __attribute__((used));
@@ -91,7 +97,13 @@ static uint64_t rpc_install_descriptor(uint64_t caller_satp,
   status |= rpc_stage(BP_RPC_FIELD_SERVER_GP, 0);
   status |= rpc_stage(BP_RPC_FIELD_SERVER_TP, 0);
   status |= rpc_stage(BP_RPC_FIELD_CALLER_BADGE, UINT64_C(0x42));
-  status |= rpc_stage(BP_RPC_FIELD_CONFIG, bp_rpc_config_word_v2(4, 1, 0, 1));
+  status |= rpc_stage(BP_RPC_FIELD_CONFIG,
+#ifdef PRPC_WORKLOAD_TEST
+    bp_rpc_config_word(4, 1, 0, 1)
+#else
+    bp_rpc_config_word_v2(4, 1, 0, 1)
+#endif
+    );
   if (status != BP_RPC_CONTROL_OK)
     return status;
   for (unsigned component = 0; component < BP_RPC_PREPARE_COMPONENTS;
@@ -134,12 +146,45 @@ static void __attribute__((used, noinline, noreturn)) machine_finish(void)
     separated &= caller_leaf[(SERVER_ENTRY_VA + offset) >> 12] == 0;
   for (uint64_t offset = 0; offset < PRPC_CLIENT_IMAGE_SIZE; offset += 4096)
     separated &= server_leaf[(CALLER_ENTRY_VA + offset) >> 12] == 0;
-  for (unsigned i = 0; i < 4; i++) {
+  for (unsigned i = 0; i < PRPC_SHARED_PAGES; i++) {
     separated &= caller_leaf[(SERVER_SHARED_VA >> 12) + i] == 0;
     separated &= server_leaf[(CALLER_SHARED_VA >> 12) + i] == 0;
     separated &= caller_leaf[(CALLER_SHARED_VA >> 12) + i]
                  == server_leaf[(SERVER_SHARED_VA >> 12) + i];
   }
+#ifdef PRPC_WORKLOAD_TEST
+  const prpc_benchmark_report *bench = (const void *)(shared_page + PRPC_REPORT_OFFSET/8);
+  rpc_data_write(RPC_CAPABILITY);
+  const uint64_t query = rpc_control(bp_rpc_control_word(
+      BP_RPC_CONTROL_READ_STATUS, BP_RPC_FIELD_TOKEN, 0));
+  rpc_data_write(RPC_CAPABILITY);
+  const uint64_t revoke = rpc_control(bp_rpc_control_word(
+      BP_RPC_CONTROL_REVOKE, BP_RPC_FIELD_TOKEN, 0));
+  int pass = bench->verdict == PRPC_BENCH_PASS && separated && unexpected_mcause == 0
+             && query == BP_RPC_CONTROL_OK && revoke == BP_RPC_CONTROL_OK
+             && bench->count > 0 && bench->count <= PRPC_BENCH_ROWS;
+  bp_print_string("PRPC_LIBRARY_TARGET config="); bp_hprint_uint64(bench->config);
+  bp_print_string(" rows="); bp_hprint_uint64(bench->count); bp_print_string("\n");
+  if (pass) for (unsigned row = 0; row < bench->count; row++) {
+    const prpc_benchmark_row *r = &bench->rows[row];
+    if (r->fixture >= PRPC_FIXTURE_NAME_COUNT || !r->samples || r->samples > PRPC_BENCH_SAMPLES) {
+      pass = 0; break;
+    }
+    bp_print_string("PRPC_LIBRARY_CYCLES name="); bp_print_string((char *)prpc_fixture_names[r->fixture]);
+    bp_print_string(" fields=");
+    const uint64_t *fields = (const uint64_t *)r;
+    for (unsigned field = 0; field < 13; field++) { bp_hprint_uint64(fields[field]); bp_print_string(" "); }
+    bp_print_string(" raw=");
+    for (unsigned sample = 0; sample < r->samples; sample++) { bp_hprint_uint64(r->raw[sample]); bp_print_string(" "); }
+    bp_print_string("\n");
+  }
+  if (pass) bp_print_string("[BSG-PASS] protected real library operations\n");
+  else {
+    bp_print_string("[BSG-FAIL] protected real library operations verdict/trap: ");
+    bp_hprint_uint64(bench->verdict); bp_hprint_uint64(unexpected_mcause);
+    bp_hprint_uint64(unexpected_mepc); bp_hprint_uint64(unexpected_mtval); bp_print_string("\n");
+  }
+#else
   rpc_data_write(RPC_CAPABILITY);
   const uint64_t query = rpc_control(bp_rpc_control_word(
       BP_RPC_CONTROL_READ_STATUS, BP_RPC_FIELD_TOKEN, 0));
@@ -168,6 +213,7 @@ static void __attribute__((used, noinline, noreturn)) machine_finish(void)
   bp_print_string("\n");
   if (pass) bp_print_string("[BSG-PASS] generic protected library runtime and complete operation\n");
   else bp_print_string("[BSG-FAIL] generic protected library runtime\n");
+#endif
   bp_finish(!pass);
   for (;;) ;
 }
@@ -214,11 +260,11 @@ int main(void)
   for (uint64_t offset = 0; offset < PRPC_SERVER_IMAGE_SIZE; offset += 4096)
     map_low_page(server_leaf, SERVER_ENTRY_VA + offset, prpc_server_image + offset,
         offset < PRPC_SERVER_RW_OFFSET ? rx : rw);
-  for (unsigned i = 0; i < 4; i++) {
+  for (unsigned i = 0; i < PRPC_SHARED_PAGES; i++) {
     map_low_page(caller_leaf, CALLER_SHARED_VA + i * 4096, shared_page + i * 512, rw);
     map_low_page(server_leaf, SERVER_SHARED_VA + i * 4096, shared_page + i * 512, rw);
   }
-  for (unsigned i = 0; i < 8; i++) {
+  for (unsigned i = 0; i < PRPC_STACK_PAGES; i++) {
     map_low_page(caller_leaf, STACK_VA + i * 4096, caller_stack + i * 512, rw);
     map_low_page(server_leaf, SERVER_STACK_VA + i * 4096, server_stack + i * 512, rw);
   }
@@ -227,8 +273,11 @@ int main(void)
                                | (physical_address(caller_root) >> 12);
   server_satp_value = SV39_MODE | (UINT64_C(1) << SATP_ASID_SHIFT)
                       | (physical_address(server_root) >> 12);
-  for (int i = 0; i < 2048; ++i)
+  for (int i = 0; i < PRPC_SHARED_SIZE/8; ++i)
     shared_page[i] = 0;
+#ifdef PRPC_WORKLOAD_TEST
+  shared_page[PRPC_REPORT_OFFSET/8 + 2] = prpc_benchmark_config;
+#endif
   unexpected_mcause = 0;
   unexpected_mepc = 0;
   unexpected_mtval = 0;
@@ -251,6 +300,6 @@ int main(void)
   __asm__ volatile("csrr %0, mstatus" : "=r"(status));
   status &= ~MSTATUS_MPP_MASK;
   __asm__ volatile("csrw mstatus, %0" : : "r"(status) : "memory");
-  __asm__ volatile("li sp, 0x97ff0\nmret" : : : "memory");
+  __asm__ volatile("mv sp, %0\nmret" : : "r"((uint64_t)(PRPC_CALLER_STACK + PRPC_STACK_SIZE - 16)) : "memory");
   __builtin_unreachable();
 }

@@ -8,19 +8,20 @@ folder = Path(sys.argv[1]).resolve()
 nm = sys.argv[2]
 header = ["/* Generated from the exact linked U-mode images. */"]
 assembly = ['.section .data.prpc_images, "aw", @progbits']
-for name, base in (("client", 0x10000), ("server", 0x20000)):
+for name in ("client", "server"):
     output = subprocess.check_output([nm, "--defined-only", str(folder / (name + ".elf"))], text=True)
     symbols = {parts[2]: int(parts[0], 16) for line in output.splitlines()
                if len(parts := line.split()) == 3}
+    base = symbols["IMAGE_BASE"]
     size = (folder / (name + ".bin")).stat().st_size
     assert symbols["prpc_image_entry"] == base
-    assert 0 < size <= 65536
+    assert 0 < size <= symbols["IMAGE_LIMIT"]
     rw_offset = symbols["prpc_rw_start"] - base
     assert rw_offset % 4096 == 0 and rw_offset < size
     header += [f"#define PRPC_{name.upper()}_IMAGE_SIZE {size}u",
                f"#define PRPC_{name.upper()}_RW_OFFSET {rw_offset}u"]
     if name == "server":
-        header += [f'#define PRPC_SERVER_FAULT_PC {symbols["prpc_target_fault"]}u']
+        header += [f'#define PRPC_SERVER_FAULT_PC {symbols.get("prpc_target_fault", 0)}u']
     image = str(folder / (name + ".bin"))
     if '"' in image or "\n" in image:
         raise ValueError("image path cannot be represented in assembler")

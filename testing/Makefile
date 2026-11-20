@@ -50,7 +50,7 @@ CFLAGS = -O2 \
           -DBENCH_BARRIER=$(BARRIER)
 
 SIM_DIR := $(TOP)/cosim/black-parrot-minimal-example/verilator
-RUN_LOG_FILTER := ps.cpp:|BSG-INFO:|BSG-PASS|BSG-FAIL|ALL TESTS PASSED|Benchmark|Mode:|Prefix|Resume cycles:|MISS-TRACE|DIRTY-EVICTION|cycles:|Switches/context:|cycles/switch|Fatal:|%Error:|Aborting|CORE PASS|CORE FAIL|BSG PASS|BSG FAIL
+RUN_LOG_FILTER := PRPC_LIBRARY_|ps.cpp:|BSG-INFO:|BSG-PASS|BSG-FAIL|ALL TESTS PASSED|Benchmark|Mode:|Prefix|Resume cycles:|MISS-TRACE|DIRTY-EVICTION|cycles:|Switches/context:|cycles/switch|Fatal:|%Error:|Aborting|CORE PASS|CORE FAIL|BSG PASS|BSG FAIL
 
 SMOKE_TESTS := \
     mt_csr_isolation_test \
@@ -72,6 +72,7 @@ CORRECTNESS_TESTS := \
     mt_protected_rpc_instruction_fault_recovery_test \
     mt_protected_rpc_library_test \
     mt_protected_library_runtime_test \
+    mt_protected_library_workloads_test \
     mt_opensbi_csr_probe_test \
     mt_satp_asid_warl_test \
     mt_cache_miss_trace_test \
@@ -328,3 +329,5 @@ check-harness:
 	@python3 -m unittest discover -s $(TOP)/testing -p 'test_*.py'
 
 include $(TOP)/testing/prpc_runtime.mk
+
+include $(TOP)/testing/prpc_libraries.mk

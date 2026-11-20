@@ -10,9 +10,9 @@ PRPC_IMAGE_HEADERS := $(TOP)/software/include/prpc.h $(TOP)/software/include/prp
 $(PRPC_IMAGE_DIR):
 	mkdir -p $@
 $(PRPC_IMAGE_DIR)/server.elf: $(PRPC_IMAGE_COMMON) $(PRPC_IMAGE_HEADERS) $(TOP)/software/runtime/prpc_blackparrot_entry.S $(TOP)/testing/prpc_target_server.c $(TOP)/testing/prpc_target.ld | $(PRPC_IMAGE_DIR)
-	$(PRPC_IMAGE_CC) $(PRPC_IMAGE_FLAGS) -DPRPC_BLACKPARROT_EXTERNAL_BINDING -Wl,--defsym,IMAGE_BASE=0x20000 -Wl,-T,$(TOP)/testing/prpc_target.ld $(PRPC_IMAGE_COMMON) $(TOP)/software/runtime/prpc_blackparrot_entry.S $(TOP)/testing/prpc_target_server.c -lc -lgcc -o $@
+	$(PRPC_IMAGE_CC) $(PRPC_IMAGE_FLAGS) -DPRPC_BLACKPARROT_EXTERNAL_BINDING -Wl,--defsym,IMAGE_LIMIT=0x10000 -Wl,--defsym,IMAGE_BASE=0x20000 -Wl,-T,$(TOP)/testing/prpc_target.ld $(PRPC_IMAGE_COMMON) $(TOP)/software/runtime/prpc_blackparrot_entry.S $(TOP)/testing/prpc_target_server.c -lc -lgcc -o $@
 $(PRPC_IMAGE_DIR)/client.elf: FORCE $(PRPC_IMAGE_COMMON) $(PRPC_IMAGE_HEADERS) $(TOP)/testing/prpc_target_client.c $(TOP)/testing/prpc_target.ld | $(PRPC_IMAGE_DIR)
-	$(PRPC_IMAGE_CC) $(PRPC_IMAGE_FLAGS) -Wl,--defsym,IMAGE_BASE=0x10000 -Wl,-T,$(TOP)/testing/prpc_target.ld $(PRPC_IMAGE_COMMON) $(TOP)/testing/prpc_target_client.c -lc -lgcc -o $@
+	$(PRPC_IMAGE_CC) $(PRPC_IMAGE_FLAGS) -Wl,--defsym,IMAGE_LIMIT=0x10000 -Wl,--defsym,IMAGE_BASE=0x10000 -Wl,-T,$(TOP)/testing/prpc_target.ld $(PRPC_IMAGE_COMMON) $(TOP)/testing/prpc_target_client.c -lc -lgcc -o $@
 $(PRPC_IMAGE_DIR)/%.bin: $(PRPC_IMAGE_DIR)/%.elf
 	$(PRPC_IMAGE_OBJCOPY) -O binary $< $@
 $(PRPC_IMAGE_DIR)/prpc_target_metadata.h: $(PRPC_IMAGE_DIR)/server.bin $(PRPC_IMAGE_DIR)/client.bin $(TOP)/testing/prpc_image_metadata.py

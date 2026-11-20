@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "prpc_process.h"
+#include "prpc_internal.h"
 #include <string.h>
 #include "prpc_io.h"
 #include <fcntl.h>
@@ -129,7 +130,7 @@ int prpc_process_open(prpc_process **out, const prpc_process_config *c, int *ini
     p->timeout = c->timeout_ms;
     p->callback = c->callback;
     p->cookie = c->callback_cookie;
-    prpc_packet packet = {.abi = PRPC_ABI, .kind = PRPC_INIT,
+    prpc_packet packet = {.abi = PRPC_WIRE_ABI, .kind = PRPC_INIT,
                            .used = (uint32_t)c->config_size};
     if (c->config_size) memcpy(packet.data, c->config, c->config_size);
     int rc = exchange(p, &packet);
@@ -143,12 +144,15 @@ int prpc_process_open(prpc_process **out, const prpc_process_config *c, int *ini
 }
 int prpc_process_call(prpc_process *p, const prpc_call *c, prpc_result *r)
 {
-    if (r) memset(r, 0, sizeof(*r));
-    if (!p || !r) return PRPC_INVALID;
-    if (p->busy) return PRPC_BUSY;
-    if (p->poisoned) return PRPC_REVOKED;
-    if (!c) return PRPC_INVALID;
+    if (!p || !c || !r) return PRPC_INVALID;
+    if (p->busy || p->poisoned) {
+        memset(r, 0, sizeof(*r));
+        return p->busy ? PRPC_BUSY : PRPC_REVOKED;
+    }
     prpc_call original = *c;
+    if (prpc_call_validate(&original, NULL) || !prpc_result_disjoint(&original, r))
+        return PRPC_INVALID;
+    memset(r, 0, sizeof(*r));
     prpc_packet packet;
     int rc = prpc_pack(&original, &packet);
     if (rc) return rc;
@@ -165,7 +169,7 @@ int prpc_process_close(prpc_process *p)
     if (p->busy) return PRPC_BUSY;
     int rc = PRPC_OK;
     if (!p->poisoned) {
-        prpc_packet packet = {.abi = PRPC_ABI, .kind = PRPC_CLOSE};
+        prpc_packet packet = {.abi = PRPC_WIRE_ABI, .kind = PRPC_CLOSE};
         rc = exchange(p, &packet);
     }
     poison(p);
@@ -174,3 +178,8 @@ int prpc_process_close(prpc_process *p)
     free(p);
     return rc;
 }
+
+static int client_call(void *cookie, const prpc_call *call, prpc_result *result)
+{ return prpc_process_call(cookie, call, result); }
+prpc_client prpc_process_client(prpc_process *process)
+{ return (prpc_client){process, client_call}; }

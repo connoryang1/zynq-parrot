@@ -13,6 +13,6 @@ SECTIONS {
   /* A file-backed final page materializes the zero-filled BSS in the image. */
   .pad : { . = ALIGN(4096); BYTE(0); }
   prpc_image_end = .;
-  ASSERT(prpc_image_end - IMAGE_BASE <= 65536, "protected image exceeds VA window")
+  ASSERT(prpc_image_end - IMAGE_BASE <= IMAGE_LIMIT, "protected image exceeds VA window")
   /DISCARD/ : { *(.comment) *(.riscv.attributes) *(.eh_frame*) }
 }

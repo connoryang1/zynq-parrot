@@ -706,6 +706,10 @@ Ordinary associativity was not the complete explanation. Accepted evidence separ
 
 The predictor-bank provenance fix is correct RTL, but the exact failing placement still hung afterward. The translated resident-relaunch fix in RL-009 is the physically confirmed lifecycle root cause.
 
+The follow-up runtime checkpoint adds variable output prefixes, a shared client facade, direct-mailbox marshalling with a staged control, and 21 ordinary-library operations. Native core/process and ASan/UBSan library checks pass; three adaptive-batch native trials each validate 63 operation/path rows. A traced two-sample JSON smoke passes all four target paths (mailbox 3,627 versus staged 3,977 cycles), establishing functionality rather than a paper-level performance result. Target images for the full suite cross-compile; physical sampling is pending. The fast RV64 wrapper frame is 320 bytes versus 8,512 in checkpoint `2c0fbaff`, excluding the complete call-chain stack.
+
+The runtime evaluation's current scope is cost, API usability, and real-library evidence. On 2026-11-20 the user explicitly directed it away from low-level cybersecurity work; preliminary RTL privilege/lifecycle observations remain unverified and are not treated as established defects or paper-level isolation guarantees. No RTL change or further attack-oriented experiment is part of this evaluation.
+
 ## Open questions
 
 ### OQ-001 — What stops during the next physical nonreturn?

@@ -5,12 +5,14 @@
  * stack/GP/TP, revoke and scrub. No seL4 dependency. One binding, one caller.
  * Map this mailbox only to the paired domains. Offset is relative to each
  * domain's own shared-region base; raw virtual pointers never cross the gate. */
+#define PRPC_BP_STAGED 1u /* retained matched copy-path control */
 typedef struct {
     uint64_t capability;
     void *shared;
     size_t shared_size, offset;
     int busy, poisoned;
     uint64_t sequence; /* caller-owned envelope identity, never service authority */
+    unsigned flags;
 } prpc_blackparrot;
 typedef struct {
     prpc_server *server;
@@ -23,6 +25,7 @@ typedef struct {
  * Install a private stack, valid GP, and any library-required TLS before entry. */
 extern prpc_blackparrot_server *prpc_blackparrot_current;
 void prpc_blackparrot_entry(void);
+prpc_client prpc_blackparrot_client(prpc_blackparrot *);
 int prpc_blackparrot_exchange(prpc_blackparrot *, prpc_packet *);
 int prpc_blackparrot_call(prpc_blackparrot *, const prpc_call *, prpc_result *);
 /* Called by a fixed-entry trampoline with installed private server state and

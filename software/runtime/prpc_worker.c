@@ -14,7 +14,7 @@ static uint64_t sequence;
 static int callback(void *cookie, uint32_t op, const uint64_t in[4], uint64_t out[4])
 {
     (void)cookie;
-    prpc_packet packet = {.abi = PRPC_ABI, .kind = PRPC_CALLBACK,
+    prpc_packet packet = {.abi = PRPC_WIRE_ABI, .kind = PRPC_CALLBACK,
                           .method = op, .sequence = sequence};
     memcpy(packet.words, in, sizeof(packet.words));
     if (!prpc_send(3, &packet) || !prpc_receive(3, &packet) ||

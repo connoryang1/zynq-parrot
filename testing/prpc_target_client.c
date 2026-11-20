@@ -1,18 +1,19 @@
 #include "prpc_blackparrot.h"
+#include "prpc_layout.h"
 #include <stdalign.h>
 #include <string.h>
 #define SAMPLES 16
 #ifndef PRPC_TARGET_BYTES
 #define PRPC_TARGET_BYTES 64
 #endif
-#define REPORT ((volatile uint64_t *)0x53000)
+#define REPORT ((volatile uint64_t *)PRPC_CALLER_REPORT)
 extern const prpc_plugin prpc_plugin_v1;
 static alignas(max_align_t) unsigned char persistent[4096], scratch[8192];
 static prpc_server direct = {.plugin = &prpc_plugin_v1, .context = {
     .persistent = {persistent, sizeof(persistent), 0},
     .scratch = {scratch, sizeof(scratch), 0}}};
-static prpc_blackparrot binding = {.capability = 1, .shared = (void *)0x50000,
-                                    .shared_size = 16384};
+static prpc_blackparrot binding = {.capability = 1, .shared = (void *)PRPC_CALLER_SHARED,
+                                    .shared_size = PRPC_SHARED_SIZE};
 static inline uint64_t cycle(void)
 {
     uint64_t value;
@@ -38,7 +39,7 @@ static void __attribute__((noreturn)) finish(uint64_t verdict)
 void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_entry(void)
 {
     uint64_t seed = 9;
-    prpc_packet init = {.abi = PRPC_ABI, .kind = PRPC_INIT, .used = 8};
+    prpc_packet init = {.abi = PRPC_WIRE_ABI, .kind = PRPC_INIT, .used = 8};
     memcpy(init.data, &seed, 8);
     uint64_t begin = cycle();
     CHECK(prpc_blackparrot_exchange(&binding, &init) == 0 && !init.service_status);

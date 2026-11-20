@@ -1,0 +1,18 @@
+Compiler-reported RV64 caller wrapper stack frames; not whole-process memory or complete call-chain peaks.
+Compiler: riscv64-unknown-elf-gcc 15.2.0.
+Flags: -O2 -ffreestanding -fno-builtin -msmall-data-limit=0 -mcmodel=medany -fstack-usage.
+Original source and public headers: git 2c0fbaff.
+
+Original:
+/tmp/prpc-old-bp.c:35:5:prpc_blackparrot_exchange	80	static
+/tmp/prpc-old-bp.c:66:5:prpc_blackparrot_serve	64	static
+/tmp/prpc-old-bp.c:83:5:prpc_blackparrot_call	8512	static
+
+New:
+software/runtime/prpc_blackparrot.c:54:12:complete	48	static
+software/runtime/prpc_blackparrot.c:75:5:prpc_blackparrot_exchange	64	static
+software/runtime/prpc_blackparrot.c:114:12:staged_call	8368	static
+software/runtime/prpc_blackparrot.c:91:5:prpc_blackparrot_serve	64	static
+software/runtime/prpc_blackparrot.c:121:5:prpc_blackparrot_call	320	static
+software/runtime/prpc_blackparrot.c:161:12:client_call	0	static
+software/runtime/prpc_blackparrot.c:163:13:prpc_blackparrot_client	16	static

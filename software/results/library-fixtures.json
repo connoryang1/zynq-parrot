@@ -1,0 +1,218 @@
+{
+  "generator": "testing/make_library_fixtures.py",
+  "lz4_compressor": "upstream1.10.0",
+  "zlib_fixture_generator": "1.2.11",
+  "oracles": "Python json/hashlib/zlib and exact original decode bytes",
+  "cases": [
+    {
+      "name": "json/config-64",
+      "library": "LIB_JSON",
+      "operation": "OP_JSON",
+      "input_bytes": 64,
+      "output_bytes": 0,
+      "scalar": 7,
+      "input_sha256": "0d9a903ecc2919c26f6ac2d0e33a66caae268b94433a8c716114fb00a70ce4db",
+      "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "json/config-512",
+      "library": "LIB_JSON",
+      "operation": "OP_JSON",
+      "input_bytes": 512,
+      "output_bytes": 0,
+      "scalar": 27,
+      "input_sha256": "3d8217a24bc583955eab801a0e9abbe6c9c2ef6ebf3528f0b76d54050c97aac1",
+      "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "json/config-3072",
+      "library": "LIB_JSON",
+      "operation": "OP_JSON",
+      "input_bytes": 3072,
+      "output_bytes": 0,
+      "scalar": 162,
+      "input_sha256": "bb25d826bd311addddeb399c4ed0f5248019e70a268c08f751625957d6d27096",
+      "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "lz4/log-64",
+      "library": "LIB_LZ4",
+      "operation": "OP_LZ4",
+      "input_bytes": 62,
+      "output_bytes": 64,
+      "scalar": 0,
+      "input_sha256": "4a7b395d804f9b883956aaeb7a45b29b52b517555c16d41f1865df2da85150ed",
+      "expected_sha256": "c33f181bfc7786cb5f067218814f5b4c32d5fc3a20f010a447ab21ab0e19f7a0"
+    },
+    {
+      "name": "zlib/log-64",
+      "library": "LIB_ZLIB",
+      "operation": "OP_INFLATE_STREAM",
+      "input_bytes": 65,
+      "output_bytes": 64,
+      "scalar": 0,
+      "input_sha256": "f4e01b39e49a4f29a6729fabd9825cc0e25948f64e3fae8dcfcebf546a03a5f3",
+      "expected_sha256": "c33f181bfc7786cb5f067218814f5b4c32d5fc3a20f010a447ab21ab0e19f7a0"
+    },
+    {
+      "name": "lz4/binary-64",
+      "library": "LIB_LZ4",
+      "operation": "OP_LZ4",
+      "input_bytes": 66,
+      "output_bytes": 64,
+      "scalar": 0,
+      "input_sha256": "38370e5201871038d1dd51656ff3d7311862e6a58188cf81e42eea9bde2818c7",
+      "expected_sha256": "38455eba8548ad95467a6c84f8f986e55f618d91be56120e686bb695497c9aab"
+    },
+    {
+      "name": "zlib/binary-64",
+      "library": "LIB_ZLIB",
+      "operation": "OP_INFLATE_STREAM",
+      "input_bytes": 75,
+      "output_bytes": 64,
+      "scalar": 0,
+      "input_sha256": "43de8d2ff35a166c92844319ed951ba6d5149b4390468f404bcf41bddcb4bc3e",
+      "expected_sha256": "38455eba8548ad95467a6c84f8f986e55f618d91be56120e686bb695497c9aab"
+    },
+    {
+      "name": "blake2/one-shot-64",
+      "library": "LIB_BLAKE2",
+      "operation": "OP_HASH",
+      "input_bytes": 64,
+      "output_bytes": 32,
+      "scalar": 0,
+      "input_sha256": "38455eba8548ad95467a6c84f8f986e55f618d91be56120e686bb695497c9aab",
+      "expected_sha256": "d3196275063d51b0e4818d70e19d48cf280ecef6b870e6e710f38c9b5f6a52de"
+    },
+    {
+      "name": "blake2/stream-64",
+      "library": "LIB_BLAKE2",
+      "operation": "OP_HASH_STREAM",
+      "input_bytes": 64,
+      "output_bytes": 32,
+      "scalar": 0,
+      "input_sha256": "38455eba8548ad95467a6c84f8f986e55f618d91be56120e686bb695497c9aab",
+      "expected_sha256": "d3196275063d51b0e4818d70e19d48cf280ecef6b870e6e710f38c9b5f6a52de"
+    },
+    {
+      "name": "lz4/log-512",
+      "library": "LIB_LZ4",
+      "operation": "OP_LZ4",
+      "input_bytes": 68,
+      "output_bytes": 512,
+      "scalar": 0,
+      "input_sha256": "c18e7b82066dfb6962acc00c40ddd2627d57fd342c9b1e5c2e1f62894cba7d45",
+      "expected_sha256": "7f756322a9e98650cf9f16ebecae605a22d8b1cd4a4dd0acfde362449841704d"
+    },
+    {
+      "name": "zlib/log-512",
+      "library": "LIB_ZLIB",
+      "operation": "OP_INFLATE_STREAM",
+      "input_bytes": 68,
+      "output_bytes": 512,
+      "scalar": 0,
+      "input_sha256": "e123796a00a06b224ca82b17329b80d2c3cc6a3af05111adc045d75e9023892c",
+      "expected_sha256": "7f756322a9e98650cf9f16ebecae605a22d8b1cd4a4dd0acfde362449841704d"
+    },
+    {
+      "name": "lz4/binary-512",
+      "library": "LIB_LZ4",
+      "operation": "OP_LZ4",
+      "input_bytes": 515,
+      "output_bytes": 512,
+      "scalar": 0,
+      "input_sha256": "9b1a3bf7679e477b24220bf0d51507a0b6093452c2d5e62068155ea56ae2a629",
+      "expected_sha256": "0d624c9891197f37760eb25ddbbda4d56592aeb7000af8853610f2e40f867edf"
+    },
+    {
+      "name": "zlib/binary-512",
+      "library": "LIB_ZLIB",
+      "operation": "OP_INFLATE_STREAM",
+      "input_bytes": 523,
+      "output_bytes": 512,
+      "scalar": 0,
+      "input_sha256": "4c276d77fd199dca20fdd1af0bb15d4d60cd24b7d139fadfc026405cb1f72466",
+      "expected_sha256": "0d624c9891197f37760eb25ddbbda4d56592aeb7000af8853610f2e40f867edf"
+    },
+    {
+      "name": "blake2/one-shot-512",
+      "library": "LIB_BLAKE2",
+      "operation": "OP_HASH",
+      "input_bytes": 512,
+      "output_bytes": 32,
+      "scalar": 0,
+      "input_sha256": "0d624c9891197f37760eb25ddbbda4d56592aeb7000af8853610f2e40f867edf",
+      "expected_sha256": "e12f759c4786f54e8cb548d78efc41a3cb69969ada00d7e834cc8a700088ce25"
+    },
+    {
+      "name": "blake2/stream-512",
+      "library": "LIB_BLAKE2",
+      "operation": "OP_HASH_STREAM",
+      "input_bytes": 512,
+      "output_bytes": 32,
+      "scalar": 0,
+      "input_sha256": "0d624c9891197f37760eb25ddbbda4d56592aeb7000af8853610f2e40f867edf",
+      "expected_sha256": "e12f759c4786f54e8cb548d78efc41a3cb69969ada00d7e834cc8a700088ce25"
+    },
+    {
+      "name": "lz4/log-3072",
+      "library": "LIB_LZ4",
+      "operation": "OP_LZ4",
+      "input_bytes": 78,
+      "output_bytes": 3072,
+      "scalar": 0,
+      "input_sha256": "5aee35de18afe3da7d1032b57d41a561f4e15fa5f2806f8eb6de580a4e0f08cb",
+      "expected_sha256": "e1feda608c00c20fe054dcbcb11cf77178f6b184bd4423828228fda04008919f"
+    },
+    {
+      "name": "zlib/log-3072",
+      "library": "LIB_ZLIB",
+      "operation": "OP_INFLATE_STREAM",
+      "input_bytes": 85,
+      "output_bytes": 3072,
+      "scalar": 0,
+      "input_sha256": "4372c93e14564d8d6349439917898c48b2cd84f311e97aa5cbfd8205d1cef3eb",
+      "expected_sha256": "e1feda608c00c20fe054dcbcb11cf77178f6b184bd4423828228fda04008919f"
+    },
+    {
+      "name": "lz4/binary-3072",
+      "library": "LIB_LZ4",
+      "operation": "OP_LZ4",
+      "input_bytes": 3085,
+      "output_bytes": 3072,
+      "scalar": 0,
+      "input_sha256": "f9d926e3e46a7e3d275645a3b5c413370303b0dbd9275812955a593d35f150cb",
+      "expected_sha256": "5c19923ad19d5336bd7ac2dd640d2cc76be268e3ecb2f11edb3526cd304e0e95"
+    },
+    {
+      "name": "zlib/binary-3072",
+      "library": "LIB_ZLIB",
+      "operation": "OP_INFLATE_STREAM",
+      "input_bytes": 3083,
+      "output_bytes": 3072,
+      "scalar": 0,
+      "input_sha256": "76a9f53d5a02be499ecb00a7fd98015a2bfa209def3261e8c43e2cb353fe76e3",
+      "expected_sha256": "5c19923ad19d5336bd7ac2dd640d2cc76be268e3ecb2f11edb3526cd304e0e95"
+    },
+    {
+      "name": "blake2/one-shot-3072",
+      "library": "LIB_BLAKE2",
+      "operation": "OP_HASH",
+      "input_bytes": 3072,
+      "output_bytes": 32,
+      "scalar": 0,
+      "input_sha256": "5c19923ad19d5336bd7ac2dd640d2cc76be268e3ecb2f11edb3526cd304e0e95",
+      "expected_sha256": "a279c91a5bbfbbabc573231badd228a28d68b930b95849fcb219bc1dcc1d4ef0"
+    },
+    {
+      "name": "blake2/stream-3072",
+      "library": "LIB_BLAKE2",
+      "operation": "OP_HASH_STREAM",
+      "input_bytes": 3072,
+      "output_bytes": 32,
+      "scalar": 0,
+      "input_sha256": "5c19923ad19d5336bd7ac2dd640d2cc76be268e3ecb2f11edb3526cd304e0e95",
+      "expected_sha256": "a279c91a5bbfbbabc573231badd228a28d68b930b95849fcb219bc1dcc1d4ef0"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+/* Names match immutable generated fixture indices. */
+static const char *const prpc_fixture_names[] = {
+    "json/config-64",
+    "json/config-512",
+    "json/config-3072",
+    "lz4/log-64",
+    "zlib/log-64",
+    "lz4/binary-64",
+    "zlib/binary-64",
+    "blake2/one-shot-64",
+    "blake2/stream-64",
+    "lz4/log-512",
+    "zlib/log-512",
+    "lz4/binary-512",
+    "zlib/binary-512",
+    "blake2/one-shot-512",
+    "blake2/stream-512",
+    "lz4/log-3072",
+    "zlib/log-3072",
+    "lz4/binary-3072",
+    "zlib/binary-3072",
+    "blake2/one-shot-3072",
+    "blake2/stream-3072",
+};
+#define PRPC_FIXTURE_NAME_COUNT (sizeof(prpc_fixture_names)/sizeof(prpc_fixture_names[0]))

@@ -1,0 +1,24 @@
+# Unmodified third-party implementations; adapter/runtime code remains separate.
+LIBRARY_PLUGINS = $(addprefix $(BUILD)/,json-plugin.so lz4-plugin.so blake2-plugin.so zlib-plugin.so)
+LZ4_SRC = vendor/lz4/lz4.c
+LZ4_FLAGS = -DLZ4_FREESTANDING=1 -DLZ4_memcpy=memcpy -DLZ4_memmove=memmove -DLZ4_memset=memset -include string.h
+BLAKE2_SRC = vendor/blake2/blake2s-ref.c
+ZLIB_SRC = $(addprefix vendor/zlib/,inflate.c inftrees.c inffast.c zutil.c adler32.c)
+ZLIB_FLAGS = -DZ_SOLO -DNO_GZIP -DHAVE_MEMCPY -include string.h
+.PHONY: libraries
+libraries: $(LIBRARY_PLUGINS)
+$(BUILD)/json-plugin.so: examples/libraries/json_plugin.c vendor/jsmn/jsmn.h $(HEADERS) | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -shared -fPIC $< -o $@
+$(BUILD)/lz4-plugin.so: examples/libraries/lz4_plugin.c $(LZ4_SRC) vendor/lz4/lz4.h $(HEADERS) | $(BUILD)
+	$(CC) -std=c11 -Wall $(CFLAGS) $(INC) $(LZ4_FLAGS) -shared -fPIC $< $(LZ4_SRC) -o $@
+$(BUILD)/blake2-plugin.so: examples/libraries/blake2_plugin.c $(BLAKE2_SRC) vendor/blake2/blake2.h vendor/blake2/blake2-impl.h $(HEADERS) | $(BUILD)
+	$(CC) -std=c11 -Wall $(CFLAGS) $(INC) -shared -fPIC $< $(BLAKE2_SRC) -o $@
+$(BUILD)/zlib-plugin.so: examples/libraries/zlib_plugin.c $(ZLIB_SRC) $(wildcard vendor/zlib/*.h) $(HEADERS) | $(BUILD)
+	$(CC) -std=c11 -Wall $(CFLAGS) $(INC) $(ZLIB_FLAGS) -shared -fPIC $< $(ZLIB_SRC) -o $@
+$(BUILD)/library-bench: $(CORE) runtime/prpc_process.c tests/library_bench.c tests/library_workloads.c tests/library_workloads.h tests/library_fixtures.c $(HEADERS) include/prpc_process.h runtime/prpc_io.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -Itests -rdynamic $(CORE) runtime/prpc_process.c tests/library_workloads.c tests/library_fixtures.c tests/library_bench.c -ldl -o $@
+.PHONY: check-libraries bench-libraries
+check-libraries: libraries $(BUILD)/library-bench $(BUILD)/prpc-worker
+	$(BUILD)/library-bench $(BUILD)/prpc-worker $(BUILD) 2
+bench-libraries: libraries $(BUILD)/library-bench $(BUILD)/prpc-worker
+	$(BUILD)/library-bench $(BUILD)/prpc-worker $(BUILD) 128

@@ -45,7 +45,7 @@ static void run(const char *path, const prpc_plugin *plugin,
         int status;
         assert(prpc_process_open(&process, config, &status) == 0);
     } else {
-        prpc_packet p = {.abi = PRPC_ABI, .kind = PRPC_INIT,
+        prpc_packet p = {.abi = PRPC_WIRE_ABI, .kind = PRPC_INIT,
                           .used = (uint32_t)config->config_size};
         memcpy(p.data, config->config, config->config_size);
         prpc_dispatch(&server, &p);
@@ -120,7 +120,7 @@ static void run(const char *path, const prpc_plugin *plugin,
         (unsigned long long)(1000000000ull*SAMPLES/batch_ns));
     if (process) assert(prpc_process_close(process) == 0);
     else {
-        prpc_packet p = {.abi = PRPC_ABI, .kind = PRPC_CLOSE};
+        prpc_packet p = {.abi = PRPC_WIRE_ABI, .kind = PRPC_CLOSE};
         prpc_dispatch(&server, &p);
         assert(!p.status);
     }

@@ -20,10 +20,10 @@ int main(int argc, char **argv)
     int init_status;
     int rc = prpc_process_open(&library, &config, &init_status);
     if (rc) { free(output); return 1; }
-    prpc_call call = {.method = 1, .count = 2, .buffers = {
-        {argv[3], size, PRPC_IN}, {output, size, PRPC_OUT}}};
+    prpc_client client = prpc_process_client(library);
+    prpc_buffer buffers[] = {prpc_input(argv[3], size), prpc_output(output, size)};
     prpc_result result;
-    rc = prpc_process_call(library, &call, &result);
+    rc = prpc_invoke(&client, 1, NULL, buffers, 2, &result);
     if (!rc && !result.service_status) printf("%s\n", output);
     else rc = 1;
     if (prpc_process_close(library)) rc = 1;
