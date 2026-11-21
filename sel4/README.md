@@ -20,7 +20,12 @@ fault-only seL4 guests cross-build and package. The standalone same-image C
 runtime pilot measures 4,091 fixed versus 4,082 resumed recurring cycles for
 identical 1 KiB search work: nine cycles (0.220%). Bootstrap samples are retained
 separately. This pilot uses shared identity-mapped ELF/data and establishes
-neither seL4 isolation/accounting nor FPGA performance. Raw evidence is in
+neither seL4 isolation/accounting nor FPGA performance. Waveform analysis
+confirms that all fourteen resumed calls start at the instruction immediately
+after protected reply. Recurring call/reply handoffs each remain three cycles
+from committed switch to matching target dispatch; the nine-cycle saving is
+software-entry work. The initial fixed call takes 50 cycles to dispatch and
+is retained separately. Raw evidence is in
 `logs/sel4-thread-resume-20261120`; routed fit and physical qualification are
 pending, so the accepted results below remain the current FPGA baseline.
 
