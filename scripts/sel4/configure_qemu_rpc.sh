@@ -12,6 +12,16 @@ checkout=$(realpath "$1")
 build_dir=$2
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 project_root=$(realpath "$script_dir/../..")
+rpc_network=${SEL4_RPC_NETWORK:-OFF}
+printer_regex='^SEL4IPCRPC0002$'
+if [ "$rpc_network" = ON ]; then
+    printer_regex='^SEL4NETWORK0001$'
+fi
+network_patch="$project_root/sel4/patches/sel4test-rpc-network.patch"
+# Remove only this optional overlay before validating/reapplying its base.
+if git -C "$checkout/projects/sel4test" apply --reverse --check "$network_patch" 2>/dev/null; then
+    git -C "$checkout/projects/sel4test" apply --reverse "$network_patch"
+fi
 validation_patch="$project_root/sel4/patches/sel4test-blackparrot-rpc-validation.patch"
 test_dir="$checkout/projects/sel4test/apps/sel4test-tests/src/tests"
 
@@ -40,20 +50,27 @@ if [ ! -L "$test_dir/protected_rpc_hardware_stub.c" ] \
     exit 1
 fi
 
+if [ "$rpc_network" = ON ]; then
+    "$script_dir/materialize_network_workload.sh" "$checkout"
+fi
+
 mkdir -p "$build_dir"
 build_dir=$(realpath "$build_dir")
 (
     cd "$build_dir"
     "$checkout/init-build.sh" \
+        -DCROSS_COMPILER_PREFIX="${SEL4_CROSS_PREFIX:-}" \
         -DPLATFORM=qemu-riscv-virt \
         -DKernelSel4Arch=riscv64 \
         -DSIMULATION=ON \
         -DRELEASE=ON \
         -DKernelFastpath=ON \
         -DSel4testRpcOnly=ON \
+        -DSel4testRpcNetwork="$rpc_network" \
+        -DSel4testRpcNetworkFixedOnly="${SEL4_NETWORK_FIXED_ONLY:-OFF}" \
         -DSel4testRpcPrinting=ON \
         -DLibSel4MuslcSysMorecoreBytes=65536 \
-        -DLibSel4TestPrinterRegex='^SEL4IPCRPC0002$'
+        -DLibSel4TestPrinterRegex="$printer_regex"
 )
 
 echo "configured QEMU protected-RPC build in $build_dir"
