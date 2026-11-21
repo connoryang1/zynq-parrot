@@ -29,6 +29,7 @@ LIFECYCLE_SV39 ?= 1
 LIFECYCLE_ITERATIONS ?= 256
 RPC_FLUSH_ON_SWITCH ?= 0
 THREAD_RESUME_SAMPLES ?= 7
+NETWORK_SAMPLES ?= 2
 SIM_DEFINES ?=
 
 ifeq ($(PREFETCH_FULL_LINE),1)
@@ -70,6 +71,7 @@ CORRECTNESS_TESTS := \
     mt_protected_rpc_thread_resume_test \
     mt_protected_rpc_thread_resume_instruction_fault_test \
     mt_protected_rpc_thread_resume_benchmark \
+    mt_protected_rpc_network_benchmark \
     mt_protected_rpc_fault_recovery_test \
     mt_protected_rpc_load_fault_recovery_test \
     mt_protected_rpc_store_fault_recovery_test \
@@ -148,6 +150,11 @@ TEST_EXTRA_SOURCES_mt_protected_rpc_thread_resume_benchmark := \
     $(TOP)/sel4/src/protected_rpc_blackparrot_server.c \
     $(TOP)/sel4/src/protected_rpc_sel4.c
 
+LWIP_NETWORK_ROOT := $(TOP)/sel4/workloads/vendor/lwip/src
+LWIP_NETWORK_PORT := $(TOP)/sel4/workloads/lwip_udp
+LWIP_NETWORK_SOURCES := $(addprefix $(LWIP_NETWORK_ROOT)/,core/def.c core/inet_chksum.c core/init.c core/ip.c core/mem.c core/memp.c core/netif.c core/pbuf.c core/udp.c core/ipv4/ip4.c core/ipv4/ip4_addr.c)
+TEST_EXTRA_SOURCES_mt_protected_rpc_network_benchmark := $(TEST_EXTRA_SOURCES_mt_protected_rpc_thread_resume_benchmark) $(TOP)/sel4/sel4test/sel4_rpc_network_service.c $(LWIP_NETWORK_PORT)/workload.c $(LWIP_NETWORK_SOURCES)
+
 define TEST_RULES
 $(ZP_RISCV_DIR)/bp-tests/$(1).riscv: $(TOP)/testing/$(1).c $(TOP)/testing/mt_seed.h FORCE | $(LOG_DIR)
 	@echo "  [CC]    Compiling $(1).riscv (Threads: $(NUM_THREADS))..."
@@ -172,6 +179,8 @@ $(ZP_RISCV_DIR)/bp-tests/mt_umode_nonresident_sv39_handoff_test.riscv: $(TOP)/te
 $(ZP_RISCV_DIR)/bp-tests/mt_umode_nonresident_sv39_data_handoff_test.riscv: $(TOP)/testing/mt_umode_nonresident_handoff_test.c
 $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_reference_test.riscv: CFLAGS += -DRPC_FLUSH_ON_SWITCH=$(RPC_FLUSH_ON_SWITCH)
 $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_library_test.riscv: $(TOP)/software/include/bp_protected_rpc.h $(TOP)/testing/protected_rpc_demo_service.S
+$(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_network_benchmark.riscv: CFLAGS += -ffunction-sections -fdata-sections -Wl,--gc-sections -I$(TOP)/sel4/include -I$(TOP)/sel4/internal -I$(TOP)/sel4/tests/mock_sel4 -I$(TOP)/sel4/sel4test -I$(LWIP_NETWORK_PORT) -I$(LWIP_NETWORK_ROOT)/include -DCONFIG_PLAT_BLACKPARROT=1 -DBP_NETWORK_FREESTANDING=1 -DBP_NETWORK_SAMPLES=$(NETWORK_SAMPLES)
+$(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_network_benchmark.riscv: $(TEST_EXTRA_SOURCES_mt_protected_rpc_network_benchmark) $(TOP)/sel4/sel4test/sel4_rpc_network_service.h $(LWIP_NETWORK_PORT)/workload.h $(LWIP_NETWORK_PORT)/lwipopts.h $(LWIP_NETWORK_PORT)/arch/cc.h
 $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_thread_resume_test.riscv: $(TOP)/sel4/internal/blackparrot_rpc_abi.h
 $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_thread_resume_instruction_fault_test.riscv: $(TOP)/testing/mt_protected_rpc_thread_resume_test.c $(TOP)/sel4/internal/blackparrot_rpc_abi.h
 $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_thread_resume_benchmark.riscv: CFLAGS += -ffunction-sections -fdata-sections -fno-builtin-memchr -Wl,--gc-sections -I$(TOP)/sel4/include -I$(TOP)/sel4/internal -I$(TOP)/sel4/tests/mock_sel4 -DBP_THREAD_RESUME_SAMPLES=$(THREAD_RESUME_SAMPLES)
@@ -229,6 +238,7 @@ run-mt_protected_rpc_v2_hardware_test: check-rpc-config
 run-mt_protected_rpc_thread_resume_test: check-rpc-config
 run-mt_protected_rpc_thread_resume_instruction_fault_test: check-rpc-config
 run-mt_protected_rpc_thread_resume_benchmark: check-rpc-config
+run-mt_protected_rpc_network_benchmark: check-rpc-config
 run-mt_protected_rpc_fault_recovery_test: check-rpc-config
 run-mt_protected_rpc_load_fault_recovery_test: check-rpc-config
 run-mt_protected_rpc_store_fault_recovery_test: check-rpc-config
