@@ -1,0 +1,83 @@
+{
+  "scope": "physically qualified existing fixed-entry hardware; complete in-memory lwIP UDP operations; NIC/wire excluded",
+  "source_commit": "0d2456b03fc95783eb32f5e5c65b9e75dc2f1cca",
+  "hardware": {
+    "top_commit": "3e74793d88185d3107a2db5a4f85945b1d9ba23e",
+    "cfg": "e_bp_unicore_zynqparrot_sel4_cfg",
+    "vivado_threads": "8",
+    "num_threads": "<default>",
+    "num_contexts": "<default>",
+    "aclk_mhz": "<default>",
+    "black_parrot_commit": "db24e3bae421311a363f1898af5d7fd9672c6a4e",
+    "basejump_commit": "6cd7d830b732079ab7316c6288e2e819e3fab474",
+    "black_parrot_basejump_commit": "3dff9f43af8e1bb850da0b41696514396fa0fa7e"
+  },
+  "package": {
+    "PACKAGE_OK": "1",
+    "PACKAGE": "/home/coyang/zynq-parrot/logs/fpga/20261120T174333Z-3e74793d/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+    "PACKAGE_SHA256": "9f2c9fd4acabb90865bda52cacaa4ce57849b5e6ebf0cc9c5c8ab20bc07007d5",
+    "ARTIFACT_STEM": "black_parrot_bd_1",
+    "BIT_SHA256": "9a672e5f6cec7f825b1659d36c1ad3ba8db931421cae2d86cb04a81d89cf0fb8",
+    "MEMBERS": "black_parrot_bd_1.bit,black_parrot_bd_1.hwh,black_parrot_bd_1.map"
+  },
+  "runner_sha256": "2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30",
+  "nbf_sha256": "e3cff7a345c8984ef50e16cbdc750a112535651b0ba69cb2307e678d2be9ec23",
+  "elf_sha256": "4232c59f4c9879d92b1d6eaf4be3d4e686bb566b468d45919e83b04ad82712b2",
+  "compile_mode": "SEL4_NETWORK_FIXED_ONLY=1; V2 descriptors only",
+  "session_lock": "/home/coyang/fpga-artifacts/pynq-session.lock",
+  "board_session": "/home/coyang/zynq-parrot-sel4-network/logs/sel4-network-20261121/board-20261121T070708Z",
+  "session_status": "PASS",
+  "session_released": true,
+  "trials": [
+    {
+      "trial": 1,
+      "source_log": "sel4/results/sel4-network-fixed-fpga-trial1.log",
+      "sha256": "b1e12d19889da938cd4a461404ed3936af4647c20ed2cbe3f7bf432d2f3ad3eb",
+      "operations": 396,
+      "recurring_operations": 384,
+      "runner_exit": 0,
+      "strict_gate": "PASS"
+    },
+    {
+      "trial": 2,
+      "source_log": "sel4/results/sel4-network-fixed-fpga-trial2.log",
+      "sha256": "046563de385c9261ab5799e8a65ce39e4e3f55e4b2a99faec0f765a23fcc6632",
+      "operations": 396,
+      "recurring_operations": 384,
+      "runner_exit": 0,
+      "strict_gate": "PASS"
+    },
+    {
+      "trial": 3,
+      "source_log": "sel4/results/sel4-network-fixed-fpga-trial3.log",
+      "sha256": "42f23a329553d41cbb84ee10fab0c7e81c6cbe6f2cc21a5c62020aa95c750476",
+      "operations": 396,
+      "recurring_operations": 384,
+      "runner_exit": 0,
+      "strict_gate": "PASS"
+    }
+  ],
+  "summary_sha256": "5bd5f05227fdc5da04592e77c26492e82458748700d26ccfafdac55315eac9e4",
+  "upstream_commit": "77dcd25a72509eb83f72b033d219b1d40cd8eb95",
+  "source_file_hashes": [
+    "a50c09f87575285c560962c76acceaeb71551b350fc7d7d70735b973d5e20897  /home/coyang/zynq-parrot-sel4-network/sel4/workloads/lwip_udp/workload.h",
+    "60061e7841e091c17aa061159c4dd67a44cc9c163958e2d58e9568a9d770e126  /home/coyang/zynq-parrot-sel4-network/sel4/workloads/lwip_udp/lwipopts.h",
+    "6cdb2b7370d14b530ea76e91118a33caddcdaf2bb9152e79cdddf0e664a3dfc4  /home/coyang/zynq-parrot-sel4-network/sel4/workloads/lwip_udp/workload.c",
+    "1aab93d151b8a2324fbbab6522fa0377bc3a35a0d7e5d36d02ae8ba85d300fb5  /home/coyang/zynq-parrot-sel4-network/sel4/workloads/lwip_udp/arch/cc.h",
+    "5cc50dac7d0ca5938433216ab0b1d390ea74576ebebfef015183467f5a2aaa24  /home/coyang/zynq-parrot-sel4-network/sel4/sel4test/sel4_rpc_network_service.c",
+    "2ebcc0f8bfd90d265ff90ad94c30216738ecd35796a6e85c570452d2ad04ab0c  /home/coyang/zynq-parrot-sel4-network/sel4/sel4test/sel4_rpc_network_service.h",
+    "832e6717eb080e6fb8cafd191352778aefbecf1ff0f5ab17b88c3cfb038af426  /home/coyang/zynq-parrot-sel4-network/sel4/sel4test/sel4_rpc_network_server.c",
+    "cb6e0cd7affc3a752b6966b0a5f1f2edc5f1974dd56756845041bff04f2c5f9e  /home/coyang/zynq-parrot-sel4-network/sel4/sel4test/sel4_rpc_network_test.c",
+    "640ccdcecb810a817af0d6d8043d3d8bd05f34d0bcfc8152c48b624da05c985d  /home/coyang/zynq-parrot-sel4-network/sel4/sel4test/sel4_rpc_network.cmake",
+    "658217ed63ffc52935aabc453a775068d181b1b3c0e4a7e135e89a5dce018591  /home/coyang/zynq-parrot-sel4-network/sel4/internal/blackparrot_rpc_abi.h",
+    "328fa88a640dac123cc147ee5bf86bb180cc5b3cabfdd807994227f4e2ff79ea  /home/coyang/zynq-parrot-sel4-network/sel4/platform/blackparrot/kernel/rpc.c",
+    "3cafdac42a7e87d339e0c3b3f84c9192197c13bb3cac70e9201c884d9e4c117a  /home/coyang/zynq-parrot-sel4-network/linux-tests/opensbi-platform/blackparrot/rpc.c"
+  ],
+  "limits": [
+    "in-memory IP interface; no Ethernet/NIC/DMA/wire or socket blocking",
+    "one caller/server binding; prefaulted bounded integer-only service",
+    "synchronous caller, interrupt deferral and caller CPU accounting retained",
+    "setup/cleanup shared across comparison; isolated per-route process lifetimes unmeasured",
+    "no retained-thread performance result in this V2-only control"
+  ]
+}

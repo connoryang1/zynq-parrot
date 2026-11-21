@@ -2,6 +2,22 @@ This directory contains the reproducible seL4/RV64 baseline used to develop the 
 
 # seL4 IPC acceleration workspace
 
+## Userspace networking workload
+
+The isolated `experiment/sel4-network-workload` branch physically qualifies a
+real lwIP IPv4/UDP echo service in a separate userspace process. Three FPGA
+repetitions pass 1,188 complete packet operations; paired recurring speedups
+over ordinary IPC are 1.3965x/1.0839x/1.0433x at 64/512/1400-byte payloads.
+All 33 operations plus measured BIND/UNBIND retain 1.3164x/1.0784x/1.0322x
+batch advantages. Operation intervals include packet construction, complete
+RPC/stack work and independent reply validation. Process setup/cleanup are
+separate, and the in-memory interface excludes NIC/wire costs.
+
+This control uses accepted V2 hardware, with exact identities and limits in
+[the workload guide](workloads/README.md#physical-fixed-entry-control) and
+`results/sel4-network-fixed-validation.json`. It establishes no additional
+retained-thread FPGA speedup; that comparison awaits the V3 route.
+
 ## Experimental passive hardware-thread continuation
 
 `experiment/sel4-thread-resume` adds a private opt-in V3 binding. The first

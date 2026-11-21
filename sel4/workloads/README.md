@@ -63,6 +63,42 @@ NIC input, DMA, Ethernet framing, driver interrupts/waits, socket blocking,
 wire latency, and externally delivered packet throughput are outside this
 experiment. Existing synchronous bounded-service requirements, interrupt
 deferral, and caller CPU accounting still apply. The workload adds no RTL or
-network-specific hardware acceleration. Current raw results and qualification
-state are retained in `logs/sel4-network-20261121`; physical performance is
-pending.
+network-specific hardware acceleration.
+
+## Physical fixed-entry control
+
+Three PYNQ-Z2 repetitions pass all 1,188 operations and all three tests per
+repetition, with core/host PASS and runner exit zero. Each repetition loads
+the same qualified overlay; one exclusive shared reservation covers the
+complete session and is released afterward. Route `3e74793d` / BlackParrot
+`db24e3bae` is the accepted V2 hardware, separate from the pending V3 route.
+
+| UDP payload | Paired recurring speedup | 33 operations plus BIND/UNBIND |
+| --- | ---: | ---: |
+| 64 bytes | 1.3965x | 1.3164x |
+| 512 bytes | 1.0839x | 1.0784x |
+| 1,400 bytes | 1.0433x | 1.0322x |
+
+Values are medians of six forward/reverse paired ratios across three
+repetitions. All first samples remain in raw evidence; recurring ratios use
+32 later calls per slot. Batch ratios include all 33 operations plus the
+measured hardware binding and unbinding. Shared process/stack setup and
+cleanup are recorded separately, about 2.56/1.19 million cycles per comparison;
+separate per-route process lifetimes are unmeasured. Larger payloads spend
+more time constructing/checking packet data, so the full-operation benefit
+shrinks. Component medians do not sum to total-latency medians.
+
+Reproduce the source-hashed summary with:
+
+```sh
+python3 scripts/sel4/summarize_network.py \
+  sel4/results/sel4-network-fixed-fpga-trial1.log \
+  sel4/results/sel4-network-fixed-fpga-trial2.log \
+  sel4/results/sel4-network-fixed-fpga-trial3.log
+```
+
+`sel4/results/sel4-network-fixed-validation.json` pins package, bitstream,
+program, runner, sources and the released session. The retained-thread
+standalone pilot also completes all 36 real-stack operations; its 0.033–0.322%
+paired recurring reductions are low-sample simulation diagnostics, not an
+additional physical speedup. V3 FPGA network comparison remains pending.
