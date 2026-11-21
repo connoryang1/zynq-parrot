@@ -40,6 +40,10 @@ static void protected_rpc_blackparrot_server_entry(void)
 {
 }
 
+static void protected_rpc_blackparrot_thread_entry(void)
+{
+}
+
 protected_rpc_status_t protected_rpc_blackparrot_server_test_dispatch(
     const protected_rpc_server_config_t *config, uint64_t caller_badge,
     uint64_t request_meta, uint64_t words[PROTECTED_RPC_MAX_WORDS],
@@ -49,8 +53,12 @@ protected_rpc_status_t protected_rpc_blackparrot_server_test_dispatch(
         config, caller_badge, request_meta, words, reply_meta);
 }
 #elif defined(__riscv) && __riscv_xlen == 64
-static void __attribute__((noreturn, noinline)) protected_return(
-    const uint64_t words[PROTECTED_RPC_MAX_WORDS], uint64_t reply_meta)
+/* A single protected-reply instruction serves both entry modes. Fixed-entry
+ * mode never resumes this frame; thread mode returns here with the next
+ * request in the hardware-replaced argument registers. */
+static void __attribute__((noinline)) protected_reply_receive(
+    uint64_t words[PROTECTED_RPC_MAX_WORDS], uint64_t reply_meta,
+    uint64_t *request_meta)
 {
     register uint64_t a0 __asm__("a0") = words[0];
     register uint64_t a1 __asm__("a1") = words[1];
@@ -63,21 +71,20 @@ static void __attribute__((noreturn, noinline)) protected_return(
         :
         : "memory");
 
-    for (;;) {
-        __asm__ volatile("wfi");
-    }
+    words[0] = a0;
+    words[1] = a1;
+    words[2] = a2;
+    words[3] = a3;
+    *request_meta = a5;
 }
 
-static void __attribute__((noreturn, noinline, used, aligned(64)))
-protected_rpc_blackparrot_server_entry(
-    uint64_t word0, uint64_t word1, uint64_t word2, uint64_t word3)
+static void __attribute__((noreturn, noinline, used))
+protected_rpc_blackparrot_fixed_call(
+    uint64_t word0, uint64_t word1, uint64_t word2, uint64_t word3,
+    uint64_t caller_badge, uint64_t request_meta)
 {
     protected_rpc_server_config_t *config;
-    uint64_t caller_badge;
-    uint64_t request_meta;
     __asm__ volatile("mv %0, tp" : "=r"(config));
-    __asm__ volatile("mv %0, s1" : "=r"(caller_badge));
-    __asm__ volatile("mv %0, a5" : "=r"(request_meta));
 
     uint64_t words[PROTECTED_RPC_MAX_WORDS] = {
         word0, word1, word2, word3,
@@ -85,7 +92,41 @@ protected_rpc_blackparrot_server_entry(
     uint64_t reply_meta;
     (void)dispatch_protected_call(
         config, caller_badge, request_meta, words, &reply_meta);
-    protected_return(words, reply_meta);
+    protected_reply_receive(words, reply_meta, &request_meta);
+    for (;;) {
+        __asm__ volatile("wfi");
+    }
+}
+
+static void __attribute__((naked, used, aligned(64)))
+protected_rpc_blackparrot_server_entry(void)
+{
+    __asm__ volatile("mv a4, s1\nj protected_rpc_blackparrot_fixed_call");
+}
+
+static void __attribute__((noreturn, noinline, used))
+protected_rpc_blackparrot_thread_loop(
+    uint64_t word0, uint64_t word1, uint64_t word2, uint64_t word3,
+    uint64_t caller_badge, uint64_t request_meta)
+{
+    const protected_rpc_server_config_t *config;
+    __asm__ volatile("mv %0, tp" : "=r"(config));
+    uint64_t words[PROTECTED_RPC_MAX_WORDS] = {word0, word1, word2, word3};
+    for (;;) {
+        uint64_t reply_meta;
+        (void)dispatch_protected_call(
+            config, caller_badge, request_meta, words, &reply_meta);
+        protected_reply_receive(words, reply_meta, &request_meta);
+    }
+}
+
+/* Capture the installed badge before a C prologue can use callee-saved s1.
+ * Metadata is already the sixth ABI argument (a5); the first four are payload.
+ * TP is ABI-reserved and supplies the installed runtime configuration. */
+static void __attribute__((naked, used, aligned(64)))
+protected_rpc_blackparrot_thread_entry(void)
+{
+    __asm__ volatile("mv a4, s1\nj protected_rpc_blackparrot_thread_loop");
 }
 #else
 #error "BlackParrot protected-RPC server runtime requires RV64 or its test hook"
@@ -114,4 +155,18 @@ protected_rpc_status_t protected_rpc_blackparrot_server_prepare(
     runtime->server_gp = global_pointer;
     runtime->server_tp = (uint64_t)(uintptr_t)config;
     return PROTECTED_RPC_OK;
+}
+
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_thread(
+    const protected_rpc_server_config_t *config,
+    protected_rpc_blackparrot_server_runtime_t *runtime)
+{
+    protected_rpc_status_t status =
+        protected_rpc_blackparrot_server_prepare(config, runtime);
+    if (status == PROTECTED_RPC_OK) {
+        runtime->server_entry =
+            (uint64_t)(uintptr_t)protected_rpc_blackparrot_thread_entry;
+        runtime->binding_flags = PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME;
+    }
+    return status;
 }

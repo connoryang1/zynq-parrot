@@ -36,7 +36,10 @@ static seL4_MessageInfo_t invoke_binding(
         seL4_SetMR(2, binding->server_gp);
         seL4_SetMR(3, binding->server_tp);
         seL4_SetMR(4, bp_rpc_sel4_counts(binding->request_words,
-                                         binding->reply_words));
+                                         binding->reply_words)
+                     | ((binding->flags
+                         & PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME)
+                        ? BP_RPC_SEL4_COUNTS_THREAD_RESUME : 0));
         if (binding->region.size != 0) {
             seL4_SetMR(5, binding->region.region.opaque);
             seL4_SetMR(6, binding->region.caller_base);
@@ -62,6 +65,7 @@ protected_rpc_status_t protected_rpc_blackparrot_bind(
         || binding->server_entry == 0 || binding->server_sp == 0
         || binding->request_words > BP_RPC_MAX_WORDS
         || binding->reply_words > BP_RPC_MAX_WORDS
+        || (binding->flags & ~PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME) != 0
         || (binding->region.size == 0
             && (binding->region.region.opaque != 0
                 || binding->region.caller_base != 0

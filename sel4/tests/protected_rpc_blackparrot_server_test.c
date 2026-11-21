@@ -66,6 +66,13 @@ int main(void)
     assert(runtime.server_entry != 0);
     assert(runtime.server_gp == UINT64_C(0x4750));
     assert(runtime.server_tp == (uint64_t)(uintptr_t)&config);
+    assert(runtime.binding_flags == 0);
+    assert(protected_rpc_blackparrot_server_prepare_thread(&config, &runtime)
+           == PROTECTED_RPC_OK);
+    assert(runtime.server_entry != 0);
+    assert(runtime.server_gp == UINT64_C(0x4750));
+    assert(runtime.server_tp == (uint64_t)(uintptr_t)&config);
+    assert(runtime.binding_flags == PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME);
 
     uint64_t words[PROTECTED_RPC_MAX_WORDS];
     uint64_t reply_meta;
@@ -106,5 +113,6 @@ int main(void)
            == PROTECTED_RPC_INVALID_ARGUMENT);
     assert(runtime.server_entry == 0 && runtime.server_gp == 0
            && runtime.server_tp == 0);
+    assert(runtime.binding_flags == 0);
     return 0;
 }

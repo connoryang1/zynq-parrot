@@ -5,6 +5,10 @@
 
 #include "protected_rpc.h"
 
+enum {
+    PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME = 1u << 0,
+};
+
 /*
  * Trusted seL4 runtime input. The kernel derives both address spaces, the
  * endpoint badge, slot, token, and hardware context IDs. These values name
@@ -28,6 +32,7 @@ typedef struct {
     uint8_t reply_words;
     /* Version 1 supports zero or one page-sized, physically shared region. */
     protected_rpc_blackparrot_region_binding_t region;
+    uint32_t flags;
 } protected_rpc_blackparrot_binding_t;
 
 /*
@@ -39,9 +44,16 @@ typedef struct {
     uint64_t server_entry;
     uint64_t server_gp;
     uint64_t server_tp;
+    uint32_t binding_flags;
 } protected_rpc_blackparrot_server_runtime_t;
 
 protected_rpc_status_t protected_rpc_blackparrot_server_prepare(
+    const protected_rpc_server_config_t *config,
+    protected_rpc_blackparrot_server_runtime_t *runtime);
+
+/* Opt into a passive resident thread whose reply suspends until the next
+ * request. Copy runtime.binding_flags into the trusted BIND configuration. */
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_thread(
     const protected_rpc_server_config_t *config,
     protected_rpc_blackparrot_server_runtime_t *runtime);
 

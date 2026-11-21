@@ -11,11 +11,14 @@
 /* Private seL4/OpenSBI/BlackParrot boundary; not an application API. */
 #define BP_RPC_ABI_VERSION_V1 1u
 #define BP_RPC_ABI_VERSION_V2 2u
+#define BP_RPC_ABI_VERSION_V3 3u
 #define BP_RPC_ABI_VERSION BP_RPC_ABI_VERSION_V1
 #define BP_RPC_DESCRIPTOR_V1_SIZE 112u
 #define BP_RPC_DESCRIPTOR_V2_SIZE BP_RPC_DESCRIPTOR_V1_SIZE
+#define BP_RPC_DESCRIPTOR_V3_SIZE BP_RPC_DESCRIPTOR_V1_SIZE
 #define BP_RPC_FAULT_RECORD_V1_SIZE 24u
 #define BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION (1u << 0)
+#define BP_RPC_DESCRIPTOR_FLAG_THREAD_RESUME (1u << 1)
 #define BP_RPC_MAX_WORDS 4u
 #define BP_RPC_CSR_CALL 0x808
 #define BP_RPC_CSR_RETURN 0x809
@@ -32,6 +35,7 @@
 #define BP_RPC_SEL4_UNBIND_LABEL UINT64_C(0x42505202)
 #define BP_RPC_SEL4_BIND_ARGUMENTS 5u
 #define BP_RPC_SEL4_BIND_REGION_ARGUMENTS 10u
+#define BP_RPC_SEL4_COUNTS_THREAD_RESUME (UINT64_C(1) << 16)
 #define BP_RPC_REGION_ACCESS_READ (1u << 0)
 #define BP_RPC_REGION_ACCESS_WRITE (1u << 1)
 
@@ -117,6 +121,9 @@ typedef enum {
 #define BP_RPC_CONFIG_FAULT_COMPLETION_SHIFT 48u
 #define BP_RPC_CONFIG_FAULT_COMPLETION \
     (UINT64_C(1) << BP_RPC_CONFIG_FAULT_COMPLETION_SHIFT)
+#define BP_RPC_CONFIG_THREAD_RESUME_SHIFT 49u
+#define BP_RPC_CONFIG_THREAD_RESUME \
+    (UINT64_C(1) << BP_RPC_CONFIG_THREAD_RESUME_SHIFT)
 
 static inline uint64_t bp_rpc_control_word(
     bp_rpc_control_command_t command, bp_rpc_descriptor_field_t field,
@@ -163,6 +170,15 @@ static inline uint64_t bp_rpc_config_word_v2(
            | BP_RPC_CONFIG_FAULT_COMPLETION;
 }
 
+static inline uint64_t bp_rpc_config_word_v3(
+    uint8_t request_words, uint8_t reply_words, uint16_t caller_context,
+    uint16_t server_context)
+{
+    return bp_rpc_config_word_v2(request_words, reply_words, caller_context,
+                                 server_context)
+           | BP_RPC_CONFIG_THREAD_RESUME;
+}
+
 static inline uint64_t bp_rpc_sel4_counts(uint8_t request_words,
                                           uint8_t reply_words)
 {
@@ -200,6 +216,9 @@ typedef struct {
 /* Version 2 deliberately preserves the installation-image size and offsets.
  * Its required flag opts into synchronous-fault completion. */
 typedef bp_rpc_descriptor_v1_t bp_rpc_descriptor_v2_t;
+/* Version 3 retains the same installation image. Both flags are required:
+ * a passive thread may suspend after a reply, while faults stay terminal. */
+typedef bp_rpc_descriptor_v1_t bp_rpc_descriptor_v3_t;
 
 /* Fixed supervisor-visible snapshot copied by OpenSBI only after all three
  * token-checked machine records have been read successfully. */
@@ -265,6 +284,16 @@ static inline int bp_rpc_descriptor_v2_valid(
            && bp_rpc_descriptor_fields_valid(descriptor);
 }
 
+static inline int bp_rpc_descriptor_v3_valid(
+    const bp_rpc_descriptor_v3_t *descriptor)
+{
+    return descriptor != (void *)0
+           && descriptor->version == BP_RPC_ABI_VERSION_V3
+           && descriptor->flags == (BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION
+                                      | BP_RPC_DESCRIPTOR_FLAG_THREAD_RESUME)
+           && bp_rpc_descriptor_fields_valid(descriptor);
+}
+
 static inline uint64_t bp_rpc_request_meta(uint8_t length)
 {
     return (uint64_t)length;
@@ -327,6 +356,8 @@ _Static_assert(sizeof(bp_rpc_descriptor_v1_t) == BP_RPC_DESCRIPTOR_V1_SIZE,
                "protected-RPC descriptor ABI size changed");
 _Static_assert(sizeof(bp_rpc_descriptor_v2_t) == BP_RPC_DESCRIPTOR_V2_SIZE,
                "protected-RPC v2 descriptor ABI size changed");
+_Static_assert(sizeof(bp_rpc_descriptor_v3_t) == BP_RPC_DESCRIPTOR_V3_SIZE,
+               "protected-RPC v3 descriptor ABI size changed");
 _Static_assert(sizeof(bp_rpc_fault_record_v1_t) == BP_RPC_FAULT_RECORD_V1_SIZE,
                "protected-RPC fault record ABI size changed");
 _Static_assert(offsetof(bp_rpc_descriptor_v1_t, token) == 16,

@@ -140,6 +140,20 @@ int main(void)
     assert(kernel_calls == 1 && attach_calls == 0 && detach_calls == 0);
 
     reset();
+    protected_rpc_blackparrot_binding_t thread_binding = binding;
+    thread_binding.flags = PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME;
+    assert(protected_rpc_blackparrot_bind(endpoint, &thread_binding)
+           == PROTECTED_RPC_OK);
+    assert(mock_sel4_mrs[4] == (bp_rpc_sel4_counts(4, 2)
+                              | BP_RPC_SEL4_COUNTS_THREAD_RESUME));
+    assert(protected_rpc_blackparrot_unbind(endpoint) == PROTECTED_RPC_OK);
+    reset();
+    thread_binding.flags |= 2;
+    assert(protected_rpc_blackparrot_bind(endpoint, &thread_binding)
+           == PROTECTED_RPC_INVALID_ARGUMENT);
+    assert(kernel_calls == 0 && attach_calls == 0);
+
+    reset();
     call_error = seL4_FailedLookup;
     assert(protected_rpc_blackparrot_bind(endpoint, &region_binding)
            == PROTECTED_RPC_DENIED);

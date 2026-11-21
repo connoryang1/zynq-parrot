@@ -18,6 +18,7 @@ static word_t arguments[10];
 static word_t installed_token, fault_pc, fault_cause;
 static unsigned installs, queries, fault_reads, revokes;
 static bool_t faulted;
+static bp_rpc_descriptor_v2_t installed_descriptor;
 
 bp_rpc_sbi_ret_t bp_rpc_test_sbi_call(word_t op, word_t a0,
                                       word_t token, word_t a2)
@@ -25,7 +26,8 @@ bp_rpc_sbi_ret_t bp_rpc_test_sbi_call(word_t op, word_t a0,
     if (op == BP_RPC_SBI_INSTALL) {
         const bp_rpc_descriptor_v2_t *d = (void *)a0;
         assert(installed_token == 0);
-        assert(bp_rpc_descriptor_v2_valid(d));
+        assert(bp_rpc_descriptor_v2_valid(d) || bp_rpc_descriptor_v3_valid(d));
+        installed_descriptor = *d;
         installed_token = d->token;
         installs++;
         return (bp_rpc_sbi_ret_t){0, installed_token};
@@ -181,6 +183,28 @@ static void test_fault_cleanup(void)
     }
 }
 
+static void test_thread_resume_binding(void)
+{
+    fixture();
+    bind_ok();
+    assert(installed_descriptor.version == BP_RPC_ABI_VERSION_V2);
+    bp_rpc_finalise_tcb(&server);
+    fixture();
+    arguments[4] |= BP_RPC_SEL4_COUNTS_THREAD_RESUME;
+    bind_ok();
+    assert(bp_rpc_descriptor_v3_valid(&installed_descriptor));
+    bp_rpc_kernel_exit();
+    assert(revokes == 0);
+    ksCurThread = &sibling;
+    bp_rpc_kernel_exit();
+    expect_revoked();
+    fixture();
+    arguments[4] |= UINT64_C(1) << 17;
+    assert(bp_rpc_bind(BP_RPC_SEL4_BIND_ARGUMENTS, endpoint_cap, arguments)
+           == EXCEPTION_SYSCALL_ERROR);
+    assert(installs == 0 && current_syscall_error.type == seL4_InvalidArgument);
+}
+
 int main(void)
 {
 #if defined(CONFIG_KERNEL_MCS) || defined(ENABLE_SMP_SUPPORT)
@@ -192,10 +216,12 @@ int main(void)
     (void)test_lease;
     (void)test_admission_and_policy_change;
     (void)test_fault_cleanup;
+    (void)test_thread_resume_binding;
 #else
     test_lease();
     test_admission_and_policy_change();
     test_fault_cleanup();
+    test_thread_resume_binding();
 #endif
     puts("protected RPC kernel admission, scheduling lease, and cleanup: PASS");
     return 0;

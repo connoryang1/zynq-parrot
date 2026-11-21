@@ -259,7 +259,9 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
     word_t counts = getSyscallArg(4, buffer);
     uint8_t request_words = counts;
     uint8_t reply_words = counts >> 8;
-    if ((counts >> 16) != 0 || request_words > BP_RPC_MAX_WORDS
+    bool_t thread_resume = (counts & BP_RPC_SEL4_COUNTS_THREAD_RESUME) != 0;
+    if ((counts & ~(UINT64_C(0xffff) | BP_RPC_SEL4_COUNTS_THREAD_RESUME)) != 0
+        || request_words > BP_RPC_MAX_WORDS
         || reply_words > BP_RPC_MAX_WORDS) {
         current_syscall_error.invalidArgumentNumber = 4;
         return bp_rpc_error(seL4_InvalidArgument);
@@ -269,9 +271,10 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         bp_rpc_generation++;
     }
     bp_rpc_descriptor_v2_t descriptor = {
-        .version = BP_RPC_ABI_VERSION_V2,
+        .version = thread_resume ? BP_RPC_ABI_VERSION_V3 : BP_RPC_ABI_VERSION_V2,
         .size = BP_RPC_DESCRIPTOR_V2_SIZE,
-        .flags = BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION,
+        .flags = BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION
+                 | (thread_resume ? BP_RPC_DESCRIPTOR_FLAG_THREAD_RESUME : 0),
         .slot = 0,
         .request_words = request_words,
         .reply_words = reply_words,
@@ -286,7 +289,8 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         .caller_context = 0,
         .server_context = 1,
     };
-    if (!bp_rpc_descriptor_v2_valid(&descriptor)) {
+    if (!bp_rpc_descriptor_v2_valid(&descriptor)
+        && !bp_rpc_descriptor_v3_valid(&descriptor)) {
         return bp_rpc_error(seL4_InvalidArgument);
     }
     if (!bp_rpc_user_mapping(server_root, descriptor.server_entry,
