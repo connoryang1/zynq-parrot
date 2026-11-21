@@ -257,6 +257,85 @@ static void destroy_rpc_server(env_t env, sel4utils_process_t *server,
 }
 
 #ifdef CONFIG_PLAT_BLACKPARROT
+#ifndef SEL4_RPC_FAULT_INJECTION
+/* Compare both hardware-thread entry policies in this same caller/server
+ * image. Every BIND starts clean, the first complete operation is retained,
+ * and ABBA order exposes drift rather than attributing it to the mechanism.
+ * Binding/process lifecycle is outside these operation intervals. */
+static int test_thread_resume_operations(
+    protected_rpc_endpoint_t endpoint,
+    const protected_rpc_blackparrot_binding_t *fixed_binding,
+    seL4_Word thread_entry, const protected_rpc_message_t *request)
+{
+    const unsigned modes[] = {0, 1, 1, 0};
+    const protected_rpc_call_options_t options = {
+        .route = PROTECTED_RPC_ROUTE_HARDWARE,
+    };
+    for (unsigned slot = 0; slot < 4; slot++) {
+        protected_rpc_blackparrot_binding_t binding = *fixed_binding;
+        if (modes[slot]) {
+            binding.server_entry = thread_entry;
+            binding.flags = PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME;
+        }
+        protected_rpc_status_t status =
+            protected_rpc_blackparrot_bind(endpoint, &binding);
+        test_eq(status, PROTECTED_RPC_OK);
+        if (status != PROTECTED_RPC_OK) {
+            return -1;
+        }
+        uint64_t total[ADAPTER_DISTRIBUTION_CALLS + 1];
+        uint64_t pre[ADAPTER_DISTRIBUTION_CALLS + 1];
+        uint64_t service[ADAPTER_DISTRIBUTION_CALLS + 1];
+        uint64_t post[ADAPTER_DISTRIBUTION_CALLS + 1];
+        uint64_t all_cycles = 0;
+        for (size_t sample = 0; sample <= ADAPTER_DISTRIBUTION_CALLS; sample++) {
+            protected_rpc_call_result_t result;
+            const uint64_t start = read_cycles();
+            status = protected_rpc_call(endpoint, request, &options, &result);
+            const uint64_t end = read_cycles();
+            total[sample] = end - start;
+            test_eq(status, PROTECTED_RPC_OK);
+            test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+            test_eq(result.reply.length, 4);
+            test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
+            test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
+            const int components_valid = record_cycle_components(
+                start, end, &result.reply, &pre[sample], &service[sample],
+                &post[sample]);
+            test_assert(components_valid);
+            if (status != PROTECTED_RPC_OK
+                || result.path != PROTECTED_RPC_PATH_HARDWARE
+                || result.reply.length != 4
+                || result.reply.words[0] != ADAPTER_SEARCH_BYTES - 1
+                || result.reply.words[1] != ADAPTER_SEARCH_BYTES
+                || !components_valid) {
+                (void)protected_rpc_blackparrot_unbind(endpoint);
+                return -1;
+            }
+            all_cycles += total[sample];
+        }
+        status = protected_rpc_blackparrot_unbind(endpoint);
+        test_eq(status, PROTECTED_RPC_OK);
+        if (status != PROTECTED_RPC_OK) {
+            return -1;
+        }
+        printf("SEL4_RPC_THREAD_RAW slot=%u mode=%s calls=%u total_cycles=%" PRIu64
+               " samples=", slot, modes[slot] ? "resume" : "fixed",
+               (unsigned)ADAPTER_DISTRIBUTION_CALLS + 1, all_cycles);
+        for (size_t sample = 0; sample <= ADAPTER_DISTRIBUTION_CALLS; sample++) {
+            printf("%s%" PRIu64 ":%" PRIu64 ":%" PRIu64 ":%" PRIu64,
+                   sample ? "," : "", total[sample], pre[sample],
+                   service[sample], post[sample]);
+        }
+        printf("\n");
+    }
+    printf("SEL4_RPC_THREAD_RESUME modes=fixed,resume,resume,fixed "
+           "work=same-handler route=hardware first=retained "
+           "lifecycle=excluded\n");
+    return 0;
+}
+#endif
+
 /* Deliberately bypass the caller runtime: a same-VSpace TCB must not gain
  * authority from either the token or the shared SATP. A zero-word request is
  * admissible to the transport; unauthorized entry would return COMPLETED
@@ -467,13 +546,15 @@ static int test_blackparrot_hardware_binding(env_t env)
     seL4_Word badge = 0;
     seL4_MessageInfo_t ready = seL4_Recv(control_endpoint.cptr, &badge);
     test_eq(seL4_MessageInfo_get_label(ready), 0);
-    test_eq(seL4_MessageInfo_get_length(ready), 3);
+    test_eq(seL4_MessageInfo_get_length(ready), 4);
     const seL4_Word hardware_entry = seL4_GetMR(0);
     const seL4_Word hardware_gp = seL4_GetMR(1);
     const seL4_Word hardware_state = seL4_GetMR(2);
+    const seL4_Word hardware_thread_entry = seL4_GetMR(3);
     test_assert(hardware_entry != 0);
     test_assert(hardware_gp != 0);
     test_assert(hardware_state != 0);
+    test_assert(hardware_thread_entry != 0);
     /* The server first waits on the request notification. After the matched
      * notification calls below it enters the ordinary endpoint receive loop. */
 
@@ -913,6 +994,43 @@ static int test_blackparrot_hardware_binding(env_t env)
     test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
     printf("SEL4_RPC_FAULT_PC outside-user=verified cleanup=verified "
            "rebind=verified\n");
+    /* The thread mode must deliver the same terminal outcome after it has
+     * already suspended once, then start clean after explicit replacement. */
+    protected_rpc_blackparrot_binding_t thread_binding = binding;
+    thread_binding.server_entry = hardware_thread_entry;
+    thread_binding.flags = PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME;
+    test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &thread_binding),
+            PROTECTED_RPC_OK);
+    test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
+            PROTECTED_RPC_OK);
+    test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+    test_eq(result.reply.length, 4);
+    test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
+    test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
+    fault_request.words[3] = SEL4_RPC_FAULT_NEEDLE;
+    test_eq(protected_rpc_call(
+                rpc_endpoint, &fault_request, &hardware, &result),
+            PROTECTED_RPC_SERVER_FAULT);
+    test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+    test_eq(result.reply.length, 0);
+    test_eq(protected_rpc_call(
+                rpc_endpoint, &fault_request, &hardware, &result),
+            PROTECTED_RPC_REVOKED);
+    test_eq(result.reply.length, 0);
+    test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+    test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &thread_binding),
+            PROTECTED_RPC_OK);
+    for (unsigned call = 0; call < 2; call++) {
+        test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
+                PROTECTED_RPC_OK);
+        test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+        test_eq(result.reply.length, 4);
+        test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
+        test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
+    }
+    test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+    printf("SEL4_RPC_THREAD_FAULT resumed=verified retry=revoked "
+           "record=consumed rebind=verified\n");
     printf("SEL4_RPC_FAULT_RECOVERY caller=server-fault retry=revoked "
            "record=consumed rebind=verified\n");
     destroy_rpc_server(env, &server, shadow_stack, shared_base, mailbox_base,
@@ -1092,6 +1210,11 @@ static int test_blackparrot_hardware_binding(env_t env)
                        seL4_PageBits, VSPACE_FREE);
     printf("SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified "
            "rebind=verified\n");
+
+#ifndef SEL4_RPC_FAULT_INJECTION
+    test_eq(test_thread_resume_operations(
+                rpc_endpoint, &binding, hardware_thread_entry, &request), 0);
+#endif
 
     /* With the binding revoked, AUTO must make one precise non-executed
      * hardware attempt and then reach the same service through ordinary IPC. */

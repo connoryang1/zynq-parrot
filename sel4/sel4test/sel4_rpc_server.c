@@ -86,19 +86,26 @@ int main(int argc, char **argv)
      * ordinary server blocks on the endpoint. */
 #ifdef CONFIG_PLAT_BLACKPARROT
     protected_rpc_blackparrot_server_runtime_t runtime;
+    protected_rpc_blackparrot_server_runtime_t thread_runtime;
     if (protected_rpc_blackparrot_server_prepare(&server_config, &runtime)
+        != PROTECTED_RPC_OK
+        || protected_rpc_blackparrot_server_prepare_thread(
+               &server_config, &thread_runtime)
         != PROTECTED_RPC_OK) {
         return PROTECTED_RPC_BACKEND_ERROR;
     }
     seL4_SetMR(0, runtime.server_entry);
     seL4_SetMR(1, runtime.server_gp);
     seL4_SetMR(2, runtime.server_tp);
+    seL4_SetMR(3, thread_runtime.server_entry);
+    const seL4_Word control_words = 4;
 #else
     seL4_SetMR(0, 0);
     seL4_SetMR(1, 0);
     seL4_SetMR(2, 0);
+    const seL4_Word control_words = 3;
 #endif
-    seL4_Send(control, seL4_MessageInfo_new(0, 0, 0, 3));
+    seL4_Send(control, seL4_MessageInfo_new(0, 0, 0, control_words));
 
     if (argc == 7) {
         const seL4_CPtr request_notification =
