@@ -2,6 +2,36 @@ This directory contains the reproducible seL4/RV64 baseline used to develop the 
 
 # seL4 IPC acceleration workspace
 
+## Experimental passive hardware-thread continuation
+
+`experiment/sel4-thread-resume` adds a private opt-in V3 binding. The first
+request starts the prepared server entry; a protected reply then suspends its
+resident hardware thread. The next request resumes after that reply with its
+stack and live registers retained, replacing only argument words and metadata.
+A new binding starts clean, and faults still complete terminally. The trusted
+runtime selects it with `protected_rpc_blackparrot_server_prepare_thread()`
+and copies the exported `binding_flags` into the BIND configuration. Applications
+continue using the existing endpoint-based call API.
+
+Nine traced functional/compatibility/pilot gates pass, including retained
+registers and stack, generation replacement, resumed illegal fault, and a
+resumed instruction fetch across an unmapped page boundary. Full normal and
+fault-only seL4 guests cross-build and package. The standalone same-image C
+runtime pilot measures 4,091 fixed versus 4,082 resumed recurring cycles for
+identical 1 KiB search work: nine cycles (0.220%). Bootstrap samples are retained
+separately. This pilot uses shared identity-mapped ELF/data and establishes
+neither seL4 isolation/accounting nor FPGA performance. Raw evidence is in
+`logs/sel4-thread-resume-20261120`; routed fit and physical qualification are
+pending, so the accepted results below remain the current FPGA baseline.
+
+This mode uses the existing resident GPR/CSR/NPC storage plus two control bits.
+The caller remains synchronous; interrupt deferral, caller CPU accounting,
+one-binding limits, and trusted bounded-service requirements still apply.
+It adds no deadline or independent schedulable server budget. Revoke before
+privileged eviction/reseed of the reserved server context; live continuation
+migration is unqualified. See [the private ABI](BLACKPARROT_RPC_ABI.md#version-3-passive-thread-continuation-experiment)
+for the exact opt-in and reset rules.
+
 ## Scheduling integration checkpoint
 
 The `experiment/sel4-integration-audit` branch passes physical PYNQ-Z2

@@ -143,6 +143,42 @@ reply contract. Its bare-metal descriptor-control, protected-transition, and
 distinct-address-space library tests are mechanism evidence; they do not by
 themselves prove the seL4 kernel binding or end-to-end accelerated IPC.
 
+### Version-3 passive-thread continuation experiment
+
+Version 3 keeps the 112-byte installation image and requires both descriptor
+flags: bit 0 `FAULT_COMPLETION` and bit 1 `THREAD_RESUME`. OpenSBI sets
+`CONFIG[48]` and `CONFIG[49]`; bits 63:50 remain reserved. Thread resume without
+fault completion is invalid. Private seL4 BIND count bit 16 requests this mode;
+all other previously reserved count bits remain rejected. V1/V2 retain their
+existing validation and fixed-entry behavior.
+
+The first accepted call installs the fixed entry PC, SP/GP/TP, badge in `s1`,
+and request registers. A valid committed protected reply saves the server's
+next PC in existing context storage and makes that continuation eligible for
+one subsequent call. A resumed call consumes eligibility, restores that PC,
+and replaces only `a0`–`a3` and `a5` with the new zero-padded request/metadata.
+SP/GP/TP, badge, other registers, and the live C stack remain the server's
+state. The caller remains blocked synchronously until reply or terminal fault.
+
+Reset, live descriptor invalidation, accepted PREPARE, and fault unwind clear
+resume eligibility. STAGE alone only updates the staged descriptor and its
+preparation acknowledgements; it does not discard a live suspended thread.
+A fresh binding always prepares clean server state. Faults after any resume
+use the same V2 terminal completion, authenticated diagnostic record, and
+non-replay rules. This mode neither resumes a faulting request nor changes
+kernel policy/accounting. Privileged code must revoke before reseeding or
+evicting the reserved resident server; live eviction/migration is unqualified.
+
+The trusted C runtime uses a six-argument entry ABI: payload in `a0`–`a3`,
+installed badge captured into `a4` by a naked entry shim, and metadata in `a5`.
+Its thread loop uses the same dispatch checks as fixed-entry mode. One shared
+protected-reply helper suspends with live registers/stack and, on resumption,
+returns the next request to that loop. Applications do not call this helper.
+
+This experiment has traced functional evidence and cross-built seL4 guests;
+routed and physical qualification are pending. It adds no hardware deadline,
+asynchronous queue, separate server budget, or additional binding slots.
+
 ### Version-2 synchronous-fault completion candidate
 
 Version 1 deliberately has no server-fault continuation. Version 2 preserves
@@ -300,7 +336,7 @@ The version-specific descriptor validators share a fail-closed field validator:
 it requires nonzero token, Sv39 SATPs, an aligned positive-canonical user entry
 and stack, and zero reserved fields. OpenSBI still copies the fixed-size image
 before validation so supervisor memory cannot change underneath the check. It
-stages config bit 48 only for a valid version-2 image.
+stages config bit 48 for valid V2/V3 images and bit 49 only for valid V3.
 
 OpenSBI drives two M-mode-only custom CSRs defined in
 `blackparrot_rpc_abi.h`. It writes one 64-bit value to `M_DATA`, then writes a
@@ -337,7 +373,8 @@ construction of its protection domain.
 The staged `CONFIG` value packs request words in bits 7:0, reply words in
 15:8, caller context in 31:16, and server context in 47:32. Version 1 requires
 bits 63:48 to be zero. Version 2 sets bit 48 for `FAULT_COMPLETION` and keeps
-bits 63:49 zero. Version 1 accepts only slot 0, contexts 0/1, and word counts
+bits 63:49 zero. Version 3 additionally sets bit 49 for `THREAD_RESUME` and
+requires bits 63:50 zero. Version 1 accepts only slot 0, contexts 0/1, and word counts
 up to four, but rejecting other values at `COMMIT` leaves room for later
 tables.
 
