@@ -5,6 +5,11 @@ distinct.
 
 # lwIP UDP service workload
 
+The primary overhead comparison is now the [direct-execution reference](DIRECT_REFERENCE.md)
+from approved BP-SEL4-004. The earlier IPC/hardware ratios below remain a
+comparison between isolated paths and cannot measure overhead relative to
+unprotected execution.
+
 The caller constructs a sequenced IPv4/UDP request, invokes a separate userspace
 server, and independently checks the emitted reply's addresses, ports, lengths,
 checksums, and payload. The server uses lwIP's raw UDP API and an in-memory IP

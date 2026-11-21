@@ -1,0 +1,175 @@
+{
+  "approval": "BP-SEL4-004",
+  "scope": "physical fixed-entry protected execution overhead relative to matched direct in-process lwIP UDP operations; IPC secondary",
+  "source_commit": "72f27f190df081ca01e951286d0c8bf863a395e8",
+  "hardware": {
+    "top_commit": "3e74793d88185d3107a2db5a4f85945b1d9ba23e",
+    "cfg": "e_bp_unicore_zynqparrot_sel4_cfg",
+    "vivado_threads": "8",
+    "num_threads": "<default>",
+    "num_contexts": "<default>",
+    "aclk_mhz": "<default>",
+    "black_parrot_commit": "db24e3bae421311a363f1898af5d7fd9672c6a4e",
+    "basejump_commit": "6cd7d830b732079ab7316c6288e2e819e3fab474",
+    "black_parrot_basejump_commit": "3dff9f43af8e1bb850da0b41696514396fa0fa7e"
+  },
+  "package": {
+    "PACKAGE_OK": "1",
+    "PACKAGE": "/home/coyang/zynq-parrot/logs/fpga/20261120T174333Z-3e74793d/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+    "PACKAGE_SHA256": "9f2c9fd4acabb90865bda52cacaa4ce57849b5e6ebf0cc9c5c8ab20bc07007d5",
+    "ARTIFACT_STEM": "black_parrot_bd_1",
+    "BIT_SHA256": "9a672e5f6cec7f825b1659d36c1ad3ba8db931421cae2d86cb04a81d89cf0fb8",
+    "MEMBERS": "black_parrot_bd_1.bit,black_parrot_bd_1.hwh,black_parrot_bd_1.map"
+  },
+  "runner_sha256": "2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30",
+  "nbf_sha256": "5459acd72c40954f4f68b1a9b35024138cb94add8a75ceaca6400b2f04ef58d5",
+  "elf_sha256": "bba54ba82ca9d82a96669747bb4e1ad33adf901b2b458b9c2fce83fae93ecfd8",
+  "same_compiled_protocol_library": {
+    "library": "/dev/shm/sel4-network-direct-build/apps/sel4test-driver/sel4test-tests/libbp_network_stack.a",
+    "sha256": "89200fe14a17954d8ec612d62843a385f1d1aebd3cbe4a797b07376be091d75e",
+    "shared_by": "caller direct protocol and userspace isolated server",
+    "link_commands": [
+      ": && /home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc --sysroot=/dev/shm/sel4-network-direct-build  -D__KERNEL_64__ -march=rv64imafdc_zicsr_zifencei -mabi=lp64d -O3 -DNDEBUG -D__KERNEL_64__ -march=rv64imafdc_zicsr_zifencei -mabi=lp64d   -static -nostdlib -z max-page-size=0x1000    -Wl,--gc-sections -Wl,-s -Wl,-umuslcsys_init_muslc /dev/shm/sel4-network-direct-build/lib/crt0.o /dev/shm/sel4-network-direct-build/lib/crti.o /home/coyang/zynq-parrot/install/lib/gcc/riscv64-unknown-elf/15.2.0/crtbegin.o apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4-rpc-server.dir/src/tests/sel4_rpc_network_direct_server.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4-rpc-server.dir/src/tests/sel4_rpc_network_service.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4-rpc-server.dir/src/tests/protected_rpc_sel4.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4-rpc-server.dir/src/tests/protected_rpc_blackparrot_server.c.obj -Wl,--start-group         -lgcc  libsel4/libsel4.a  apps/sel4test-driver/sel4runtime/libsel4runtime.a  apps/sel4test-driver/seL4_libs/libsel4muslcsys/libsel4muslcsys.a  apps/sel4test-driver/sel4test-tests/libbp_network_stack.a  -Wl,-u -Wl,__vsyscall_ptr  apps/sel4test-driver/seL4_libs/libsel4utils/libsel4utils.a  apps/sel4test-driver/util_libs/libcpio/libcpio.a  apps/sel4test-driver/seL4_libs/libsel4platsupport/libsel4platsupport.a  apps/sel4test-driver/sel4runtime/libsel4runtime.a  apps/sel4test-driver/util_libs/libplatsupport/libplatsupport.a  apps/sel4test-driver/util_libs/libfdt/libfdt.a  -Wl,--undefined=riscv_plic_ptr  apps/sel4test-driver/seL4_libs/libsel4simple-default/libsel4simple-default.a  apps/sel4test-driver/seL4_libs/libsel4vspace/libsel4vspace.a  apps/sel4test-driver/seL4_libs/libsel4simple/libsel4simple.a  apps/sel4test-driver/seL4_libs/libsel4vka/libsel4vka.a  apps/sel4test-driver/seL4_libs/libsel4debug/libsel4debug.a  libsel4/libsel4.a  apps/sel4test-driver/util_libs/libutils/libutils.a  apps/sel4test-driver/util_libs/libelf/libelf.a  apps/sel4test-driver/musllibc/build-temp/stage/lib/libc.a -Wl,--end-group /home/coyang/zynq-parrot/install/lib/gcc/riscv64-unknown-elf/15.2.0/crtend.o /dev/shm/sel4-network-direct-build/lib/crtn.o -o apps/sel4test-driver/sel4test-tests/sel4-rpc-server && :",
+      ": && /home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-gcc --sysroot=/dev/shm/sel4-network-direct-build  -D__KERNEL_64__ -march=rv64imafdc_zicsr_zifencei -mabi=lp64d -O3 -DNDEBUG -D__KERNEL_64__ -march=rv64imafdc_zicsr_zifencei -mabi=lp64d   -static -nostdlib -z max-page-size=0x1000    -Wl,--gc-sections -Wl,-umuslcsys_init_muslc /dev/shm/sel4-network-direct-build/lib/crt0.o /dev/shm/sel4-network-direct-build/lib/crti.o /home/coyang/zynq-parrot/install/lib/gcc/riscv64-unknown-elf/15.2.0/crtbegin.o apps/sel4test-driver/sel4test-tests/rpc-server-archive.o apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/main.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/helpers.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/tests/sel4_rpc_network_direct_test.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/tests/sel4_rpc_network_service.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/tests/protected_rpc.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/tests/protected_rpc_sel4.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/arch/arm/arch.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/tests/protected_rpc_hardware_blackparrot.c.obj apps/sel4test-driver/sel4test-tests/CMakeFiles/sel4test-tests.dir/src/tests/protected_rpc_blackparrot_sel4.c.obj -Wl,--start-group         -lgcc  libsel4/libsel4.a  apps/sel4test-driver/sel4runtime/libsel4runtime.a  apps/sel4test-driver/seL4_libs/libsel4allocman/libsel4allocman.a  apps/sel4test-driver/seL4_libs/libsel4vka/libsel4vka.a  apps/sel4test-driver/seL4_libs/libsel4utils/libsel4utils.a  apps/sel4test-driver/sel4_projects_libs/libsel4rpc/libsel4rpc.a  apps/sel4test-driver/seL4_libs/libsel4test/libsel4test.a  apps/sel4test-driver/seL4_libs/libsel4sync/libsel4sync.a  apps/sel4test-driver/seL4_libs/libsel4muslcsys/libsel4muslcsys.a  apps/sel4test-driver/libsel4testsupport/libsel4testsupport.a  apps/sel4test-driver/seL4_libs/libsel4serialserver/libsel4serialserver_tests.a  apps/sel4test-driver/sel4test-tests/libbp_network_stack.a  -Wl,-u -Wl,__vsyscall_ptr  apps/sel4test-driver/seL4_libs/libsel4test/libsel4test.a  apps/sel4test-driver/sel4_projects_libs/libsel4rpc/libsel4rpc.a  apps/sel4test-driver/sel4_projects_libs/libsel4nanopb/libsel4nanopb.a  apps/sel4test-driver/sel4_projects_libs/libsel4nanopb/libnanopb.a  apps/sel4test-driver/seL4_libs/libsel4sync/libsel4sync.a  apps/sel4test-driver/seL4_libs/libsel4serialserver/libsel4serialserver.a  apps/sel4test-driver/seL4_libs/libsel4utils/libsel4utils.a  apps/sel4test-driver/util_libs/libelf/libelf.a  apps/sel4test-driver/util_libs/libcpio/libcpio.a  apps/sel4test-driver/seL4_libs/libsel4platsupport/libsel4platsupport.a  apps/sel4test-driver/sel4runtime/libsel4runtime.a  apps/sel4test-driver/util_libs/libplatsupport/libplatsupport.a  apps/sel4test-driver/util_libs/libfdt/libfdt.a  -Wl,--undefined=riscv_plic_ptr  apps/sel4test-driver/seL4_libs/libsel4simple-default/libsel4simple-default.a  apps/sel4test-driver/seL4_libs/libsel4vspace/libsel4vspace.a  apps/sel4test-driver/seL4_libs/libsel4simple/libsel4simple.a  apps/sel4test-driver/seL4_libs/libsel4vka/libsel4vka.a  apps/sel4test-driver/seL4_libs/libsel4debug/libsel4debug.a  libsel4/libsel4.a  apps/sel4test-driver/util_libs/libutils/libutils.a  apps/sel4test-driver/musllibc/build-temp/stage/lib/libc.a -Wl,--end-group /home/coyang/zynq-parrot/install/lib/gcc/riscv64-unknown-elf/15.2.0/crtend.o /dev/shm/sel4-network-direct-build/lib/crtn.o -o apps/sel4test-driver/sel4test-tests/sel4test-tests && :"
+    ]
+  },
+  "phase_order": [
+    "direct",
+    "ipc",
+    "direct",
+    "fixed",
+    "fixed",
+    "direct",
+    "ipc",
+    "direct"
+  ],
+  "calls_per_phase": 33,
+  "stack_instances": {
+    "direct": {
+      "initializations": 1,
+      "operations": 396,
+      "closes": 1
+    },
+    "isolated": {
+      "initializations": 1,
+      "operations": 396,
+      "closes": 1
+    }
+  },
+  "primary_pair_slots": [
+    [
+      2,
+      3
+    ],
+    [
+      5,
+      4
+    ]
+  ],
+  "secondary_pair_slots": [
+    [
+      0,
+      1
+    ],
+    [
+      7,
+      6
+    ]
+  ],
+  "input_contract": "identical payload/sequence bytes and preceding packet/IP-ID state for every adjacent pair; initial IDs equal and each stream monotonic",
+  "instrumentation": "six physical 0xCC0 reads per path; construction/execution/independent validation included; direct skips RPC work",
+  "source_file_hashes": [
+    "c371f738db25319fd18a415a2585979ceeadc7ada59fdb8516e3b7f7c7a8619f  /home/coyang/zynq-parrot-sel4-network-direct/sel4/sel4test/sel4_rpc_network_direct_test.c",
+    "f1688d507fd3e0a288249a374b3ec32c95af4d90127376aad4e0441abb57be5e  /home/coyang/zynq-parrot-sel4-network-direct/sel4/sel4test/sel4_rpc_network_direct_server.c",
+    "5cc50dac7d0ca5938433216ab0b1d390ea74576ebebfef015183467f5a2aaa24  /home/coyang/zynq-parrot-sel4-network-direct/sel4/sel4test/sel4_rpc_network_service.c",
+    "2ebcc0f8bfd90d265ff90ad94c30216738ecd35796a6e85c570452d2ad04ab0c  /home/coyang/zynq-parrot-sel4-network-direct/sel4/sel4test/sel4_rpc_network_service.h",
+    "640ccdcecb810a817af0d6d8043d3d8bd05f34d0bcfc8152c48b624da05c985d  /home/coyang/zynq-parrot-sel4-network-direct/sel4/sel4test/sel4_rpc_network.cmake",
+    "a50c09f87575285c560962c76acceaeb71551b350fc7d7d70735b973d5e20897  /home/coyang/zynq-parrot-sel4-network-direct/sel4/workloads/lwip_udp/workload.h",
+    "60061e7841e091c17aa061159c4dd67a44cc9c163958e2d58e9568a9d770e126  /home/coyang/zynq-parrot-sel4-network-direct/sel4/workloads/lwip_udp/lwipopts.h",
+    "6cdb2b7370d14b530ea76e91118a33caddcdaf2bb9152e79cdddf0e664a3dfc4  /home/coyang/zynq-parrot-sel4-network-direct/sel4/workloads/lwip_udp/workload.c",
+    "1aab93d151b8a2324fbbab6522fa0377bc3a35a0d7e5d36d02ae8ba85d300fb5  /home/coyang/zynq-parrot-sel4-network-direct/sel4/workloads/lwip_udp/arch/cc.h",
+    "658217ed63ffc52935aabc453a775068d181b1b3c0e4a7e135e89a5dce018591  /home/coyang/zynq-parrot-sel4-network-direct/sel4/internal/blackparrot_rpc_abi.h",
+    "7af4f7ff87e9045019ba66a5a12e6598bad2a3e5c53f1d6ed4ba0b0f263169d9  /home/coyang/zynq-parrot-sel4-network-direct/sel4/src/protected_rpc.c",
+    "f089760e726ca19451f83d7f5efb9080c1a79d2412264d00c188f065cc967f64  /home/coyang/zynq-parrot-sel4-network-direct/sel4/src/protected_rpc_sel4.c",
+    "73a2790f8c1ef1429a1988c00beaac8b0779cae32b83550e583094b5c2c6d517  /home/coyang/zynq-parrot-sel4-network-direct/sel4/src/protected_rpc_hardware_blackparrot.c",
+    "f3b9e0cfce35fd6951b98a834e939696ee7e8cfefe2065475f9545a3591e6ac7  /home/coyang/zynq-parrot-sel4-network-direct/sel4/src/protected_rpc_blackparrot_sel4.c",
+    "4960e95821caaaa624716669485ce2e2d1228c971d8b3804511d9e4d6b0e5997  /home/coyang/zynq-parrot-sel4-network-direct/sel4/src/protected_rpc_blackparrot_server.c",
+    "328fa88a640dac123cc147ee5bf86bb180cc5b3cabfdd807994227f4e2ff79ea  /home/coyang/zynq-parrot-sel4-network-direct/sel4/platform/blackparrot/kernel/rpc.c",
+    "3cafdac42a7e87d339e0c3b3f84c9192197c13bb3cac70e9201c884d9e4c117a  /home/coyang/zynq-parrot-sel4-network-direct/linux-tests/opensbi-platform/blackparrot/rpc.c",
+    "bbf9c80009ac9b5efb8a1863c216f28c4c65c4a07686c3f9ab4b6347b5ed42bd  /home/coyang/zynq-parrot-sel4-network-direct/scripts/sel4/analyze_network_direct.py"
+  ],
+  "session_lock": "/home/coyang/fpga-artifacts/pynq-session.lock",
+  "board_session": "/home/coyang/zynq-parrot-sel4-network-direct/logs/sel4-network-direct-20261121/board-20261121T082911Z",
+  "session_status": "PASS",
+  "session_released": true,
+  "trials": [
+    {
+      "trial": 1,
+      "log": "sel4/results/sel4-network-direct-fpga-trial1.log",
+      "sha256": "72d059db4e4ef0ab9a9c405e7e195aed5ce117a1d6d41878e6c3cb6c6ccb5179",
+      "operations": 792,
+      "direct_operations": 396,
+      "server_operations": 396,
+      "strict_gate": "PASS",
+      "runner_exit": 0
+    },
+    {
+      "trial": 2,
+      "log": "sel4/results/sel4-network-direct-fpga-trial2.log",
+      "sha256": "4f8760789d29d6a5b700c9f505d4c8da08dde487cf4495e581f04c54875f91a9",
+      "operations": 792,
+      "direct_operations": 396,
+      "server_operations": 396,
+      "strict_gate": "PASS",
+      "runner_exit": 0
+    },
+    {
+      "trial": 3,
+      "log": "sel4/results/sel4-network-direct-fpga-trial3.log",
+      "sha256": "0155e0ae33bed1e9ac7f8d36e951850a140893ddcaa91288ca0b49cc994517b3",
+      "operations": 792,
+      "direct_operations": 396,
+      "server_operations": 396,
+      "strict_gate": "PASS",
+      "runner_exit": 0
+    }
+  ],
+  "summary_sha256": "6541194e098723d33fd9eb660fb126018e729b0d5977b762a223c1c86d15da73",
+  "superseded_draft": {
+    "source_commit": "0f600dae6",
+    "board_session": "/home/coyang/zynq-parrot-sel4-network-direct/logs/sel4-network-direct-20261121/board-20261121T081958Z",
+    "scope_file": "/home/coyang/zynq-parrot-sel4-network-direct/logs/sel4-network-direct-20261121/six-phase-draft/scope.txt",
+    "reason": "unequal per-instance request reuse; superseded before examining its timing JSON"
+  },
+  "limits": [
+    "one caller/server binding, synchronous trusted bounded integer-only prefaulted service",
+    "in-memory IPv4 UDP interface; NIC/Ethernet/DMA/wire/socket blocking unmeasured",
+    "stack init/close, binding and comparison process setup/cleanup are separate; no full per-route application-lifetime estimate",
+    "server init is included in comparison setup; other stack init/close intervals are outside setup/cleanup as documented",
+    "component stack intervals cover validating handler for protected paths and raw protocol API for direct",
+    "no additional retained-thread performance, pure hardware-transition attribution or CPU-accounting-equivalence claim"
+  ],
+  "offline_validation": {
+    "direct_qemu": {
+      "operations": 396,
+      "direct": 198,
+      "server": 198,
+      "suite": "3passed0disabled",
+      "raw_sha256": "c832ddb38988ab1922ec84551bf8fad174330e8a2b219eabedbb9171e4a37a0d"
+    },
+    "default_network_qemu_regression": {
+      "operations": 198,
+      "suite": "3passed0disabled",
+      "raw_sha256": "5ed7a1e9fd9c470fc038146f1c214d9d00973ee7ad9dcd2f2f61c28da5b2ed3a"
+    },
+    "analyzer_tests": 16,
+    "reservation_recovery_tests": 8,
+    "summary_negative_gates": [
+      "insufficientrepetitions",
+      "duplicatetranscript",
+      "superseded6phaseshape"
+    ]
+  },
+  "session_console": "/home/coyang/zynq-parrot-sel4-network-direct/logs/sel4-network-direct-20261121/final-session-console.log",
+  "independent_review": "raw arithmetic, exact summary reproduction, source/ELF/NBF/library/route/runner identity and lifecycle containment verified; no blocking findings"
+}

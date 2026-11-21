@@ -1,0 +1,1954 @@
+{
+  "scope": "BP-SEL4-004 physical protected execution overhead relative to equivalent direct in-process lwIP UDP operations",
+  "trial_count": 3,
+  "operations": 2376,
+  "direct_operations": 1188,
+  "server_operations": 1188,
+  "recurring_operations": 2304,
+  "sources": [
+    {
+      "file": "sel4/results/sel4-network-direct-fpga-trial1.log",
+      "sha256": "72d059db4e4ef0ab9a9c405e7e195aed5ce117a1d6d41878e6c3cb6c6ccb5179"
+    },
+    {
+      "file": "sel4/results/sel4-network-direct-fpga-trial2.log",
+      "sha256": "4f8760789d29d6a5b700c9f505d4c8da08dde487cf4495e581f04c54875f91a9"
+    },
+    {
+      "file": "sel4/results/sel4-network-direct-fpga-trial3.log",
+      "sha256": "0155e0ae33bed1e9ac7f8d36e951850a140893ddcaa91288ca0b49cc994517b3"
+    }
+  ],
+  "lifecycle_by_trial": [
+    {
+      "direct_init_cycles": 2425,
+      "direct_close_cycles": 587,
+      "server_init_cycles": 2222,
+      "server_close_cycles": 2849,
+      "setup_cycles": 2560308,
+      "cleanup_cycles": 1198922,
+      "process": "destroyed",
+      "containment": {
+        "server_init_cycles": "included in setup_cycles",
+        "server_close_cycles": "outside cleanup_cycles; occurs before final control completion",
+        "direct_init_cycles": "outside setup_cycles",
+        "direct_close_cycles": "outside cleanup_cycles"
+      },
+      "interpretation": "These intervals overlap where stated; do not add them into an application-lifetime total."
+    },
+    {
+      "direct_init_cycles": 2508,
+      "direct_close_cycles": 631,
+      "server_init_cycles": 2217,
+      "server_close_cycles": 715,
+      "setup_cycles": 2567279,
+      "cleanup_cycles": 1198770,
+      "process": "destroyed",
+      "containment": {
+        "server_init_cycles": "included in setup_cycles",
+        "server_close_cycles": "outside cleanup_cycles; occurs before final control completion",
+        "direct_init_cycles": "outside setup_cycles",
+        "direct_close_cycles": "outside cleanup_cycles"
+      },
+      "interpretation": "These intervals overlap where stated; do not add them into an application-lifetime total."
+    },
+    {
+      "direct_init_cycles": 2453,
+      "direct_close_cycles": 589,
+      "server_init_cycles": 2242,
+      "server_close_cycles": 2828,
+      "setup_cycles": 2559448,
+      "cleanup_cycles": 1197792,
+      "process": "destroyed",
+      "containment": {
+        "server_init_cycles": "included in setup_cycles",
+        "server_close_cycles": "outside cleanup_cycles; occurs before final control completion",
+        "direct_init_cycles": "outside setup_cycles",
+        "direct_close_cycles": "outside cleanup_cycles"
+      },
+      "interpretation": "These intervals overlap where stated; do not add them into an application-lifetime total."
+    }
+  ],
+  "payloads": [
+    {
+      "payload_bytes": 64,
+      "primary_hardware_protected_over_direct": {
+        "paired_comparison_count": 6,
+        "direct_recurring_median_cycles": {
+          "median": 5178.0,
+          "range": [
+            5176.0,
+            5180.0
+          ]
+        },
+        "candidate_recurring_median_cycles": {
+          "median": 5971.0,
+          "range": [
+            5971.0,
+            5975.0
+          ]
+        },
+        "candidate_over_direct_recurring_cost_ratio": {
+          "median": 1.1532446306982629,
+          "range": [
+            1.1527027027027028,
+            1.1543663060278206
+          ]
+        },
+        "recurring_excess_cycles": {
+          "median": 793.5,
+          "range": [
+            791.0,
+            799.0
+          ]
+        },
+        "recurring_overhead_percent": {
+          "median": 15.324463069826278,
+          "range": [
+            15.27027027027028,
+            15.436630602782063
+          ]
+        },
+        "batch_all_33_including_binding": {
+          "candidate_over_direct_cost_ratio": {
+            "median": 1.2216572286480514,
+            "range": [
+              1.2049337918708873,
+              1.2423926273691532
+            ]
+          },
+          "excess_cycles": {
+            "median": 40324.0,
+            "range": [
+              37840,
+              44608
+            ]
+          },
+          "overhead_percent": {
+            "median": 22.165722864805137,
+            "range": [
+              20.493379187088735,
+              24.23926273691532
+            ]
+          }
+        },
+        "raw_pairs": [
+          {
+            "trial": 1,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 5180.0,
+            "candidate_recurring_median_cycles": 5971.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1527027027027028,
+            "recurring_excess_cycles": 791.0,
+            "recurring_overhead_percent": 15.27027027027028,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 184032,
+              "candidate_operation_cycles": 217487,
+              "candidate_bind_cycles": 8725,
+              "candidate_unbind_cycles": 2428,
+              "candidate_total_cycles": 228640,
+              "candidate_over_direct_cost_ratio": 1.2423926273691532,
+              "excess_cycles": 44608,
+              "overhead_percent": 24.23926273691532
+            }
+          },
+          {
+            "trial": 1,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 5176.0,
+            "candidate_recurring_median_cycles": 5971.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1535935085007727,
+            "recurring_excess_cycles": 795.0,
+            "recurring_overhead_percent": 15.35935085007727,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 181898,
+              "candidate_operation_cycles": 212120,
+              "candidate_bind_cycles": 5904,
+              "candidate_unbind_cycles": 2356,
+              "candidate_total_cycles": 220380,
+              "candidate_over_direct_cost_ratio": 1.2115581259826935,
+              "excess_cycles": 38482,
+              "overhead_percent": 21.155812598269353
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 5180.0,
+            "candidate_recurring_median_cycles": 5972.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1528957528957529,
+            "recurring_excess_cycles": 792.0,
+            "recurring_overhead_percent": 15.289575289575286,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 182032,
+              "candidate_operation_cycles": 212796,
+              "candidate_bind_cycles": 8796,
+              "candidate_unbind_cycles": 2530,
+              "candidate_total_cycles": 224122,
+              "candidate_over_direct_cost_ratio": 1.2312230816559726,
+              "excess_cycles": 42090,
+              "overhead_percent": 23.12230816559726
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 5176.0,
+            "candidate_recurring_median_cycles": 5975.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1543663060278206,
+            "recurring_excess_cycles": 799.0,
+            "recurring_overhead_percent": 15.436630602782063,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 184645,
+              "candidate_operation_cycles": 214247,
+              "candidate_bind_cycles": 5985,
+              "candidate_unbind_cycles": 2253,
+              "candidate_total_cycles": 222485,
+              "candidate_over_direct_cost_ratio": 1.2049337918708873,
+              "excess_cycles": 37840,
+              "overhead_percent": 20.493379187088735
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 5180.0,
+            "candidate_recurring_median_cycles": 5971.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1527027027027028,
+            "recurring_excess_cycles": 791.0,
+            "recurring_overhead_percent": 15.27027027027028,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 184118,
+              "candidate_operation_cycles": 217538,
+              "candidate_bind_cycles": 8771,
+              "candidate_unbind_cycles": 2393,
+              "candidate_total_cycles": 228702,
+              "candidate_over_direct_cost_ratio": 1.242149056583278,
+              "excess_cycles": 44584,
+              "overhead_percent": 24.2149056583278
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 5176.0,
+            "candidate_recurring_median_cycles": 5971.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1535935085007727,
+            "recurring_excess_cycles": 795.0,
+            "recurring_overhead_percent": 15.35935085007727,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 181799,
+              "candidate_operation_cycles": 212212,
+              "candidate_bind_cycles": 5784,
+              "candidate_unbind_cycles": 2361,
+              "candidate_total_cycles": 220357,
+              "candidate_over_direct_cost_ratio": 1.2120913756401301,
+              "excess_cycles": 38558,
+              "overhead_percent": 21.209137564013012
+            }
+          }
+        ]
+      },
+      "secondary_ipc_over_direct": {
+        "paired_comparison_count": 6,
+        "direct_recurring_median_cycles": {
+          "median": 5179.5,
+          "range": [
+            5175.0,
+            5189.0
+          ]
+        },
+        "candidate_recurring_median_cycles": {
+          "median": 8348.0,
+          "range": [
+            8327.5,
+            8360.5
+          ]
+        },
+        "candidate_over_direct_recurring_cost_ratio": {
+          "median": 1.6107718565485776,
+          "range": [
+            1.6079206012719214,
+            1.6155555555555556
+          ]
+        },
+        "recurring_excess_cycles": {
+          "median": 3166.0,
+          "range": [
+            3152.5,
+            3185.5
+          ]
+        },
+        "recurring_overhead_percent": {
+          "median": 61.07718565485776,
+          "range": [
+            60.79206012719214,
+            61.555555555555564
+          ]
+        },
+        "batch_all_33_including_binding": {
+          "candidate_over_direct_cost_ratio": {
+            "median": 1.5910303672950254,
+            "range": [
+              1.5599989453979803,
+              1.6051261971187574
+            ]
+          },
+          "excess_cycles": {
+            "median": 109927.5,
+            "range": [
+              106201,
+              111270
+            ]
+          },
+          "overhead_percent": {
+            "median": 59.10303672950255,
+            "range": [
+              55.999894539798035,
+              60.512619711875736
+            ]
+          }
+        },
+        "raw_pairs": [
+          {
+            "trial": 1,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 5189.0,
+            "candidate_recurring_median_cycles": 8350.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.6091732511081134,
+            "recurring_excess_cycles": 3161.0,
+            "recurring_overhead_percent": 60.91732511081134,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 189645,
+              "candidate_operation_cycles": 295846,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 295846,
+              "candidate_over_direct_cost_ratio": 1.5599989453979803,
+              "excess_cycles": 106201,
+              "overhead_percent": 55.999894539798035
+            }
+          },
+          {
+            "trial": 1,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 5175.0,
+            "candidate_recurring_median_cycles": 8360.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.6155555555555556,
+            "recurring_excess_cycles": 3185.5,
+            "recurring_overhead_percent": 61.555555555555564,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 183879,
+              "candidate_operation_cycles": 295149,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 295149,
+              "candidate_over_direct_cost_ratio": 1.6051261971187574,
+              "excess_cycles": 111270,
+              "overhead_percent": 60.512619711875736
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 5184.0,
+            "candidate_recurring_median_cycles": 8358.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.6123649691358024,
+            "recurring_excess_cycles": 3174.5,
+            "recurring_overhead_percent": 61.23649691358024,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 188229,
+              "candidate_operation_cycles": 297244,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 297244,
+              "candidate_over_direct_cost_ratio": 1.5791615532144356,
+              "excess_cycles": 109015,
+              "overhead_percent": 57.91615532144356
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 5175.0,
+            "candidate_recurring_median_cycles": 8346.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.6127536231884059,
+            "recurring_excess_cycles": 3171.0,
+            "recurring_overhead_percent": 61.275362318840585,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 183717,
+              "candidate_operation_cycles": 294627,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 294627,
+              "candidate_over_direct_cost_ratio": 1.603700256372573,
+              "excess_cycles": 110910,
+              "overhead_percent": 60.37002563725731
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 5189.0,
+            "candidate_recurring_median_cycles": 8343.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.6079206012719214,
+            "recurring_excess_cycles": 3154.5,
+            "recurring_overhead_percent": 60.79206012719214,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 189642,
+              "candidate_operation_cycles": 295868,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 295868,
+              "candidate_over_direct_cost_ratio": 1.5601396315162253,
+              "excess_cycles": 106226,
+              "overhead_percent": 56.01396315162253
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 5175.0,
+            "candidate_recurring_median_cycles": 8327.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.6091787439613527,
+            "recurring_excess_cycles": 3152.5,
+            "recurring_overhead_percent": 60.917874396135275,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 183845,
+              "candidate_operation_cycles": 294685,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 294685,
+              "candidate_over_direct_cost_ratio": 1.6028991813756153,
+              "excess_cycles": 110840,
+              "overhead_percent": 60.28991813756153
+            }
+          }
+        ]
+      },
+      "bootstrap_samples_by_trial": [
+        {
+          "direct": [
+            {
+              "total": 13332,
+              "build": 2094,
+              "pre": 2,
+              "stack": 4696,
+              "post": 1,
+              "verify": 6539
+            },
+            {
+              "total": 6304,
+              "build": 1528,
+              "pre": 2,
+              "stack": 2672,
+              "post": 1,
+              "verify": 2101
+            },
+            {
+              "total": 7211,
+              "build": 1614,
+              "pre": 2,
+              "stack": 3462,
+              "post": 1,
+              "verify": 2132
+            },
+            {
+              "total": 8493,
+              "build": 3654,
+              "pre": 2,
+              "stack": 2736,
+              "post": 1,
+              "verify": 2100
+            }
+          ],
+          "fixed": [
+            {
+              "total": 12950,
+              "build": 4157,
+              "pre": 1722,
+              "stack": 4511,
+              "post": 368,
+              "verify": 2192
+            },
+            {
+              "total": 7465,
+              "build": 1593,
+              "pre": 758,
+              "stack": 2635,
+              "post": 277,
+              "verify": 2202
+            }
+          ],
+          "ipc": [
+            {
+              "total": 13480,
+              "build": 1532,
+              "pre": 2376,
+              "stack": 5363,
+              "post": 1939,
+              "verify": 2270
+            },
+            {
+              "total": 10621,
+              "build": 1502,
+              "pre": 1920,
+              "stack": 3312,
+              "post": 1578,
+              "verify": 2309
+            }
+          ]
+        },
+        {
+          "direct": [
+            {
+              "total": 9672,
+              "build": 2058,
+              "pre": 2,
+              "stack": 4689,
+              "post": 1,
+              "verify": 2922
+            },
+            {
+              "total": 6359,
+              "build": 1528,
+              "pre": 2,
+              "stack": 2789,
+              "post": 1,
+              "verify": 2039
+            },
+            {
+              "total": 10156,
+              "build": 1518,
+              "pre": 2,
+              "stack": 6487,
+              "post": 1,
+              "verify": 2148
+            },
+            {
+              "total": 6211,
+              "build": 1525,
+              "pre": 2,
+              "stack": 2650,
+              "post": 1,
+              "verify": 2033
+            }
+          ],
+          "fixed": [
+            {
+              "total": 10423,
+              "build": 1666,
+              "pre": 1652,
+              "stack": 4414,
+              "post": 463,
+              "verify": 2228
+            },
+            {
+              "total": 9959,
+              "build": 1512,
+              "pre": 683,
+              "stack": 2599,
+              "post": 252,
+              "verify": 4913
+            }
+          ],
+          "ipc": [
+            {
+              "total": 13568,
+              "build": 1532,
+              "pre": 2307,
+              "stack": 5454,
+              "post": 1930,
+              "verify": 2345
+            },
+            {
+              "total": 10685,
+              "build": 1502,
+              "pre": 1853,
+              "stack": 3497,
+              "post": 1608,
+              "verify": 2225
+            }
+          ]
+        },
+        {
+          "direct": [
+            {
+              "total": 13366,
+              "build": 2095,
+              "pre": 2,
+              "stack": 4711,
+              "post": 1,
+              "verify": 6557
+            },
+            {
+              "total": 6334,
+              "build": 1529,
+              "pre": 2,
+              "stack": 2701,
+              "post": 1,
+              "verify": 2101
+            },
+            {
+              "total": 7145,
+              "build": 1574,
+              "pre": 2,
+              "stack": 3466,
+              "post": 1,
+              "verify": 2102
+            },
+            {
+              "total": 8493,
+              "build": 1514,
+              "pre": 2,
+              "stack": 4881,
+              "post": 1,
+              "verify": 2095
+            }
+          ],
+          "fixed": [
+            {
+              "total": 13026,
+              "build": 4125,
+              "pre": 1759,
+              "stack": 4555,
+              "post": 368,
+              "verify": 2219
+            },
+            {
+              "total": 7515,
+              "build": 1625,
+              "pre": 758,
+              "stack": 2596,
+              "post": 277,
+              "verify": 2259
+            }
+          ],
+          "ipc": [
+            {
+              "total": 13512,
+              "build": 1532,
+              "pre": 2420,
+              "stack": 5371,
+              "post": 1941,
+              "verify": 2248
+            },
+            {
+              "total": 10589,
+              "build": 1502,
+              "pre": 1870,
+              "stack": 3331,
+              "post": 1578,
+              "verify": 2308
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "payload_bytes": 512,
+      "primary_hardware_protected_over_direct": {
+        "paired_comparison_count": 6,
+        "direct_recurring_median_cycles": {
+          "median": 25878.25,
+          "range": [
+            25872.0,
+            25885.0
+          ]
+        },
+        "candidate_recurring_median_cycles": {
+          "median": 26823.75,
+          "range": [
+            26820.0,
+            26850.5
+          ]
+        },
+        "candidate_over_direct_recurring_cost_ratio": {
+          "median": 1.0364388115138956,
+          "range": [
+            1.0362758354259223,
+            1.0378014842300556
+          ]
+        },
+        "recurring_excess_cycles": {
+          "median": 943.0,
+          "range": [
+            939.0,
+            978.0
+          ]
+        },
+        "recurring_overhead_percent": {
+          "median": 3.6438811513895497,
+          "range": [
+            3.6275835425922276,
+            3.780148423005558
+          ]
+        },
+        "batch_all_33_including_binding": {
+          "candidate_over_direct_cost_ratio": {
+            "median": 1.0512077567997689,
+            "range": [
+              1.0463452595934088,
+              1.0566212342565027
+            ]
+          },
+          "excess_cycles": {
+            "median": 42641.0,
+            "range": [
+              38650,
+              47051
+            ]
+          },
+          "overhead_percent": {
+            "median": 5.120775679976896,
+            "range": [
+              4.634525959340885,
+              5.662123425650267
+            ]
+          }
+        },
+        "raw_pairs": [
+          {
+            "trial": 1,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 25875.5,
+            "candidate_recurring_median_cycles": 26850.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0376804312960135,
+            "recurring_excess_cycles": 975.0,
+            "recurring_overhead_percent": 3.7680431296013506,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 833167,
+              "candidate_operation_cycles": 867008,
+              "candidate_bind_cycles": 7662,
+              "candidate_unbind_cycles": 2495,
+              "candidate_total_cycles": 877165,
+              "candidate_over_direct_cost_ratio": 1.0528081405048448,
+              "excess_cycles": 43998,
+              "overhead_percent": 5.280814050484484
+            }
+          },
+          {
+            "trial": 1,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 25885.0,
+            "candidate_recurring_median_cycles": 26824.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.0362758354259223,
+            "recurring_excess_cycles": 939.0,
+            "recurring_overhead_percent": 3.6275835425922276,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 832215,
+              "candidate_operation_cycles": 865287,
+              "candidate_bind_cycles": 5947,
+              "candidate_unbind_cycles": 2265,
+              "candidate_total_cycles": 873499,
+              "candidate_over_direct_cost_ratio": 1.049607373094693,
+              "excess_cycles": 41284,
+              "overhead_percent": 4.96073730946931
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 25880.5,
+            "candidate_recurring_median_cycles": 26823.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0364366994455285,
+            "recurring_excess_cycles": 943.0,
+            "recurring_overhead_percent": 3.643669944552852,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 830978,
+              "candidate_operation_cycles": 865887,
+              "candidate_bind_cycles": 9750,
+              "candidate_unbind_cycles": 2392,
+              "candidate_total_cycles": 878029,
+              "candidate_over_direct_cost_ratio": 1.0566212342565027,
+              "excess_cycles": 47051,
+              "overhead_percent": 5.662123425650267
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 25877.5,
+            "candidate_recurring_median_cycles": 26820.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0364409235822625,
+            "recurring_excess_cycles": 943.0,
+            "recurring_overhead_percent": 3.6440923582262474,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 833958,
+              "candidate_operation_cycles": 864379,
+              "candidate_bind_cycles": 5888,
+              "candidate_unbind_cycles": 2341,
+              "candidate_total_cycles": 872608,
+              "candidate_over_direct_cost_ratio": 1.0463452595934088,
+              "excess_cycles": 38650,
+              "overhead_percent": 4.634525959340885
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 25872.0,
+            "candidate_recurring_median_cycles": 26850.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.0378014842300556,
+            "recurring_excess_cycles": 978.0,
+            "recurring_overhead_percent": 3.780148423005558,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 832932,
+              "candidate_operation_cycles": 866947,
+              "candidate_bind_cycles": 7686,
+              "candidate_unbind_cycles": 2495,
+              "candidate_total_cycles": 877128,
+              "candidate_over_direct_cost_ratio": 1.0530607540591548,
+              "excess_cycles": 44196,
+              "overhead_percent": 5.306075405915478
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 25879.0,
+            "candidate_recurring_median_cycles": 26820.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.0363615286525754,
+            "recurring_excess_cycles": 941.0,
+            "recurring_overhead_percent": 3.636152865257536,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 832098,
+              "candidate_operation_cycles": 865060,
+              "candidate_bind_cycles": 5915,
+              "candidate_unbind_cycles": 2306,
+              "candidate_total_cycles": 873281,
+              "candidate_over_direct_cost_ratio": 1.049492968376321,
+              "excess_cycles": 41183,
+              "overhead_percent": 4.9492968376321
+            }
+          }
+        ]
+      },
+      "secondary_ipc_over_direct": {
+        "paired_comparison_count": 6,
+        "direct_recurring_median_cycles": {
+          "median": 25875.75,
+          "range": [
+            25871.0,
+            25880.5
+          ]
+        },
+        "candidate_recurring_median_cycles": {
+          "median": 29041.75,
+          "range": [
+            29030.0,
+            29061.0
+          ]
+        },
+        "candidate_over_direct_recurring_cost_ratio": {
+          "median": 1.1223202290944172,
+          "range": [
+            1.1219064546666409,
+            1.1231304347826088
+          ]
+        },
+        "recurring_excess_cycles": {
+          "median": 3165.25,
+          "range": [
+            3155.0,
+            3186.0
+          ]
+        },
+        "recurring_overhead_percent": {
+          "median": 12.23202290944172,
+          "range": [
+            12.190645466664085,
+            12.313043478260877
+          ]
+        },
+        "batch_all_33_including_binding": {
+          "candidate_over_direct_cost_ratio": {
+            "median": 1.132298919106149,
+            "range": [
+              1.1320782347956144,
+              1.135024920161626
+            ]
+          },
+          "excess_cycles": {
+            "median": 110203.5,
+            "range": [
+              110032,
+              112213
+            ]
+          },
+          "overhead_percent": {
+            "median": 13.229891910614889,
+            "range": [
+              13.207823479561442,
+              13.502492016162604
+            ]
+          }
+        },
+        "raw_pairs": [
+          {
+            "trial": 1,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 25875.0,
+            "candidate_recurring_median_cycles": 29030.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1219323671497585,
+            "recurring_excess_cycles": 3155.0,
+            "recurring_overhead_percent": 12.193236714975853,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 830801,
+              "candidate_operation_cycles": 942909,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 942909,
+              "candidate_over_direct_cost_ratio": 1.1349396546224668,
+              "excess_cycles": 112108,
+              "overhead_percent": 13.493965462246681
+            }
+          },
+          {
+            "trial": 1,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 25880.5,
+            "candidate_recurring_median_cycles": 29035.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.1219064546666409,
+            "recurring_excess_cycles": 3155.0,
+            "recurring_overhead_percent": 12.190645466664085,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 833240,
+              "candidate_operation_cycles": 943344,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 943344,
+              "candidate_over_direct_cost_ratio": 1.132139599635159,
+              "excess_cycles": 110104,
+              "overhead_percent": 13.213959963515908
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 25875.0,
+            "candidate_recurring_median_cycles": 29061.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1231304347826088,
+            "recurring_excess_cycles": 3186.0,
+            "recurring_overhead_percent": 12.313043478260877,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 832895,
+              "candidate_operation_cycles": 943198,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 943198,
+              "candidate_over_direct_cost_ratio": 1.1324332598947047,
+              "excess_cycles": 110303,
+              "overhead_percent": 13.243325989470467
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 25877.0,
+            "candidate_recurring_median_cycles": 29043.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.122367353248058,
+            "recurring_excess_cycles": 3166.5,
+            "recurring_overhead_percent": 12.236735324805803,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 831054,
+              "candidate_operation_cycles": 943267,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 943267,
+              "candidate_over_direct_cost_ratio": 1.135024920161626,
+              "excess_cycles": 112213,
+              "overhead_percent": 13.502492016162604
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 25871.0,
+            "candidate_recurring_median_cycles": 29043.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.1226083259247805,
+            "recurring_excess_cycles": 3172.0,
+            "recurring_overhead_percent": 12.260832592478055,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 832795,
+              "candidate_operation_cycles": 942861,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 942861,
+              "candidate_over_direct_cost_ratio": 1.132164578317593,
+              "excess_cycles": 110066,
+              "overhead_percent": 13.21645783175931
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 25876.5,
+            "candidate_recurring_median_cycles": 29040.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.1222731049407764,
+            "recurring_excess_cycles": 3164.0,
+            "recurring_overhead_percent": 12.227310494077637,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 833082,
+              "candidate_operation_cycles": 943114,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 943114,
+              "candidate_over_direct_cost_ratio": 1.1320782347956144,
+              "excess_cycles": 110032,
+              "overhead_percent": 13.207823479561442
+            }
+          }
+        ]
+      },
+      "bootstrap_samples_by_trial": [
+        {
+          "direct": [
+            {
+              "total": 24651,
+              "build": 9287,
+              "pre": 2,
+              "stack": 4911,
+              "post": 1,
+              "verify": 10450
+            },
+            {
+              "total": 26912,
+              "build": 9170,
+              "pre": 2,
+              "stack": 5036,
+              "post": 1,
+              "verify": 12703
+            },
+            {
+              "total": 25610,
+              "build": 9160,
+              "pre": 2,
+              "stack": 5745,
+              "post": 1,
+              "verify": 10702
+            },
+            {
+              "total": 27041,
+              "build": 9135,
+              "pre": 2,
+              "stack": 7331,
+              "post": 1,
+              "verify": 10572
+            }
+          ],
+          "fixed": [
+            {
+              "total": 29733,
+              "build": 9322,
+              "pre": 969,
+              "stack": 6014,
+              "post": 316,
+              "verify": 13112
+            },
+            {
+              "total": 28670,
+              "build": 9246,
+              "pre": 691,
+              "stack": 5164,
+              "post": 277,
+              "verify": 13292
+            }
+          ],
+          "ipc": [
+            {
+              "total": 30728,
+              "build": 9118,
+              "pre": 1820,
+              "stack": 7744,
+              "post": 1366,
+              "verify": 10680
+            },
+            {
+              "total": 31155,
+              "build": 11244,
+              "pre": 1899,
+              "stack": 5669,
+              "post": 1509,
+              "verify": 10834
+            }
+          ]
+        },
+        {
+          "direct": [
+            {
+              "total": 26754,
+              "build": 9258,
+              "pre": 2,
+              "stack": 4887,
+              "post": 1,
+              "verify": 12606
+            },
+            {
+              "total": 24757,
+              "build": 9166,
+              "pre": 2,
+              "stack": 5044,
+              "post": 1,
+              "verify": 10544
+            },
+            {
+              "total": 27712,
+              "build": 9181,
+              "pre": 2,
+              "stack": 5667,
+              "post": 1,
+              "verify": 12861
+            },
+            {
+              "total": 24836,
+              "build": 9183,
+              "pre": 2,
+              "stack": 5042,
+              "post": 1,
+              "verify": 10608
+            }
+          ],
+          "fixed": [
+            {
+              "total": 27164,
+              "build": 9322,
+              "pre": 976,
+              "stack": 5925,
+              "post": 277,
+              "verify": 10664
+            },
+            {
+              "total": 28160,
+              "build": 11515,
+              "pre": 721,
+              "stack": 5047,
+              "post": 277,
+              "verify": 10600
+            }
+          ],
+          "ipc": [
+            {
+              "total": 31815,
+              "build": 9118,
+              "pre": 1743,
+              "stack": 5773,
+              "post": 1319,
+              "verify": 13862
+            },
+            {
+              "total": 31237,
+              "build": 9118,
+              "pre": 1805,
+              "stack": 5737,
+              "post": 1504,
+              "verify": 13073
+            }
+          ]
+        },
+        {
+          "direct": [
+            {
+              "total": 26757,
+              "build": 11417,
+              "pre": 2,
+              "stack": 4887,
+              "post": 1,
+              "verify": 10450
+            },
+            {
+              "total": 26851,
+              "build": 9166,
+              "pre": 2,
+              "stack": 4982,
+              "post": 1,
+              "verify": 12700
+            },
+            {
+              "total": 25642,
+              "build": 9128,
+              "pre": 2,
+              "stack": 5812,
+              "post": 1,
+              "verify": 10699
+            },
+            {
+              "total": 27046,
+              "build": 9135,
+              "pre": 2,
+              "stack": 7339,
+              "post": 1,
+              "verify": 10569
+            }
+          ],
+          "fixed": [
+            {
+              "total": 29866,
+              "build": 9322,
+              "pre": 1056,
+              "stack": 6034,
+              "post": 309,
+              "verify": 13145
+            },
+            {
+              "total": 28510,
+              "build": 9179,
+              "pre": 703,
+              "stack": 5080,
+              "post": 256,
+              "verify": 13292
+            }
+          ],
+          "ipc": [
+            {
+              "total": 30705,
+              "build": 9118,
+              "pre": 1874,
+              "stack": 7725,
+              "post": 1342,
+              "verify": 10646
+            },
+            {
+              "total": 31198,
+              "build": 11244,
+              "pre": 1893,
+              "stack": 5678,
+              "post": 1551,
+              "verify": 10832
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "payload_bytes": 1400,
+      "primary_hardware_protected_over_direct": {
+        "paired_comparison_count": 6,
+        "direct_recurring_median_cycles": {
+          "median": 64758.0,
+          "range": [
+            64755.0,
+            64762.5
+          ]
+        },
+        "candidate_recurring_median_cycles": {
+          "median": 65228.5,
+          "range": [
+            65213.5,
+            65237.5
+          ]
+        },
+        "candidate_over_direct_recurring_cost_ratio": {
+          "median": 1.0072577320233178,
+          "range": [
+            1.006963906581741,
+            1.0073970550764029
+          ]
+        },
+        "recurring_excess_cycles": {
+          "median": 470.0,
+          "range": [
+            451.0,
+            479.0
+          ]
+        },
+        "recurring_overhead_percent": {
+          "median": 0.7257732023317809,
+          "range": [
+            0.6963906581741064,
+            0.739705507640287
+          ]
+        },
+        "batch_all_33_including_binding": {
+          "candidate_over_direct_cost_ratio": {
+            "median": 1.0205757190106013,
+            "range": [
+              1.019313681444595,
+              1.02181155694794
+            ]
+          },
+          "excess_cycles": {
+            "median": 43600.5,
+            "range": [
+              40926,
+              46201
+            ]
+          },
+          "overhead_percent": {
+            "median": 2.057571901060129,
+            "range": [
+              1.931368144459511,
+              2.1811556947940014
+            ]
+          }
+        },
+        "raw_pairs": [
+          {
+            "trial": 1,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 64755.5,
+            "candidate_recurring_median_cycles": 65222.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0072117426319,
+            "recurring_excess_cycles": 467.0,
+            "recurring_overhead_percent": 0.7211742631900053,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2118347,
+              "candidate_operation_cycles": 2152088,
+              "candidate_bind_cycles": 9728,
+              "candidate_unbind_cycles": 2410,
+              "candidate_total_cycles": 2164226,
+              "candidate_over_direct_cost_ratio": 1.021657924787582,
+              "excess_cycles": 45879,
+              "overhead_percent": 2.1657924787582106
+            }
+          },
+          {
+            "trial": 1,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 64762.0,
+            "candidate_recurring_median_cycles": 65235.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.0073036657299033,
+            "recurring_excess_cycles": 473.0,
+            "recurring_overhead_percent": 0.7303665729903264,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2119107,
+              "candidate_operation_cycles": 2153331,
+              "candidate_bind_cycles": 5793,
+              "candidate_unbind_cycles": 2355,
+              "candidate_total_cycles": 2161479,
+              "candidate_over_direct_cost_ratio": 1.0199952149655491,
+              "excess_cycles": 42372,
+              "overhead_percent": 1.9995214965549124
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 64762.5,
+            "candidate_recurring_median_cycles": 65213.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.006963906581741,
+            "recurring_excess_cycles": 451.0,
+            "recurring_overhead_percent": 0.6963906581741064,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2118951,
+              "candidate_operation_cycles": 2154058,
+              "candidate_bind_cycles": 7356,
+              "candidate_unbind_cycles": 2366,
+              "candidate_total_cycles": 2163780,
+              "candidate_over_direct_cost_ratio": 1.0211562230556535,
+              "excess_cycles": 44829,
+              "overhead_percent": 2.1156223055653456
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 64760.5,
+            "candidate_recurring_median_cycles": 65237.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0073656009450205,
+            "recurring_excess_cycles": 477.0,
+            "recurring_overhead_percent": 0.7365600945020478,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2119016,
+              "candidate_operation_cycles": 2149439,
+              "candidate_bind_cycles": 8219,
+              "candidate_unbind_cycles": 2284,
+              "candidate_total_cycles": 2159942,
+              "candidate_over_direct_cost_ratio": 1.019313681444595,
+              "excess_cycles": 40926,
+              "overhead_percent": 1.931368144459511
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 2,
+            "candidate_slot": 3,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 64755.0,
+            "candidate_recurring_median_cycles": 65222.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.0072117983167324,
+            "recurring_excess_cycles": 467.0,
+            "recurring_overhead_percent": 0.7211798316732354,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2118189,
+              "candidate_operation_cycles": 2152097,
+              "candidate_bind_cycles": 9883,
+              "candidate_unbind_cycles": 2410,
+              "candidate_total_cycles": 2164390,
+              "candidate_over_direct_cost_ratio": 1.02181155694794,
+              "excess_cycles": 46201,
+              "overhead_percent": 2.1811556947940014
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 5,
+            "candidate_slot": 4,
+            "candidate_mode": "fixed",
+            "direct_recurring_median_cycles": 64755.5,
+            "candidate_recurring_median_cycles": 65234.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0073970550764029,
+            "recurring_excess_cycles": 479.0,
+            "recurring_overhead_percent": 0.739705507640287,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2119156,
+              "candidate_operation_cycles": 2153217,
+              "candidate_bind_cycles": 5859,
+              "candidate_unbind_cycles": 2359,
+              "candidate_total_cycles": 2161435,
+              "candidate_over_direct_cost_ratio": 1.019950867232049,
+              "excess_cycles": 42279,
+              "overhead_percent": 1.9950867232048974
+            }
+          }
+        ]
+      },
+      "secondary_ipc_over_direct": {
+        "paired_comparison_count": 6,
+        "direct_recurring_median_cycles": {
+          "median": 64756.75,
+          "range": [
+            64749.5,
+            64766.5
+          ]
+        },
+        "candidate_recurring_median_cycles": {
+          "median": 67952.0,
+          "range": [
+            67927.5,
+            67958.0
+          ]
+        },
+        "candidate_over_direct_recurring_cost_ratio": {
+          "median": 1.0494031166022593,
+          "range": [
+            1.0489437598443436,
+            1.0494309495498557
+          ]
+        },
+        "recurring_excess_cycles": {
+          "median": 3199.0,
+          "range": [
+            3169.5,
+            3201.0
+          ]
+        },
+        "recurring_overhead_percent": {
+          "median": 4.940311660225937,
+          "range": [
+            4.894375984434363,
+            4.943094954985572
+          ]
+        },
+        "batch_all_33_including_binding": {
+          "candidate_over_direct_cost_ratio": {
+            "median": 1.0534394406119612,
+            "range": [
+              1.0522089471525975,
+              1.0550433312515213
+            ]
+          },
+          "excess_cycles": {
+            "median": 113217.5,
+            "range": [
+              110640,
+              116689
+            ]
+          },
+          "overhead_percent": {
+            "median": 5.343944061196126,
+            "range": [
+              5.22089471525975,
+              5.504333125152128
+            ]
+          }
+        },
+        "raw_pairs": [
+          {
+            "trial": 1,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 64766.5,
+            "candidate_recurring_median_cycles": 67937.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.048952776512549,
+            "recurring_excess_cycles": 3170.5,
+            "recurring_overhead_percent": 4.895277651254903,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2118138,
+              "candidate_operation_cycles": 2229362,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 2229362,
+              "candidate_over_direct_cost_ratio": 1.0525102708133276,
+              "excess_cycles": 111224,
+              "overhead_percent": 5.25102708133276
+            }
+          },
+          {
+            "trial": 1,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 64756.0,
+            "candidate_recurring_median_cycles": 67956.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.049423991599234,
+            "recurring_excess_cycles": 3200.5,
+            "recurring_overhead_percent": 4.942399159923405,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2119100,
+              "candidate_operation_cycles": 2234593,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 2234593,
+              "candidate_over_direct_cost_ratio": 1.0545009673918173,
+              "excess_cycles": 115493,
+              "overhead_percent": 5.450096739181731
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 64757.0,
+            "candidate_recurring_median_cycles": 67958.0,
+            "candidate_over_direct_recurring_cost_ratio": 1.0494309495498557,
+            "recurring_excess_cycles": 3201.0,
+            "recurring_overhead_percent": 4.943094954985572,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2119177,
+              "candidate_operation_cycles": 2229817,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 2229817,
+              "candidate_over_direct_cost_ratio": 1.0522089471525975,
+              "excess_cycles": 110640,
+              "overhead_percent": 5.22089471525975
+            }
+          },
+          {
+            "trial": 2,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 64756.5,
+            "candidate_recurring_median_cycles": 67955.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0494004462872453,
+            "recurring_excess_cycles": 3199.0,
+            "recurring_overhead_percent": 4.940044628724527,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2119948,
+              "candidate_operation_cycles": 2236637,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 2236637,
+              "candidate_over_direct_cost_ratio": 1.0550433312515213,
+              "excess_cycles": 116689,
+              "overhead_percent": 5.504333125152128
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 0,
+            "candidate_slot": 1,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 64758.0,
+            "candidate_recurring_median_cycles": 67927.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0489437598443436,
+            "recurring_excess_cycles": 3169.5,
+            "recurring_overhead_percent": 4.894375984434363,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2118023,
+              "candidate_operation_cycles": 2229115,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 2229115,
+              "candidate_over_direct_cost_ratio": 1.0524507996372088,
+              "excess_cycles": 111092,
+              "overhead_percent": 5.245079963720878
+            }
+          },
+          {
+            "trial": 3,
+            "direct_slot": 7,
+            "candidate_slot": 6,
+            "candidate_mode": "ipc",
+            "direct_recurring_median_cycles": 64749.5,
+            "candidate_recurring_median_cycles": 67948.5,
+            "candidate_over_direct_recurring_cost_ratio": 1.0494057869172735,
+            "recurring_excess_cycles": 3199.0,
+            "recurring_overhead_percent": 4.940578691727349,
+            "batch_all_operations_including_binding": {
+              "calls": 33,
+              "bootstrap_included": true,
+              "direct_operation_cycles": 2119072,
+              "candidate_operation_cycles": 2234283,
+              "candidate_bind_cycles": 0,
+              "candidate_unbind_cycles": 0,
+              "candidate_total_cycles": 2234283,
+              "candidate_over_direct_cost_ratio": 1.054368610410595,
+              "excess_cycles": 115211,
+              "overhead_percent": 5.436861041059493
+            }
+          }
+        ]
+      },
+      "bootstrap_samples_by_trial": [
+        {
+          "direct": [
+            {
+              "total": 63925,
+              "build": 26440,
+              "pre": 2,
+              "stack": 10166,
+              "post": 1,
+              "verify": 27316
+            },
+            {
+              "total": 66088,
+              "build": 26361,
+              "pre": 2,
+              "stack": 10152,
+              "post": 1,
+              "verify": 29572
+            },
+            {
+              "total": 66900,
+              "build": 26341,
+              "pre": 2,
+              "stack": 10857,
+              "post": 1,
+              "verify": 29699
+            },
+            {
+              "total": 66894,
+              "build": 26558,
+              "pre": 2,
+              "stack": 10673,
+              "post": 1,
+              "verify": 29660
+            }
+          ],
+          "fixed": [
+            {
+              "total": 67834,
+              "build": 24316,
+              "pre": 1017,
+              "stack": 11035,
+              "post": 313,
+              "verify": 31153
+            },
+            {
+              "total": 68369,
+              "build": 26602,
+              "pre": 693,
+              "stack": 9812,
+              "post": 256,
+              "verify": 31006
+            }
+          ],
+          "ipc": [
+            {
+              "total": 71252,
+              "build": 27116,
+              "pre": 1911,
+              "stack": 10998,
+              "post": 1365,
+              "verify": 29862
+            },
+            {
+              "total": 70225,
+              "build": 26345,
+              "pre": 1991,
+              "stack": 10628,
+              "post": 1492,
+              "verify": 29769
+            }
+          ]
+        },
+        {
+          "direct": [
+            {
+              "total": 66984,
+              "build": 26467,
+              "pre": 2,
+              "stack": 10161,
+              "post": 1,
+              "verify": 30353
+            },
+            {
+              "total": 63863,
+              "build": 24301,
+              "pre": 2,
+              "stack": 12200,
+              "post": 1,
+              "verify": 27359
+            },
+            {
+              "total": 64803,
+              "build": 24303,
+              "pre": 2,
+              "stack": 13023,
+              "post": 1,
+              "verify": 27474
+            },
+            {
+              "total": 67777,
+              "build": 26662,
+              "pre": 2,
+              "stack": 10567,
+              "post": 1,
+              "verify": 30545
+            }
+          ],
+          "fixed": [
+            {
+              "total": 68912,
+              "build": 26716,
+              "pre": 984,
+              "stack": 10954,
+              "post": 281,
+              "verify": 29977
+            },
+            {
+              "total": 65117,
+              "build": 24293,
+              "pre": 792,
+              "stack": 9879,
+              "post": 256,
+              "verify": 29897
+            }
+          ],
+          "ipc": [
+            {
+              "total": 70216,
+              "build": 26344,
+              "pre": 1714,
+              "stack": 11054,
+              "post": 1382,
+              "verify": 29722
+            },
+            {
+              "total": 71513,
+              "build": 24214,
+              "pre": 2027,
+              "stack": 13902,
+              "post": 1644,
+              "verify": 29726
+            }
+          ]
+        },
+        {
+          "direct": [
+            {
+              "total": 63918,
+              "build": 26434,
+              "pre": 2,
+              "stack": 10168,
+              "post": 1,
+              "verify": 27313
+            },
+            {
+              "total": 66115,
+              "build": 26361,
+              "pre": 2,
+              "stack": 10178,
+              "post": 1,
+              "verify": 29573
+            },
+            {
+              "total": 67074,
+              "build": 26341,
+              "pre": 2,
+              "stack": 11029,
+              "post": 1,
+              "verify": 29701
+            },
+            {
+              "total": 66935,
+              "build": 26567,
+              "pre": 2,
+              "stack": 10713,
+              "post": 1,
+              "verify": 29652
+            }
+          ],
+          "fixed": [
+            {
+              "total": 67901,
+              "build": 24316,
+              "pre": 1104,
+              "stack": 11003,
+              "post": 312,
+              "verify": 31166
+            },
+            {
+              "total": 68313,
+              "build": 26574,
+              "pre": 691,
+              "stack": 9748,
+              "post": 257,
+              "verify": 31043
+            }
+          ],
+          "ipc": [
+            {
+              "total": 71165,
+              "build": 27116,
+              "pre": 1901,
+              "stack": 10964,
+              "post": 1329,
+              "verify": 29855
+            },
+            {
+              "total": 70320,
+              "build": 26345,
+              "pre": 1957,
+              "stack": 10740,
+              "post": 1514,
+              "verify": 29764
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "interpretation": [
+    "Primary hardware/direct cost ratios above one are overhead; signed excess and percentages are retained without clamping.",
+    "Recurring figures summarize adjacent phase-median comparisons across qualified repetitions; ranges are min/max, not confidence intervals.",
+    "Both once-initialized stack instances process 396 packets per trial; paired phases match preceding packet count, input bytes and IP-ID state.",
+    "Packet construction, execution and independent verification are charged; direct pays no RPC encoding, validation or dispatch.",
+    "Every first sample is retained separately. The 33-operation batch figures include all first calls and actual hardware BIND/UNBIND.",
+    "Stack initialization/close and comparison process/stack setup/cleanup remain separate; server initialization is contained within comparison setup.",
+    "There is no total isolated application-lifetime estimate; NIC, Ethernet, wire and blocking-driver behavior are unmeasured.",
+    "Process, address-space and cache effects are part of observed path costs; differences do not isolate transition hardware alone.",
+    "This uses accepted fixed-entry hardware and establishes no additional retained-thread performance or CPU-accounting equivalence."
+  ]
+}

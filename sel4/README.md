@@ -2,6 +2,20 @@ This directory contains the reproducible seL4/RV64 baseline used to develop the 
 
 # seL4 IPC acceleration workspace
 
+## Direct-execution networking reference
+
+Approved BP-SEL4-004 now has a matched direct baseline on the same FPGA: three
+repetitions pass 2,376 operations with equal initialization and 396-request
+reuse per stack instance per repetition. The primary fixed-hardware overhead
+over direct execution is 15.32% / 3.64% / 0.73% at 64/512/1400-byte payloads;
+ordinary IPC is secondary. Including all 33 calls plus BIND/UNBIND gives
+22.17% / 5.12% / 2.06% overhead. Stack init/close and comparison process
+lifecycle costs are separate, and NIC/wire costs remain unmeasured.
+
+See [the method and retained evidence](workloads/DIRECT_REFERENCE.md). These
+results use accepted V2 hardware, add no mechanism changes, and preserve the
+earlier isolated-path comparisons below.
+
 ## Userspace networking workload
 
 The isolated `experiment/sel4-network-workload` branch physically qualifies a
