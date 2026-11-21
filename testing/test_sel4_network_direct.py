@@ -18,8 +18,9 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-def synthetic_rows(mode="physical"):
-    modes = MODULE.PHYSICAL_MODES if mode == "physical" else MODULE.QEMU_MODES
+def synthetic_rows(mode="physical", *, modes_override=None):
+    modes = modes_override if modes_override is not None else (
+        MODULE.PHYSICAL_MODES if mode == "physical" else MODULE.QEMU_MODES)
     rows = []
     for payload in MODULE.PAYLOADS:
         for slot, name in enumerate(modes):
@@ -35,11 +36,11 @@ def synthetic_rows(mode="physical"):
 
 
 def fixture(mode="physical"):
-    operations, server_operations = (594, 396) if mode == "physical" else (396, 198)
+    operations, direct_operations, server_operations = (792, 396, 396) if mode == "physical" else (396, 198, 198)
     return ("\n".join(synthetic_rows(mode)) + "\n"
             "SEL4_NETWORK_DIRECT_COMPLETE stack=lwip-2.2.1 protocol=ipv4-udp-echo "
             "interface=memory payloads=64,512,1400 "
-            f"operations={operations} direct_operations=198 server_operations={server_operations} "
+            f"operations={operations} direct_operations={direct_operations} server_operations={server_operations} "
             "checksums=verified payload=verified input=matched "
             "first=retained lifecycle=separate setup_cycles=10000\n"
             "SEL4_NETWORK_DIRECT_LIFECYCLE direct_init_cycles=100 direct_close_cycles=80 "
@@ -53,29 +54,29 @@ class RowTests(unittest.TestCase):
     def test_primary_direct_cost_and_secondary_ipc_comparisons(self):
         rows = MODULE.parse_rows("\n".join(synthetic_rows()))
         result = MODULE.summarize_rows(rows)
-        self.assertEqual(result["raw_sample_count"], 594)
-        self.assertEqual(result["recurring_sample_count"], 576)
+        self.assertEqual(result["raw_sample_count"], 792)
+        self.assertEqual(result["recurring_sample_count"], 768)
         for payload in result["payloads"]:
             slots = payload["slots"]
             self.assertEqual(slots[0]["bootstrap_cycles"],
                              dict(total=9000, build=8000, pre=100, stack=500, post=200, verify=200))
-            self.assertEqual(slots[2]["bootstrap_cycles"]["total"], 11000)
-            self.assertEqual(slots[2]["recurring"]["component_median_cycles"],
+            self.assertEqual(slots[3]["bootstrap_cycles"]["total"], 12000)
+            self.assertEqual(slots[3]["recurring"]["component_median_cycles"],
                              dict(build=10, pre=20, stack=60, post=10, verify=10))
             primary = payload["primary_hardware_vs_direct"]
-            self.assertEqual([(p["direct_slot"], p["candidate_slot"]) for p in primary], [(0, 2), (5, 3)])
+            self.assertEqual([(p["direct_slot"], p["candidate_slot"]) for p in primary], [(2, 3), (5, 4)])
             self.assertAlmostEqual(primary[0]["candidate_over_direct_recurring_cost_ratio"], 1.1)
             self.assertEqual(primary[0]["recurring_excess_cycles"], 10)
             self.assertAlmostEqual(primary[0]["recurring_overhead_percent"], 10)
             batch = primary[0]["batch_all_operations_including_binding"]
             self.assertEqual(batch["calls"], 33)
             self.assertTrue(batch["bootstrap_included"])
-            self.assertEqual(batch["direct_operation_cycles"], 12200)
-            self.assertEqual(batch["candidate_operation_cycles"], 14520)
-            self.assertEqual(batch["candidate_total_cycles"], 14820)
-            self.assertAlmostEqual(batch["candidate_over_direct_cost_ratio"], 14820 / 12200)
+            self.assertEqual(batch["direct_operation_cycles"], 14200)
+            self.assertEqual(batch["candidate_operation_cycles"], 15520)
+            self.assertEqual(batch["candidate_total_cycles"], 15820)
+            self.assertAlmostEqual(batch["candidate_over_direct_cost_ratio"], 15820 / 14200)
             secondary = payload["secondary_ipc_vs_direct"]
-            self.assertEqual([(p["direct_slot"], p["candidate_slot"]) for p in secondary], [(0, 1), (5, 4)])
+            self.assertEqual([(p["direct_slot"], p["candidate_slot"]) for p in secondary], [(0, 1), (7, 6)])
             self.assertAlmostEqual(secondary[0]["candidate_over_direct_recurring_cost_ratio"], 1.4)
             self.assertFalse(any("speedup" in key for pair in primary + secondary for key in pair))
 
@@ -151,7 +152,7 @@ class TranscriptTests(unittest.TestCase):
         result = self.analyze(text)
         self.assertEqual(result["source_sha256"], hashlib.sha256(text.encode()).hexdigest())
         self.assertEqual((result["operations"], result["direct_operations"], result["server_operations"]),
-                         (594, 198, 396))
+                         (792, 396, 396))
         self.assertIn("relative to equivalent direct", result["scope"])
         self.assertIn("IPC secondary", result["scope"])
         self.assertIn("no retained-thread performance claim", result["scope"])
@@ -178,8 +179,8 @@ class TranscriptTests(unittest.TestCase):
 
     def test_exact_complete_counts_and_matched_input_required(self):
         original = fixture()
-        for before, after in [("operations=594", "operations=593"),
-                              ("direct_operations=198", "direct_operations=199"),
+        for before, after in [("operations=792", "operations=791"),
+                              ("direct_operations=396", "direct_operations=395"),
                               ("server_operations=396", "server_operations=395"),
                               ("input=matched", "input=different"),
                               ("checksums=verified", "checksums=unchecked"),
@@ -218,7 +219,7 @@ class TranscriptTests(unittest.TestCase):
     def test_markers_and_verdicts_have_strict_order(self):
         original = fixture()
         lines = original.splitlines()
-        for first, second in [(17, 18), (18, 19), (19, 20), (20, 21), (21, 22), (22, 23), (23, 24)]:
+        for first, second in [(23, 24), (24, 25), (25, 26), (26, 27), (27, 28), (28, 29), (29, 30)]:
             swapped = lines.copy()
             swapped[first], swapped[second] = swapped[second], swapped[first]
             with self.subTest(first=first), self.assertRaises(ValueError):
@@ -243,6 +244,26 @@ class TranscriptTests(unittest.TestCase):
             self.analyze(fixture("qemu"))
         with self.assertRaises(ValueError):
             self.analyze(fixture(), "qemu")
+
+    def test_superseded_six_phase_physical_shape_is_rejected(self):
+        old_modes = ("direct", "ipc", "fixed", "fixed", "ipc", "direct")
+        old_rows = synthetic_rows(modes_override=old_modes)
+        self.assertEqual(len(old_rows), 18)
+        old_tail = "\n".join(fixture().splitlines()[24:])
+        old_tail = old_tail.replace("operations=792", "operations=594", 1)
+        old_tail = old_tail.replace("direct_operations=396", "direct_operations=198", 1)
+        old_text = "\n".join(old_rows) + "\n" + old_tail + "\n"
+        with self.assertRaises(ValueError):
+            self.analyze(old_text)
+        with self.assertRaises(ValueError):
+            MODULE.parse_rows("\n".join(old_rows))
+
+    def test_equal_reuse_and_adjacent_state_contract_is_explicit(self):
+        result = self.analyze(fixture())
+        interpretation = " ".join(result["interpretation"])
+        self.assertIn("132 packets per payload and 396 total", interpretation)
+        self.assertIn("same per-stack preceding-packet count and IP-ID position", interpretation)
+        self.assertIn("equal initial IDs are checked at runtime", interpretation)
 
 
 if __name__ == "__main__":

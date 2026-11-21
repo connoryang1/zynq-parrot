@@ -18,7 +18,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PAYLOADS = (64, 512, 1400)
-PHYSICAL_MODES = ("direct", "ipc", "fixed", "fixed", "ipc", "direct")
+PHYSICAL_MODES = ("direct", "ipc", "direct", "fixed", "fixed", "direct", "ipc", "direct")
 QEMU_MODES = ("direct", "ipc", "ipc", "direct")
 COMPONENTS = ("total", "build", "pre", "stack", "post", "verify")
 UINT64_MAX = (1 << 64) - 1
@@ -176,9 +176,9 @@ def summarize_rows(rows, *, mode="physical"):
                 "all_operations": operation_summary([s for r in group for s in r["samples"]]),
                 "recurring": operation_summary([s for r in group for s in r["samples"][1:]])}
         payloads.append({"payload_bytes": payload, "slots": slots, "mode_summaries": groups,
-                         "primary_hardware_vs_direct": ([compare(slots, 0, 2), compare(slots, 5, 3)]
+                         "primary_hardware_vs_direct": ([compare(slots, 2, 3), compare(slots, 5, 4)]
                                                         if mode == "physical" else []),
-                         "secondary_ipc_vs_direct": ([compare(slots, 0, 1), compare(slots, 5, 4)]
+                         "secondary_ipc_vs_direct": ([compare(slots, 0, 1), compare(slots, 7, 6)]
                                                       if mode == "physical" else [])})
     return {"raw_sample_count": sum(r["calls"] for r in rows),
             "recurring_sample_count": sum(r["calls"] - 1 for r in rows),
@@ -190,6 +190,7 @@ def summarize_rows(rows, *, mode="physical"):
                 "Recurring comparisons exclude first samples. Full 33-operation batches include first samples and candidate binding/unbinding.",
                 "Packet operations include construction, execution, and reply verification. IPC encoding is charged to pre; direct skips RPC encoding and checks.",
                 "Request bytes match across every path for each payload/sample; generated reply IP IDs are verified monotonically within separate direct/server stack streams.",
+                "In the physical eight-phase design, each stack processes 132 packets per payload and 396 total. Each adjacent direct/candidate pair starts at the same per-stack preceding-packet count and IP-ID position; equal initial IDs are checked at runtime.",
                 "The stack component brackets bp_lwip_udp_process for direct, but the full validating service handler for IPC/hardware; it is not a pure lwIP-only comparison.",
                 "Six clock reads instrument each path. Instrumentation and independent component medians do not establish uninstrumented latency.",
                 "Direct/server initialization, close, comparison setup, and process cleanup are separate, without lifecycle amortization or whole-application-lifetime claims.",

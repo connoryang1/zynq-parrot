@@ -139,7 +139,7 @@ static int test_network_direct_reference(env_t env)
     direct_initialized = 1;
     const size_t payloads[NETWORK_CASES] = {64, 512, 1400};
 #ifdef CONFIG_PLAT_BLACKPARROT
-    const unsigned modes[] = {3, 0, 1, 1, 0, 3};
+    const unsigned modes[] = {3, 0, 3, 1, 1, 3, 0, 3};
     const uint64_t expected_server_operations = 4 * NETWORK_CASES * NETWORK_CALLS;
 #else
     const unsigned modes[] = {3, 0, 0, 3};
@@ -148,6 +148,7 @@ static int test_network_direct_reference(env_t env)
     const char *names[] = {"ipc", "fixed", "unused", "direct"};
     uint64_t operations = 0, server_operations = 0, direct_operations = 0;
     uint16_t output_ids[2] = {0, 0};
+    uint16_t first_ids[2] = {0, 0};
     int have_ids[2] = {0, 0};
     for (unsigned size_case = 0; size_case < NETWORK_CASES; size_case++) {
         for (unsigned slot = 0; slot < sizeof(modes) / sizeof(modes[0]); slot++) {
@@ -224,7 +225,11 @@ static int test_network_direct_reference(env_t env)
                 const unsigned stack_owner = mode == 3 ? 0 : 1;
                 const int valid_id = !have_ids[stack_owner]
                     || ip_id == (uint16_t)(output_ids[stack_owner] + 1);
-                const int correct = built == 0 && verified && valid_times && valid_id;
+                const int matching_initial_id = have_ids[stack_owner]
+                    || !have_ids[1 - stack_owner]
+                    || ip_id == first_ids[1 - stack_owner];
+                const int correct = built == 0 && verified && valid_times
+                    && valid_id && matching_initial_id;
                 test_assert(correct);
                 if (!correct) {
 #ifdef CONFIG_PLAT_BLACKPARROT
@@ -232,6 +237,7 @@ static int test_network_direct_reference(env_t env)
 #endif
                     goto cleanup;
                 }
+                if (!have_ids[stack_owner]) first_ids[stack_owner] = ip_id;
                 output_ids[stack_owner] = ip_id;
                 have_ids[stack_owner] = 1;
                 operations++;
