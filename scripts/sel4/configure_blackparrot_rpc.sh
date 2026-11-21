@@ -17,6 +17,9 @@ printer_regex='^SEL4IPCRPC0002$'
 if [ "$rpc_network" = ON ]; then
     printer_regex='^SEL4NETWORK0001$'
 fi
+if [ "${SEL4_NETWORK_DIRECT_REFERENCE:-OFF}" = ON ]; then
+    printer_regex='^SEL4NETWORKDIRECT0001$'
+fi
 network_patch="$project_root/sel4/patches/sel4test-rpc-network.patch"
 # Remove only this optional overlay before validating/reapplying its base.
 if git -C "$checkout/projects/sel4test" apply --reverse --check "$network_patch" 2>/dev/null; then
@@ -72,6 +75,7 @@ build_dir=$(realpath "$build_dir")
         -DKernelBlackParrotTestFinish=ON \
         -DSel4testRpcOnly=ON \
         -DSel4testRpcNetwork="$rpc_network" \
+        -DSel4testRpcNetworkDirectReference="${SEL4_NETWORK_DIRECT_REFERENCE:-OFF}" \
         -DSel4testRpcNetworkFixedOnly="${SEL4_NETWORK_FIXED_ONLY:-OFF}" \
         -DSel4testRpcSmoke="$rpc_smoke" \
         -DSel4testRpcFaultInjection="$rpc_fault_injection" \

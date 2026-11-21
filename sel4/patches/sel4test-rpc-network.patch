@@ -1,14 +1,19 @@
 --- a/apps/sel4test-tests/CMakeLists.txt
 +++ b/apps/sel4test-tests/CMakeLists.txt
-@@ -14,13 +14,24 @@
+@@ -14,13 +14,29 @@
      set(arch arm)
  endif()
  
 +if(Sel4testRpcNetwork)
 +    include(src/tests/sel4_rpc_network.cmake)
-+    set(rpc_adapter_source src/tests/sel4_rpc_network_test.c)
++    if(Sel4testRpcNetworkDirectReference)
++        set(rpc_adapter_source src/tests/sel4_rpc_network_direct_test.c)
++        set(rpc_server_source src/tests/sel4_rpc_network_direct_server.c)
++    else()
++        set(rpc_adapter_source src/tests/sel4_rpc_network_test.c)
++        set(rpc_server_source src/tests/sel4_rpc_network_server.c)
++    endif()
 +    set(rpc_service_source src/tests/sel4_rpc_network_service.c)
-+    set(rpc_server_source src/tests/sel4_rpc_network_server.c)
 +else()
 +    set(rpc_adapter_source src/tests/sel4_rpc_adapter_test.c)
 +    set(rpc_service_source src/tests/sel4_rpc_search_service.c)
@@ -27,7 +32,7 @@
          src/tests/protected_rpc.c
          src/tests/protected_rpc_sel4.c
          src/arch/${arch}/arch.c
-@@ -39,8 +50,8 @@
+@@ -39,8 +55,8 @@
      # loadable pages of sel4test-tests into its address space.
      add_executable(
          sel4-rpc-server EXCLUDE_FROM_ALL
@@ -38,7 +43,7 @@
          src/tests/protected_rpc_sel4.c
      )
      if(KernelPlatformBlackParrot)
-@@ -123,3 +134,10 @@
+@@ -123,3 +139,10 @@
          sel4serialserver_tests
      PRIVATE sel4test-driver_Config
  )

@@ -8,7 +8,8 @@ tests="$checkout/projects/sel4test/apps/sel4test-tests/src/tests"
 patch="$root/sel4/patches/sel4test-rpc-network.patch"
 for name in sel4_rpc_network_test.c sel4_rpc_network_service.c \
             sel4_rpc_network_service.h sel4_rpc_network_server.c \
-            sel4_rpc_network.cmake; do
+            sel4_rpc_network.cmake sel4_rpc_network_direct_test.c \
+            sel4_rpc_network_direct_server.c; do
     ln -sfn "$root/sel4/sel4test/$name" "$tests/$name"
 done
 if git -C "$checkout/projects/sel4test" apply --reverse --check "$patch" 2>/dev/null; then
