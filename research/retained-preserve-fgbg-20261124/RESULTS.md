@@ -84,6 +84,15 @@ The installer writes its buffered line in one cycle, rotated into the 8 way-bank
 | ping-pong, wake | 7.9k / 8.2k [8.8k / 9.0k], 102% | 7.8k / 8.3k [8.7k / 8.9k], 105% | 8.0k / 8.5k [8.6k / 9.0k], 106% |
 | ping-pong, early | 6.6k / 6.5k [7.0k / 7.3k], 98% [91%] | 7.0k / 7.3k, 99% [95%] | 8.7k / 7.1k, 100% [97%] |
 
+All numbers in this section are native RTL simulation, not board runs. The primary metric is the share of the cold-to-warm switch-in gap that replay closes. It is bounded by 100% and ignores the other program's turn (`tools/summarize.py` "gap"):
+
+| benchmark / trigger | delay 100 | delay 160 | delay 240 |
+|---|---|---|---|
+| single-direction, wake | 95.0–95.1% | 96.3% | 96.6–97.0% |
+| single-direction, early | 98.7–98.9% | 98.5–98.8% | 98.6–98.7% |
+| ping-pong, wake (side A / B) | 95.9 / 94.3% | 97.5 / 96.0% | 98.3 / 97.0% |
+| ping-pong, early (side A / B) | 99.5 / 98.9% | 99.1 / 97.8% | 97.4 / 98.7% |
+
 The switch-in metric improves in every wake cell, by 1.0–1.5k cycles. The single-direction wake whole-round share at delay 240 does not improve: its background turn measured 533k against 522–527k, which is within the ±6k spread that background turns show across cells of one build. The define-off build is cycle-identical to the final configuration (`gt160` vs `tf160`). The cost is a 512-bit line export from the UCE and a 512-bit rotate and select per L1, so it needs a routed area check before it becomes the default.
 
 Remaining gap to warm, measured or bounded:

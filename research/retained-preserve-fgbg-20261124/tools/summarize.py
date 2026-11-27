@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Summarize replay benchmark runs: per cell cycles, speedup vs cold and the
-share of the ideal (warm-switch) gain captured. Usage:
+share of the ideal (warm-switch) gain captured. "gap" is the switch-in metric:
+the share of the cold-to-warm switch-in gap closed (cannot exceed 100% unless the
+switch-in beats warm). "% of ideal" is whole-round and also absorbs the other
+program's turn, so it can exceed 100% through run-to-run noise. Usage:
   tools/summarize.py <prefix> [<prefix> ...]
 References come from <prefix>-h-ref / <prefix>-pp-ref (MODES=9: off + warm)
 when present, else the delay-160 defaults measured on fix13/fix14."""
@@ -45,9 +48,12 @@ for prefix in sys.argv[1:]:
         for (b, mode), v in sorted(o.items()):
             if b == 'HYBRID':
                 w = v['fg_cycles'] + v['bg_cycles']
-                extra = '' if mode in ('off', 'warm') else f' speedup {hc / w:.3f}x  {100 * (hc - w) / (hc - hi):5.1f}% of ideal'
+                g = 100 * (h['off'][0] - v['fg_cycles']) / (h['off'][0] - h['warm'][0])
+                extra = '' if mode in ('off', 'warm') else f' gap {g:5.1f}%  speedup {hc / w:.3f}x  {100 * (hc - w) / (hc - hi):5.1f}% of ideal'
                 print(f'  {cell:10s} {st} {mode:5s} fg {v["fg_cycles"]:6.1f}k bg {v["bg_cycles"]:6.1f}k whole {w:6.1f}k{extra}')
             else:
                 w = v['total']
-                extra = '' if mode in ('off', 'warm') else f' speedup {pc / w:.3f}x  {100 * (pc - w) / (pc - pi):5.1f}% of ideal'
+                ga = 100 * (pp['off'][0] - v['lat_a']) / (pp['off'][0] - pp['warm'][0])
+                gb = 100 * (pp['off'][1] - v['lat_b']) / (pp['off'][1] - pp['warm'][1])
+                extra = '' if mode in ('off', 'warm') else f' gap {ga:5.1f}%/{gb:5.1f}%  speedup {pc / w:.3f}x  {100 * (pc - w) / (pc - pi):5.1f}% of ideal'
                 print(f'  {cell:10s} {st} {mode:5s} sw-in {v["lat_a"]:5.1f}k/{v["lat_b"]:5.1f}k total {w:6.1f}k{extra}')
