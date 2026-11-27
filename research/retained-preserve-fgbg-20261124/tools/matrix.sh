@@ -12,6 +12,11 @@ ulimit -f 409600
 prefix=$1; export MODEL_ROOT=$2; shift 2
 cells=("$@"); [ ${#cells[@]} -eq 0 ] && cells=(h-t0-m2 h-t0-m4 h-t3-m2 h-t3-m4 pp-m2 pp-m4)
 : "${BUFFER:=0}" "${PF_FULL:=1}" "${RINST:=1}" "${DRE:=256}" "${I_LINES:=0}" "${D_LINES:=0}" "${L2_SETS:=64}"
+# The accepted replay configuration. Runs that omit these are not comparable with
+# tf160/wf160 (two loop-fix runs on 2026-11-27 silently lost them); pass
+# DBG_DEFINES=" " explicitly to measure without them.
+: "${DBG_DEFINES:=BP_REPLAY_FAST_SCAN BP_REPLAY_PROTECT BP_REPLAY_CHAIN BP_REPLAY_ICACHE_NODRAIN}"
+export DBG_DEFINES
 : "${HOLD:=1}" "${IBYP:=1}" "${PF_ELS:=24}" "${PF_OUT:=24}" "${IPF_ELS:=24}" "${DELAY:=160}" "${BUILD_JOBS:=5}"
 export BUFFER PF_FULL RINST DRE I_LINES D_LINES L2_SETS HOLD IBYP PF_ELS PF_OUT IPF_ELS BUILD_JOBS
 T=/home/coyang/zynq-parrot-retained-preserve-20261124/testing/rtl
