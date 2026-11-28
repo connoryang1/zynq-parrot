@@ -2,6 +2,8 @@ This file summarizes the measured results of the per-task retained-line experime
 
 # Address replay on the PYNQ-Z2 board: first image (2026-11-27) — replay slows the board
 
+> **Superseded (2026-11-28): these board images did not contain the replay design.** The Vivado flow (`cosim/tcl/vivado-utils.tcl`, `vivado_experiment_defines`) forwarded only whitelisted numeric defines and silently dropped every boolean flag: `BP_PREFETCH_AXI_BYPASS`, `BP_PREFETCH_OUTSTANDING`, `BP_ICACHE_PREFETCH_BYPASS`, `BP_REPLAY_HOLD_ON_DEMAND`, `BP_REPLAY_FAST_SCAN/PROTECT/CHAIN/ICACHE_NODRAIN`, `BP_PREFETCH_SINGLE_ID`, `BP_PREFETCH_OBSERVE`. The images `a5755b051`, `6fe2e7cc4` and `67e65c2b6` all synthesized the same design (identical 51,171 LUTs, WNS +0.375 ns), with replay through the non-bypass path and one outstanding read. The `BP-EXPERIMENT-CONFIG` line in each Vivado log shows this. The numbers below measure that unintended design; the "serialized" and "not the AXI ID" conclusions do not apply to the replay design. The corrected flow forwards the flags and errors on any unlisted `BP_*` flag (`fpga/replay-defines-20261128` `b55f0fe51`, 8 lanes, 8 outstanding).
+
 Image: top `fpga/replay-fit-20261127` `a5755b051`, BP `855a2f1d7`, subsystems `f6ce99e`, job `20261128T001027Z-a5755b051`; 16 replay lanes, one L2 bank, delay 160. Routed at 51,171 LUTs (96.2%), WNS +0.375 ns, WHS +0.052 ns, no timing-loop exception. All 8 cells pass functionally (`board-fit1-*`), but replay makes the board slower:
 
 | case | board fg / sw-in | simulation, same RTL (`lc160`) | board cold | board warm |
