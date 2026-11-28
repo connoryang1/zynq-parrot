@@ -113,6 +113,11 @@ static unsigned build_footprint(unsigned long *lines, unsigned cap, const struct
 
 struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat; };
 
+/* "base": no replay system calls at all, for images and kernels without
+ * the replay interface (equal-area baseline). */
+static int no_replay;
+#define RPRCTL(...) (no_replay ? 0 : prctl(__VA_ARGS__))
+
 static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, unsigned bg_kib,
 			      const char *fg_kind, const char *bg_kind, unsigned mode, int kernel_lines,
 			      int sym, unsigned *fp_lines)
@@ -131,7 +136,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 		char token = 0;
 		struct mc blat = {0};
 		uint64_t blatency = 0;
-		if (prctl(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg preview off");
+		if (RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg preview off");
 		if (resume_workload_init(&w, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
 		if (sym && mode) {
 			/* Symmetric: the background replays its own footprint (slot 1). */
@@ -139,10 +144,10 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 			unsigned bcap = FP_MAX_LINES - (kernel_lines ? FP_KERNEL_LINES : 0);
 			unsigned bn = build_footprint(bl, bcap, s, &w);
 			unsigned btot = bn + (kernel_lines ? FP_KERNEL_LINES : 0);
-			if (prctl(PR_BP_REPLAY_FOOTPRINT, 1UL, (unsigned long)bl, (unsigned long)btot,
+			if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 1UL, (unsigned long)bl, (unsigned long)btot,
 				  kernel_lines ? PR_BP_REPLAY_FP_KERNEL : 0UL))
 				fail("bg replay footprint");
-			if (prctl(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("bg replay mode");
+			if (RPRCTL(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("bg replay mode");
 		}
 		close(ready[0]);
 		if (write(ready[1], &token, 1) != 1) fail("ready");
@@ -161,7 +166,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 			s->bg_yield = cycle();
 			send_turn(s, 0);
 		}
-		if (sym && mode && prctl(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg replay off");
+		if (sym && mode && RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg replay off");
 		wait_turn(s, 2);
 		s->bg_latency = blatency;
 		s->bg_lat_i = blat.i; s->bg_lat_d = blat.d; s->bg_lat_l2 = blat.l2;
@@ -180,10 +185,10 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	unsigned cap = FP_MAX_LINES - (kernel_lines ? FP_KERNEL_LINES : 0);
 	unsigned n_user = build_footprint(lines, cap, s, &w);
 	unsigned total = n_user + (kernel_lines ? FP_KERNEL_LINES : 0);
-	if (prctl(PR_BP_REPLAY_FOOTPRINT, 0UL, (unsigned long)lines, (unsigned long)total,
+	if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 0UL, (unsigned long)lines, (unsigned long)total,
 		  kernel_lines ? PR_BP_REPLAY_FP_KERNEL : 0UL))
 		fail("replay footprint");
-	if (prctl(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("replay mode");
+	if (RPRCTL(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("replay mode");
 	*fp_lines = total;
 	close(ready[1]);
 	if (read(ready[0], &token, 1) != 1) fail("ready read");
@@ -210,7 +215,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	r.whole = cycle() - begin;
 	/* Disable before teardown; the next cell re-registers (and the kernel
 	 * drains queued replay before unpinning the old footprint). */
-	if (prctl(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("replay off");
+	if (RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("replay off");
 	send_turn(s, 2);
 	while (atomic_load_explicit(&s->turn, memory_order_acquire) != 3) sched_yield();
 	r.bg_work = s->bg_yield;
@@ -266,9 +271,10 @@ int main(int argc, char **argv)
 	}
 	unsigned mode;
 	if (!strcmp(policy, "off")) mode = 0;
+	else if (!strcmp(policy, "base")) { mode = 0; no_replay = 1; }
 	else if (!strcmp(policy, "wake")) mode = 10;
 	else if (!strcmp(policy, "switch")) mode = 16;
-	else { fputs("policy must be solo, off, wake or switch (optionally +k)\n", stderr); return 2; }
+	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
 	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s\n",
 	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines ? "+k" : "");
