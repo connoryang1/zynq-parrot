@@ -37,7 +37,16 @@ Board references run about 4% above simulation (simulation: 476.4k cold, 387.5k 
 **Limitations:**
 - **Wake mode is not at warm.** The foreground starts before replay finishes, which leaves 8% of the gap. With 16 lanes, simulation (`ln16`) reaches 94.6–96.3%, but whole rounds gain under 1%. A 16-lane image (job `20261128T151731Z-10d36fb65`) failed placement: it needs 11,453 slices and 10,573 are available. A 12-lane image (job `20261128T163434Z-85c7660e7`) also failed slice packing. In simulation (`ln12`), 12 lanes nearly matches 16: wake 93.1–95.1%, whole round 1.207–1.224x. Eight lanes is therefore the device limit with this core. More lanes would need a smaller core or a larger FPGA, and would gain about 3 points of wake-mode gap, under 2% of whole round. Early triggering, where replay starts before the switch, reaches 97–99%.
 - **Not a Linux-capable core.** The FP datapath is stubbed. The benchmarks execute no FP arithmetic: `_start` only zeroes FP registers. Linux cannot run on this image. Dropping the catch-up pipe and the 2-bit dividers is timing-neutral in simulation: `ln8` matches `qf160` within 0.3% in every cell.
-- **Equal-area baseline is simulation only for this workload.** A 128 KiB L2 without replay takes single-direction switch-in from 96.1k to 91.7k cycles; see the section below. The lean image's 57 free BRAM tiles could hold such an L2 alongside replay.
+- **Equal-area baseline (board).** Image `fpga/equal-area-l2-20261128` `735a89bf4`, job `20261128T180600Z-735a89bf4`, sessions `board-ea6-*`. It has the same lean core and no replay flags, and spends the area on a 128 KiB L2 (512 sets): 43,063 LUTs, 97.5 BRAM, WNS +0.001 ns. The replay image uses 50,171 LUTs and 83 BRAM. In board cycles:
+
+  | | 16 KiB L2, no replay | 128 KiB L2, no replay | replay (8 lanes) |
+  |---|---|---|---|
+  | single-direction fg switch-in | 100.4k | 95.8k | 15.8k wake / 9.4k early |
+  | single-direction whole round | 497.4k | 488.9k | 418.8k wake / 407.2k early |
+  | ping-pong switch-in (A / B) | 62.2k / 62.6k | 62.1k / 62.4k | 10.6k / 10.7k wake |
+  | ping-pong whole round | 627.3k | 626.0k | 514.7k wake / 521.4k early |
+
+  Against the equal-area baseline, replay is 1.17x (wake) and 1.20x (early) on single-direction whole rounds, and 1.20–1.22x on ping-pong. Foreground switch-in is 6.1–10.2x faster. Simulation `ea512` agrees: fg 91.7k, whole 468.3k. The larger L2 cannot hold the foreground because the background turn (112 KiB of code and data) sweeps it.
 - **Bare-metal microbenchmarks only.** These are the hybrid single-direction and ping-pong microbenchmarks, not applications.
 
 # Address replay on the PYNQ-Z2 board: first image (2026-11-27) — replay slows the board
