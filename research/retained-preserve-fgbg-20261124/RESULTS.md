@@ -1,5 +1,18 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
+# Address replay on the PYNQ-Z2 board: first image (2026-11-27) — replay slows the board
+
+Image: top `fpga/replay-fit-20261127` `a5755b051`, BP `855a2f1d7`, subsystems `f6ce99e`, job `20261128T001027Z-a5755b051`; 16 replay lanes, one L2 bank, delay 160. Routed at 51,171 LUTs (96.2%), WNS +0.375 ns, WHS +0.052 ns, no timing-loop exception. All 8 cells pass functionally (`board-fit1-*`), but replay makes the board slower:
+
+| case | board fg / sw-in | simulation, same RTL (`lc160`) | board cold | board warm |
+|---|---|---|---|---|
+| single-direction wake (t0 / t3) | 143.5k / 140.4k | 12.3k / 12.6k | 100.4k | 8.0k |
+| single-direction early (t0 / t3) | 74.1k / 76.5k (bg +86k) | 9.1k / 9.0k | 100.4k | 8.0k |
+| ping-pong wake (A / B) | 83.5k / 94.7k | 8.5k / 9.0k | 62.2k / 62.6k | 6.5k / 6.1k |
+| ping-pong early (A / B) | 52.5k / 53.6k | 7.7k / 7.8k | 62.2k / 62.6k | 6.5k / 6.1k |
+
+Whole-round speedups on the board are 0.86–0.93x. The references agree with simulation (cold fg 100.4k vs 96.1k, warm 8.0k vs 8.0k), so the gap is specific to replay traffic. Ruled out so far: different RTL (simulation compiles the same subsystems `f6ce99e`), different recorded replay state (status CSRs match bit for bit), and simple serialization of replay reads (a one-outstanding simulation, `lo160`, still gives wake fg 81.8k, below cold; the board is 43k above cold). The board memory path (SmartConnect, AXI4→AXI3 conversion, Zynq HP0, real DDR) is not modelled in simulation, and the multi-ID replay bypass (AXI IDs 1–16) has never been qualified on the board. Cause unresolved; code-only and data-only isolation runs are in progress.
+
 # Address replay: FPGA-fit configuration and 128 KiB L2 baseline (simulation, 2026-11-27)
 
 The 24-lane, two-L2-bank replay image (route `20261127T223240Z-67aaa8f9d`, BP `855a2f1d7`) failed placement with DRC UTLZ-1: it needs 53,839 logic LUTs and PYNQ-Z2 has 53,200. A hierarchical report showed the replay controllers are small (204 + 77 LUTs); each L2 bank costs ~1.8k LUTs and the UCE per-lane state scales with lanes. The fit configuration uses 16 replay lanes and one L2 bank (top `fpga/replay-fit-20261127` `a5755b051`). Native delay-160 simulation, gap = share of the cold-to-warm switch-in gap closed:
