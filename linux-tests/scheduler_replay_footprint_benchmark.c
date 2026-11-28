@@ -55,10 +55,31 @@ static uint64_t cycle(void)
 	return v;
 }
 
+/* CSR 0x805 (user-readable custom CSR): 14-bit free-running counters of L1 I
+ * misses [34:21], L1 D misses [48:35] and L2 demand fills [62:49]. */
+static uint64_t misses(void)
+{
+	uint64_t v;
+	__asm__ volatile("csrr %0, 0x805" : "=r"(v) : : "memory");
+	return v;
+}
+struct mc { uint64_t i, d, l2; };
+static void mc_add(struct mc *m, uint64_t a, uint64_t b)
+{
+	m->i += ((b >> 21) - (a >> 21)) & 0x3fff;
+	m->d += ((b >> 35) - (a >> 35)) & 0x3fff;
+	m->l2 += ((b >> 49) - (a >> 49)) & 0x3fff;
+}
+
 struct shared {
 	_Atomic uint32_t turn;
 	uint32_t pad;
 	volatile uint64_t bg_yield;
+	volatile uint64_t bg_yield_miss;	/* misses() when the background yields */
+	volatile uint64_t fg_yield;		/* cycle()/misses() when the foreground yields */
+	volatile uint64_t fg_yield_miss;
+	volatile uint64_t bg_latency;		/* symmetric: background wake-to-done total */
+	volatile uint64_t bg_lat_i, bg_lat_d, bg_lat_l2;
 };
 static void wait_turn(struct shared *s, unsigned want)
 {
@@ -90,11 +111,11 @@ static unsigned build_footprint(unsigned long *lines, unsigned cap, const struct
 	return n;
 }
 
-struct result { uint64_t whole, fg_work, fg_latency, bg_work; };
+struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat; };
 
 static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, unsigned bg_kib,
 			      const char *fg_kind, const char *bg_kind, unsigned mode, int kernel_lines,
-			      unsigned *fp_lines)
+			      int sym, unsigned *fp_lines)
 {
 	struct result r = {0};
 	struct shared *s = mmap(NULL, sizeof(*s), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
@@ -108,8 +129,21 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 		struct resume_workload w;
 		uint64_t sum = 0, bg = 0;
 		char token = 0;
+		struct mc blat = {0};
+		uint64_t blatency = 0;
 		if (prctl(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg preview off");
 		if (resume_workload_init(&w, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
+		if (sym && mode) {
+			/* Symmetric: the background replays its own footprint (slot 1). */
+			unsigned long bl[FP_MAX_LINES];
+			unsigned bcap = FP_MAX_LINES - (kernel_lines ? FP_KERNEL_LINES : 0);
+			unsigned bn = build_footprint(bl, bcap, s, &w);
+			unsigned btot = bn + (kernel_lines ? FP_KERNEL_LINES : 0);
+			if (prctl(PR_BP_REPLAY_FOOTPRINT, 1UL, (unsigned long)bl, (unsigned long)btot,
+				  kernel_lines ? PR_BP_REPLAY_FP_KERNEL : 0UL))
+				fail("bg replay footprint");
+			if (prctl(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("bg replay mode");
+		}
 		close(ready[0]);
 		if (write(ready[1], &token, 1) != 1) fail("ready");
 		for (unsigned n = 0; n < warmup + loops; ++n) {
@@ -117,11 +151,20 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 			uint64_t t0 = cycle();
 			sum += resume_workload_run(&w);
 			uint64_t t1 = cycle();
-			if (n >= warmup) bg += t1 - t0;
+			uint64_t m1 = misses();
+			if (n >= warmup) {
+				bg += t1 - t0;
+				blatency += t1 - s->fg_yield;
+				mc_add(&blat, s->fg_yield_miss, m1);
+			}
+			s->bg_yield_miss = misses();
 			s->bg_yield = cycle();
 			send_turn(s, 0);
 		}
+		if (sym && mode && prctl(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg replay off");
 		wait_turn(s, 2);
+		s->bg_latency = blatency;
+		s->bg_lat_i = blat.i; s->bg_lat_d = blat.d; s->bg_lat_l2 = blat.l2;
 		if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("bg checksum"); }
 		s->bg_yield = bg;
 		atomic_store_explicit(&s->turn, 3, memory_order_release);
@@ -145,14 +188,22 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	close(ready[1]);
 	if (read(ready[0], &token, 1) != 1) fail("ready read");
 	close(ready[0]);
+	s->bg_yield_miss = misses();
 	s->bg_yield = cycle();
 	for (unsigned n = 0; n < warmup + loops; ++n) {
 		if (n == warmup) begin = cycle();
-		uint64_t woke = s->bg_yield;
+		uint64_t woke = s->bg_yield, woke_m = s->bg_yield_miss;
+		uint64_t m0 = misses();
 		uint64_t t0 = cycle();
 		sum += resume_workload_run(&w);
 		uint64_t t1 = cycle();
-		if (n >= warmup) { r.fg_work += t1 - t0; r.fg_latency += t1 - woke; }
+		uint64_t m1 = misses();
+		if (n >= warmup) {
+			r.fg_work += t1 - t0; r.fg_latency += t1 - woke;
+			mc_add(&r.work, m0, m1); mc_add(&r.lat, woke_m, m1);
+		}
+		s->fg_yield_miss = misses();
+		s->fg_yield = cycle();
 		send_turn(s, 1);
 		wait_turn(s, 0);
 	}
@@ -163,6 +214,8 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	send_turn(s, 2);
 	while (atomic_load_explicit(&s->turn, memory_order_acquire) != 3) sched_yield();
 	r.bg_work = s->bg_yield;
+	r.bg_latency = s->bg_latency;
+	r.bg_lat.i = s->bg_lat_i; r.bg_lat.d = s->bg_lat_d; r.bg_lat.l2 = s->bg_lat_l2;
 	int st;
 	if (waitpid(child, &st, 0) != child || !WIFEXITED(st) || WEXITSTATUS(st)) { errno = ECHILD; fail("child"); }
 	if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("fg checksum"); }
@@ -175,7 +228,7 @@ int main(int argc, char **argv)
 {
 	if (argc != 9) {
 		fprintf(stderr, "usage: %s loops repeats warmup fg_kib bg_kib fg_kind bg_kind "
-				"solo|off|wake|switch[+k]\n", argv[0]);
+				"solo|off|wake|switch[+k][+sym]\n", argv[0]);
 		return 2;
 	}
 	unsigned loops = strtoul(argv[1], 0, 0), repeats = strtoul(argv[2], 0, 0);
@@ -185,8 +238,9 @@ int main(int argc, char **argv)
 	char policy[16];
 	if (strlen(argv[8]) >= sizeof(policy)) { fputs("policy too long\n", stderr); return 2; }
 	strcpy(policy, argv[8]);
-	int kernel_lines = 0;
+	int kernel_lines = 0, sym = 0;
 	size_t plen = strlen(policy);
+	if (plen > 4 && !strcmp(policy + plen - 4, "+sym")) { policy[plen - 4] = 0; sym = 1; plen -= 4; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+k")) { policy[plen - 2] = 0; kernel_lines = 1; }
 
 	if (!strcmp(policy, "solo")) {
@@ -223,10 +277,15 @@ int main(int argc, char **argv)
 			unsigned on = (rep + order) & 1;  /* ABBA-style alternation */
 			unsigned fp = 0;
 			struct result r = run_cell(loops, warmup, fg_kib, bg_kib, fg_kind, bg_kind,
-						   on ? mode : 0, kernel_lines, &fp);
+						   on ? mode : 0, kernel_lines, sym, &fp);
 			printf("REPLAYFP_RESULT repeat=%u order=%u enabled=%u mode=%u fp_lines=%u whole=%" PRIu64
-			       " fg_work=%" PRIu64 " fg_latency=%" PRIu64 " bg_work=%" PRIu64 " loops=%u\n",
-			       rep, order, on, on ? mode : 0, fp, r.whole, r.fg_work, r.fg_latency, r.bg_work, loops);
+			       " fg_work=%" PRIu64 " fg_latency=%" PRIu64 " bg_work=%" PRIu64 " bg_latency=%" PRIu64
+			       " loops=%u sym=%d work_imiss=%" PRIu64 " work_dmiss=%" PRIu64 " work_l2miss=%" PRIu64
+			       " lat_imiss=%" PRIu64 " lat_dmiss=%" PRIu64 " lat_l2miss=%" PRIu64
+			       " bglat_imiss=%" PRIu64 " bglat_dmiss=%" PRIu64 " bglat_l2miss=%" PRIu64 "\n",
+			       rep, order, on, on ? mode : 0, fp, r.whole, r.fg_work, r.fg_latency, r.bg_work,
+			       r.bg_latency, loops, sym, r.work.i, r.work.d, r.work.l2, r.lat.i, r.lat.d, r.lat.l2,
+			       r.bg_lat.i, r.bg_lat.d, r.bg_lat.l2);
 			fflush(stdout);
 		}
 	}

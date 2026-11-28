@@ -28,7 +28,7 @@ PROMPT = re.compile(r'(?:^|\r?\n)(?:~ )?# ')
 GUEST = '/tmp/fgbg'
 RESTORE_PACKAGE = Path('/home/coyang/fpga-artifacts/context-resume/csr256-fallback-20261123/qualification01/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64')
 LOCAL_NBF_DIR = Path('/run/user/1001/zp-fgbg-nbf')
-LOCAL_ORIG_NBF = Path('/home/coyang/fpga-artifacts/context-resume/retained-control-kernel29-20261121/package/linux-retained-control29-accepted-rootfs-mem46-shell.nbf')
+LOCAL_ORIG_NBF = Path('/home/coyang/kernel29-artifacts-restored/linux-retained-control29-accepted-rootfs-mem46-shell.nbf')  # restored from the board 2026-11-28 (original dir deleted)
 
 def sh(cmd, out, label, timeout=600, env=None, check=True):
     t = time.monotonic()

@@ -105,6 +105,15 @@ static uint64_t scan(volatile uint64_t *a, unsigned words) {
   return s;
 }
 static uint64_t sw_sum, fg_sum, bg_sum, bg_head_sum, bg_tail_sum;
+/* CSR 0x805 bits [34:21] L1 I misses, [48:35] L1 D misses, [62:49] L2 demand
+ * fills (14-bit free-running counters); accumulate per-window deltas. */
+static uint64_t mc_i, mc_d, mc_l2;
+static inline uint64_t misses(void) { uint64_t v; __asm__ volatile("csrr %0, 0x805" : "=r"(v) : : "memory"); return v; }
+static void miss_acc(uint64_t a, uint64_t b) {
+  mc_i += ((b >> 21) - (a >> 21)) & 0x3fff;
+  mc_d += ((b >> 35) - (a >> 35)) & 0x3fff;
+  mc_l2 += ((b >> 49) - (a >> 49)) & 0x3fff;
+}
 static void check_at(int ok, unsigned mode, unsigned r, unsigned line) {
   if (ok) return;
   bp_print_string("[BSG-FAIL] check mode/round/line "); bp_hprint_uint64(mode);
@@ -172,14 +181,18 @@ int main(void) {
   for (unsigned mode = 0; mode < 4; ++mode) {
     if (!((MODES >> mode) & 1)) continue;
     uint64_t fgc = 0, bgc = 0;
+    mc_i = mc_d = mc_l2 = 0;
     uint64_t is0 = CSRR(0x5c0), ds0 = CSRR(0x9c3);
     for (unsigned r = 0; r < ROUNDS; ++r) {
       if (mode == 3) { switch_path(mode, r, 1); fg_work(mode, r); }
       MARK(mode, r, 1);
+      uint64_t m0 = misses();
       uint64_t t0 = cycles();
       switch_path(mode, r, 2 * r);               /* foreground switch-in */
       fg_work(mode, r);
       uint64_t t1 = cycles();
+      uint64_t m1 = misses();
+      if (r >= WARMUP) miss_acc(m0, m1);
       MARK(mode, r, 2);
       switch_path(mode, r, 2 * r + 1);           /* background switch-in */
       check(bg_code(r) == r + 3ULL * BG_CODE_KIB * 256, mode, r);
@@ -205,6 +218,7 @@ int main(void) {
     bp_print_string("HYBRID mode="); bp_print_string((char *)names[mode]); bp_print_string(" ");
     print_kv("fg_cycles=", fgc); print_kv("bg_cycles=", bgc);
     print_kv("rounds=", ROUNDS - WARMUP);
+    print_kv("fg_imiss=", mc_i); print_kv("fg_dmiss=", mc_d); print_kv("fg_l2miss=", mc_l2);
     print_kv("istat0=", is0); print_kv("istat1=", is1); print_kv("dstat0=", ds0); print_kv("dstat1=", ds1);
     bp_print_string("\n");
   }
