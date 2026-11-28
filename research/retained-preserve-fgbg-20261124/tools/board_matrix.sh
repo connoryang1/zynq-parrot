@@ -23,7 +23,9 @@ for c in "${cells[@]}"; do
 done
 for c in "${cells[@]}"; do
   n=replay-$c.nbf; out=$prefix-$c; mkdir -p "$out"
-  PYNQ_CONTROL_PROGRAM_TIMEOUT_MS=${TIMEOUT_MS:-600000} "$RUN" "$HOST" "$stage/$n" > "$out/runner.log" 2>&1
+  # Foreground: PYNQ's SSH-session reaper killed the detached runner before
+  # control-program started (2026-11-27); these runs are minutes long.
+  PYNQ_CONTROL_PROGRAM_FOREGROUND=1 PYNQ_CONTROL_PROGRAM_TIMEOUT_MS=${TIMEOUT_MS:-600000} "$RUN" "$HOST" "$stage/$n" > "$out/runner.log" 2>&1
   rc=$?
   log=$(sed -n 's/^RUNNER_STARTED_PID=[0-9]* LOG=\([^ ]*\).*/\1/p' "$out/runner.log" | tail -1)
   [ -n "$log" ] && scp -q -o BatchMode=yes "$HOST:$log" "$out/run.log"
