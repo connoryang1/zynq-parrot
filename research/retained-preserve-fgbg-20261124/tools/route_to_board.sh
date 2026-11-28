@@ -17,8 +17,12 @@ root=$(grep '^remote_log_root=' $ZP/logs/fpga-farm/$builder/$job.env | cut -d= -
 until grep -qE 'PASS|FAIL|CANCEL' $root/$job/status 2>/dev/null; do sleep 120; done
 st=$(cat $root/$job/status); echo "status=$st"
 echo "timing_loop_warnings=$(grep -c 'Synth 8-326' $root/$job/console.log)"
+# The Vivado flow forwards only whitelisted defines (three images silently lost
+# the replay flags before 2026-11-28): show what synthesis actually received.
+grep -a -m1 '^BP-EXPERIMENT-CONFIG' $root/$job/console.log | sed 's/^.*effective=/vivado_defines=/'
 if [ "$st" != PASS ]; then
   grep -m10 '^ERROR\|CRITICAL WARNING: \[\(Place\|Route\|Timing\|DRC\)' $root/$job/console.log
+  grep -q 'UTLZ-1' $root/$job/console.log && { echo "== per-module LUTs"; $here/tools/hier_util.sh $job 1500 | head -40; }
   exit 1
 fi
 col=$($ZP/codex-skills/bp-synthesis-farm/scripts/farm_synthesis.sh collect $builder $job $root 2>&1 | sed -n 's/^collected=//p')
