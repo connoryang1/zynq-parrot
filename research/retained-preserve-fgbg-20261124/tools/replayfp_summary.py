@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Summarize REPLAYFP_ lines of Linux board sessions: per policy and on/off,
+median per-round cycles and per-round miss counts (when present), plus probe
+lines. Usage: tools/replayfp_summary.py <session-dir>..."""
+import re, sys, statistics as st
+for d in sys.argv[1:]:
+    print(f"## {d}")
+    cur = None; rows = {}; probes = {}
+    for l in open(f"{d}/console.log", errors="ignore"):
+        m = re.search(r"REPLAYFP_CONFIG loops=(\d+).*fg_kib=(\d+) bg_kib=(\d+).*policy=(\S+)", l)
+        if m: cur = (m.group(4), m.group(2), m.group(3), int(m.group(1))); continue
+        m = re.search(r"REPLAYFP_(RESULT|PROBE|SOLO) (.*)", l)
+        if not m: continue
+        d_ = dict(kv.split("=", 1) for kv in m.group(2).split() if "=" in kv)
+        if m.group(1) == "SOLO":
+            print(f"  solo fg_kib={d_['fg_kib']} per_req={d_['per_req']}"); continue
+        if m.group(1) == "PROBE":
+            probes.setdefault(d_["lines"], []).append(d_); continue
+        if not cur: continue
+        pol = cur[0] + ("+sym" if d_.get("sym") == "1" and "+sym" not in cur[0] else "")
+        rows.setdefault((pol, cur[1], cur[2], cur[3], d_["enabled"]), []).append(d_)
+    for (p, fk, bk, loops, on), rs in sorted(rows.items()):
+        med = lambda k: st.median(int(r[k]) for r in rs) / loops
+        s = f"  {p:14} fg{fk:>3} bg{bk:>4} on={on} n={len(rs)} whole {med('whole')/1e3:7.1f}k fg_work {med('fg_work')/1e3:6.1f}k fg_lat {med('fg_latency')/1e3:6.1f}k bg_work {med('bg_work')/1e3:6.1f}k"
+        if "lat_dmiss" in rs[0] and any(int(r["lat_dmiss"]) for r in rs):
+            s += "  miss/round work i/d/l2 %.0f/%.0f/%.0f lat %.0f/%.0f/%.0f" % tuple(med(k) for k in ("work_imiss","work_dmiss","work_l2miss","lat_imiss","lat_dmiss","lat_l2miss"))
+        print(s)
+    for n, ps in probes.items():
+        med = lambda k: st.median(int(p[k]) for p in ps)
+        print(f"  probe lines={n} n={len(ps)} cold {med('cold')} replay {med('replay')} (polls {med('polls')}) after {med('after')} warm {med('warm')}  misses cold/replay/after/warm(d) {ps[0]['cold_m']} {ps[0]['replay_m']} {ps[0]['after_m']} {ps[0]['warm_m']}")
