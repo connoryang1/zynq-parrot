@@ -11,7 +11,19 @@ Image: top `fpga/replay-fit-20261127` `a5755b051`, BP `855a2f1d7`, subsystems `f
 | ping-pong wake (A / B) | 83.5k / 94.7k | 8.5k / 9.0k | 62.2k / 62.6k | 6.5k / 6.1k |
 | ping-pong early (A / B) | 52.5k / 53.6k | 7.7k / 7.8k | 62.2k / 62.6k | 6.5k / 6.1k |
 
-Whole-round speedups on the board are 0.86–0.93x. The references agree with simulation (cold fg 100.4k vs 96.1k, warm 8.0k vs 8.0k), so the gap is specific to replay traffic. Ruled out so far: different RTL (simulation compiles the same subsystems `f6ce99e`), different recorded replay state (status CSRs match bit for bit), and simple serialization of replay reads (a one-outstanding simulation, `lo160`, still gives wake fg 81.8k, below cold; the board is 43k above cold). The board memory path (SmartConnect, AXI4→AXI3 conversion, Zynq HP0, real DDR) is not modelled in simulation, and the multi-ID replay bypass (AXI IDs 1–16) has never been qualified on the board. Cause unresolved; code-only and data-only isolation runs are in progress.
+Whole-round speedups on the board are 0.86–0.93x. The references agree with simulation (cold fg 100.4k vs 96.1k, warm 8.0k vs 8.0k), so the gap is specific to replay traffic. Different RTL and different recorded state are ruled out: the simulation model is built from the same `top_zynq` with delay 160 and 16 outstanding, and the status CSRs match bit for bit. (An earlier claim that a one-outstanding simulation, `lo160`, ruled out serialization was wrong; see below.)
+
+**Replay reads are serialized on the board.** The `replay_latency` microbenchmark records N lines, evicts, triggers one D replay and times it to idle:
+
+| N lines | board replay | board cold read | simulation replay (`lat160`) | simulation cold read |
+|---|---|---|---|---|
+| 1 | 261 | 397 | 226 | 379 |
+| 16 | 3,146 | 3,227 | 426 | 3,081 |
+| 208 | 40,306 (~194/line) | 41,822 | 5,256 (~25/line) | 39,945 |
+
+After a replay, reading the lines costs the same as a warm read on both (board 909 vs 904 cycles at N=128), so replay installs the right lines; it is only slow. At a 20 MHz PL clock real DDR is a few cycles, so ~194 cycles/line is one 160-cycle response-delay round trip per line: each replay read waits for the previous one.
+
+**Not the AXI ID.** The board path is a 1:1 AXI Interconnect (AXI4→AXI3) into HP0, not a SmartConnect. A single-ID image (`fpga/replay-singleid-20261127` `6fe2e7cc4`, subsystems `e6392150f`, `BP_PREFETCH_SINGLE_ID`: all replay reads use ID 1 and are matched in order) routes at the same 96.2% LUTs, WNS +0.375 ns, and changes nothing: N=208 replays in 39,746 cycles, and the matrix (`board-si1`) is 0.86–0.93x again (wake fg 142.2k / 139.0k). In simulation single-ID is cycle-identical to multi-ID (`si160` = `lc160`). Cause still unresolved. Next: an image with read-only HP0 counters (`fpga/replay-observe-20261128` `67e65c2b6`, `BP_PREFETCH_OBSERVE`, GP0 0x48–0x78, read on the board with `tools/read_pf_observe.sh`) to tell interconnect AR backpressure, slow HP0 returns and BlackParrot not issuing apart.
 
 # Address replay: FPGA-fit configuration and 128 KiB L2 baseline (simulation, 2026-11-27)
 
