@@ -680,37 +680,3 @@ BSG-INFO:    Setting Tag Client 1<-1
 BSG-INFO:    ps.cpp: starting watchdog
 BSG-INFO:    Idling for 50
 REPLAY mode=cold hint_cycles=0x0000000000000008 scan_cycles=0x000000000002477a rounds=0x0000000000000004 lines=0x00000000000000c0 
-REPLAY mode=late hint_cycles=0x000000000000a46a scan_cycles=0x0000000000001048 rounds=0x0000000000000004 lines=0x00000000000000c0 
-REPLAY mode=early hint_cycles=0x000000000000a462 scan_cycles=0x0000000000000c28 rounds=0x0000000000000004 lines=0x00000000000000c0 
-REPLAY mode=warm hint_cycles=0x0000000000000008 scan_cycles=0x0000000000000c38 rounds=0x0000000000000004 lines=0x00000000000000c0 
-[BSG-PASS] replay probe
-äqj}	Õ€coldBSG-INFO:    CORE PASS
-BSG-INFO:    Setting Tag Client 1<-1
-BSG-INFO:    ps.cpp: stopping watchdog
-BSG-INFO:    Idling for 50
-BSG-INFO:    ps.cpp: end polling i/o
-BSG-INFO:    ps.cpp: minstret (instructions retired):                0 (               0)
-BSG-INFO:    ps.cpp: minstret (instructions retired):          208,626 (           32ef2)
-BSG-INFO:    ps.cpp: minstret delta:                           208,626 (           32ef2)
-BSG-INFO:    ps.cpp: MTIME start:                                9,991 (            2707)
-BSG-INFO:    ps.cpp: MTIME stop:                               283,345 (           452d1)
-BSG-INFO:    ps.cpp: MTIME delta (RTCLK ticks):                273,354 (           42bca)
-BSG-INFO:    ps.cpp: target time (seconds):                  0.034169
-BSG-INFO:    ps.cpp: normalized BP cycles:                683,385.000
-BSG-INFO:    ps.cpp: IPC        :                             0.305283
-BSG-INFO:    ps.cpp: minstret (instructions retired):          208,671 (           32f1f)
-BSG-INFO:    ps.cpp: wall clock time                :  842,534,050,826 (      c42af15c0a) ns
-BSG-INFO:    ps.cpp: sim/emul speed                 :        48,666.40 BP cycles per minute
-BSG-INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000001
-BSG-INFO:    ps.cpp: freeing DRAM buffer
-BSG-INFO:    RETAINED_USE_COUNTERS version=1 i_hits=0 d_hits=0 i_published=0 d_published=0 i_write_beats=0 d_write_beats=0 saturating_bits=16 reset=axi_only
-BSG-INFO:      bsg_zynq_pl: Freeing dummy DRAM
-BSG-INFO:      bsg_zynq_pl: done() called, exiting
-BSG-INFO:    Restoring terminal settings
-BSG-INFO:    Returning from ps_main with RC: 0
-BSG-INFO:    BSG PASS
-[226413350000] %Fatal: bsg_nonsynth_dpi_gpio.sv:64: Assertion failed in TOP.bsg_nonsynth_zynq_testbench.axil0.awaddr_gpio: BSG ERROR (TOP.bsg_nonsynth_zynq_testbench.axil0.awaddr_gpio): final block executed before fini() was called
-%Error: /home/coyang/zynq-parrot-linux-research/import/basejump_stl/bsg_test/bsg_nonsynth_dpi_gpio.sv:64: Verilog $stop
-Aborting...
-timeout: the monitored command dumped core
-run_native_src.sh: line 43: 2705171 Aborted                 timeout 7200 $run/obj_dir/Vbsg_nonsynth_zynq_testbench +c_args=$OUT/prog.nbf
