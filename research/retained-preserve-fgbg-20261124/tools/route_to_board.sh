@@ -30,6 +30,13 @@ col=$($ZP/codex-skills/bp-synthesis-farm/scripts/farm_synthesis.sh collect $buil
 echo "collected=$col"
 grep -iE 'wns|tns|whs|slice|lut|bram|dsp|fmax|clock' $col/summary.txt | head -20
 pkg=$(find $col -maxdepth 1 -name '*.tar.xz.b64' -print -quit)
+# Board phase: hold the host-side board lock (tools/board_lock.sh) until exit.
+if [[ "${BOARD_LOCK_HELD:-}" != 1 ]]; then
+  exec 9>>/home/coyang/.pynq-board.lock; flock -x 9
+  echo "route:$prefix pid=$$ since=$(date +%H:%M:%S)" > /home/coyang/.pynq-board.lock.holder
+  trap ': > /home/coyang/.pynq-board.lock.holder' EXIT
+  export BOARD_LOCK_HELD=1
+fi
 $S/stage_pynq_artifacts.sh "$pkg" "$HOST" > $here/$prefix.stage.log 2>&1 || { echo STAGE_FAIL; tail -5 $here/$prefix.stage.log; exit 1; }
 $S/load_pynq_overlay.sh "$HOST" > $here/$prefix.load.log 2>&1 || { echo LOAD_FAIL; tail -5 $here/$prefix.load.log; exit 1; }
 echo "overlay loaded"
