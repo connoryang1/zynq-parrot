@@ -1,5 +1,28 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
+# Address replay: FPGA-fit configuration and 128 KiB L2 baseline (simulation, 2026-11-27)
+
+The 24-lane, two-L2-bank replay image (route `20261127T223240Z-67aaa8f9d`, BP `855a2f1d7`) failed placement with DRC UTLZ-1: it needs 53,839 logic LUTs and PYNQ-Z2 has 53,200. A hierarchical report showed the replay controllers are small (204 + 77 LUTs); each L2 bank costs ~1.8k LUTs and the UCE per-lane state scales with lanes. The fit configuration uses 16 replay lanes and one L2 bank (top `fpga/replay-fit-20261127` `a5755b051`). Native delay-160 simulation, gap = share of the cold-to-warm switch-in gap closed:
+
+| case | 24 lanes, 2 banks (`lh160`) | 16 lanes, 1 bank (`lc160`) |
+|---|---|---|
+| single-direction wake (t0 / t3) | 94.9% / 95.1% | 95.1% / 94.7% |
+| single-direction early (t0 / t3) | 98.8% / 98.7% | 98.8% / 98.8% |
+| ping-pong wake (A / B) | 96.7% / 94.4% | 96.3% / 94.6% |
+| ping-pong early (A / B) | 99.4% / 96.9% | 97.8% / 96.8% |
+
+One bank alone (`lb160`) is cycle-identical in most cells (replay fills bypass the L2); 16 lanes alone (`ln160`) matches `lc160`. Both cuts are free within noise.
+
+Spending the area on L2 instead does not help this workload. A no-replay model with a 128 KiB L2 (512 sets, `ea160`), the largest L2 that fit the earlier equal-area image (`d2ed33b7a`), measures:
+
+| benchmark | 16 KiB L2, no replay | 128 KiB L2, no replay | replay, fit config (`lc160`) | warm |
+|---|---|---|---|---|
+| single-direction fg switch-in + work | 96.1k | 91.7k | 9.0–12.6k | 8.0k |
+| ping-pong switch-in (A / B) | 59.7k / 60.0k | 59.6k / 59.9k | 7.7–8.5k / 7.8–9.0k | 6.5k / 6.1k |
+| ping-pong whole round | 601.1k | 599.8k | 491.1–499.1k | — |
+
+The background turn plus the foreground's working set (~112 KiB + ~15 KiB) nearly fills 128 KiB, so the cyclic sweep still evicts the foreground before it returns. Against the 128 KiB baseline, replay is 7.3–10.2x faster on single-direction switch-in and 1.20–1.22x on the ping-pong round. All numbers here are simulation; board numbers follow in a separate section once the fit image routes.
+
 # Address record/replay: larger-L2 baseline (simulation, 2026-11-26)
 
 The address-replay design (see WORK_LOG, 2026-11-25 onward) stores line addresses instead of line data. Its storage is about 8.5 KiB: a 256-entry code table (~1.1 KiB), four 256-entry data slots (~4.4 KiB) and 2x24 fill buffers (3 KiB). The matched baseline spends that area on L2 instead. Set counts must be powers of two, so it doubles the 16 KiB simulated L2 to 32 KiB, which is more than the replay storage. Native full-core simulation, `e_bp_unicore_zynqparrot_prefetch16k_cfg`, delay 160, cycles per round (3 measured rounds after 1 warmup), runs `l2x2-*` (`run_l2x2_base.sh`):
