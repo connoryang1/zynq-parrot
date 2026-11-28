@@ -99,6 +99,10 @@ def main():
     ap.add_argument('--nbf', type=Path, help='prebuilt local NBF (uploaded to board RAM) instead of patching the board copy')
     ap.add_argument('--chunk', type=int, default=400, help='base64 characters per console command')
     a = ap.parse_args()
+    # Whole-session exclusive board lock shared with tools/board_lock.sh.
+    if os.environ.get('BOARD_LOCK_HELD') != '1':
+        os.execvp(str(Path(__file__).resolve().parent / 'tools' / 'board_lock.sh'),
+                  ['board_lock.sh', 'run', 'linux:' + str(a.out), '--', sys.executable, '-B'] + sys.argv)
     out = a.out; out.mkdir(parents=True, exist_ok=False)
     rec = dict(started=time.time(), cases=a.case, host=HOST, steps=[])
     def save(): (out / 'session.json').write_text(json.dumps(rec, indent=2) + '\n')

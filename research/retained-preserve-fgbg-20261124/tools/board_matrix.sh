@@ -3,6 +3,10 @@
 # maintained serialized runner, and store each transcript as <prefix>-<cell>/run.log
 # so tools/summarize.py reads board and simulation results alike.
 # Usage: tools/board_matrix.sh <prefix> <nbf_prefix> [cell ...]
+# Runs under the host-side board lock (tools/board_lock.sh) for its whole duration.
+if [[ "${BOARD_LOCK_HELD:-}" != 1 ]]; then
+  exec "$(dirname "$0")/board_lock.sh" run "matrix:$1" -- "$0" "$@"
+fi
 #   nbf_prefix: an existing simulation run prefix whose <nbf_prefix>-<cell>/prog.nbf
 #   is used (NBFs are pure program images, identical across builds and delays).
 # Assumes the intended overlay is already staged and loaded (load_pynq_overlay.sh).
