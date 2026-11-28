@@ -115,6 +115,15 @@ static unsigned build_footprint(unsigned long *lines, unsigned cap, const struct
 
 struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat; };
 
+/* "+i": the background also executes a 64 KiB straight-line code sled each
+ * turn (4-byte nops, no compression), so the L1 I-cache and the L2 lose the
+ * foreground's and the kernel's code as well as their data. */
+__asm__(".pushsection .text\n.option push\n.option norvc\n.p2align 6\n"
+	".globl icode_sled\nicode_sled:\n.rept 16384\nnop\n.endr\nret\n"
+	".option pop\n.popsection\n");
+void icode_sled(void);
+static int icode;
+
 /* "base": no replay system calls at all, for images and kernels without
  * the replay interface (equal-area baseline). */
 static int no_replay;
@@ -157,6 +166,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 			wait_turn(s, 1);
 			uint64_t t0 = cycle();
 			sum += resume_workload_run(&w);
+			if (icode) icode_sled();
 			uint64_t t1 = cycle();
 			uint64_t m1 = misses();
 			if (n >= warmup) {
@@ -247,6 +257,7 @@ int main(int argc, char **argv)
 	strcpy(policy, argv[8]);
 	int kernel_lines = 0, sym = 0;
 	size_t plen = strlen(policy);
+	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; }
 	if (plen > 4 && !strcmp(policy + plen - 4, "+sym")) { policy[plen - 4] = 0; sym = 1; plen -= 4; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+k")) { policy[plen - 2] = 0; kernel_lines = 1; }
 
@@ -290,9 +301,11 @@ int main(int argc, char **argv)
 			struct mc cold = {0}, rp = {0}, aft = {0}, warm = {0};
 			uint64_t m0, m1, t0, t1, t2, t3, polls = 0;
 			tsum += resume_workload_run(&t);
+			if (icode) icode_sled();
 			m0 = misses(); t0 = cycle(); sum += resume_workload_run(&w); t1 = cycle(); m1 = misses();
 			mc_add(&cold, m0, m1);
 			tsum += resume_workload_run(&t);
+			if (icode) icode_sled();
 			m0 = misses(); t0 = cycle();
 			if (prctl(PR_BP_PREVIEW_REPLAY_TRIGGER, 1UL, 0UL, 0UL, 0UL)) fail("trigger");
 			for (;;) {
@@ -323,8 +336,8 @@ int main(int argc, char **argv)
 	else if (!strcmp(policy, "switch")) mode = 16;
 	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
-	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s\n",
-	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines ? "+k" : "");
+	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s\n",
+	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines ? "+k" : "", icode ? "+i" : "");
 	for (unsigned rep = 0; rep < repeats; ++rep) {
 		for (unsigned order = 0; order < 2; ++order) {
 			unsigned on = (rep + order) & 1;  /* ABBA-style alternation */
