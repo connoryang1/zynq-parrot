@@ -21,7 +21,7 @@ Spending the area on L2 instead does not help this workload. A no-replay model w
 | ping-pong switch-in (A / B) | 59.7k / 60.0k | 59.6k / 59.9k | 7.7–8.5k / 7.8–9.0k | 6.5k / 6.1k |
 | ping-pong whole round | 601.1k | 599.8k | 491.1–499.1k | — |
 
-The background turn plus the foreground's working set (~112 KiB + ~15 KiB) nearly fills 128 KiB, so the cyclic sweep still evicts the foreground before it returns. Against the 128 KiB baseline, replay is 7.3–10.2x faster on single-direction switch-in and 1.20–1.22x on the ping-pong round. All numbers here are simulation; board numbers follow in a separate section once the fit image routes.
+A likely cause (not yet verified with L2 miss counters): the background turn (~112 KiB) plus the foreground working set nearly fills 128 KiB, so the cyclic sweep still evicts the foreground before it returns. Against the 128 KiB baseline, replay is 7.3–10.2x faster on single-direction switch-in and 1.20–1.22x on the ping-pong round. All numbers here are simulation; board numbers follow in a separate section once the fit image routes.
 
 # Address record/replay: larger-L2 baseline (simulation, 2026-11-26)
 
