@@ -1,5 +1,45 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
+# Address replay on the PYNQ-Z2 board: validated (2026-11-28)
+
+The lean replay image routes and the board reproduces simulation: replay closes 92–99% of the cold-to-warm switch-in gap and speeds up whole rounds by 1.19–1.22x.
+
+**Image:** top `fpga/replay-lean-20261128` `908f975f8`, BP `c2e8bb91c`, job `20261128T123934Z-908f975f8`, Vivado 2024.2.
+- **Utilization and timing:** 50,171 LUTs (94.3%), 83/140 BRAM, 10 DSP. WNS +0.004 ns, WHS +0.023 ns, no timing-loop exceptions.
+- **Configuration:** 8 D-replay lanes, 8 I-replay lanes, 8 outstanding bypass reads, one 16 KiB L2 bank, HP0 response delay 160.
+- **Replay flags:** fast scan, protect, chain, I-cache no-drain, single AXI ID.
+- **Fit changes:**
+  - dirty-filter table in distributed RAM
+  - `BP_NO_FPU` (FP result paths zeroed)
+  - `BP_ZP_LEAN` (no catch-up pipe, 1-bit dividers)
+  - no observe counters
+- **Define check:** the effective defines were confirmed from `BP-EXPERIMENT-CONFIG`.
+
+**Sessions:** `board-ln3-*`. The simulation counterpart `ln8` uses the same defines. Gap = share of the cold-to-warm switch-in gap closed. References are measured on the same image.
+
+| case | board gap | sim gap (`ln8`) | board whole-round speedup | board % of ideal |
+|---|---|---|---|---|
+| single-direction wake, t0 / t3 | 91.6% / 92.1% | 91.6% / 91.7% | 1.188x / 1.199x | 85.0% / 89.2% |
+| single-direction early, t0 / t3 | 98.5% / 98.8% | 98.7% / 98.8% | 1.221x / 1.223x | 97.5% / 98.2% |
+| ping-pong wake, A / B | 92.7% / 91.9% | 93.4% / 91.8% | 1.219x | 100.4% |
+| ping-pong early, A / B | 96.9% / 96.5% | 98.2% / 98.5% | 1.203x | 94.4% |
+
+**References on the board:**
+- **Single-direction:** cold foreground switch-in 100.4k cycles, warm 8.0k; whole round 497.4k cold, 404.2k warm.
+- **Ping-pong:** switch-in 62.2k/62.6k cold, 6.5k/6.1k warm.
+
+Board references run about 4% above simulation (simulation: 476.4k cold, 387.5k warm). The extra time is in the background phase, from real DDR behind the delay shim.
+
+**Replay latency (`replay_latency`, 208 lines):** 7,906 cycles on the board (38 per line) against 5,256 in simulation (25 per line). Replayed reads run at warm speed in both: 1,469 vs 1,464 cycles for 208 loads.
+
+**Dirty-filter safety (simulation):** the queued filter was cross-checked against the original per-cycle model. `ln8` covered 2.1M reference-dirty query cycles with 0 unsafe answers; the only extra-dirty cycles (192) came from the post-reset sweep.
+
+**Limitations:**
+- **Wake mode is not at warm.** The foreground starts before replay finishes, which leaves 8% of the gap. With 16 lanes, simulation reaches about 95%, but 16 lanes does not fit this device. Early triggering, where replay starts before the switch, reaches 97–99%.
+- **Not a Linux-capable core.** The FP datapath is stubbed. The benchmarks execute no FP arithmetic: `_start` only zeroes FP registers. Linux cannot run on this image. Dropping the catch-up pipe and the 2-bit dividers is timing-neutral in simulation: `ln8` matches `qf160` within 0.3% in every cell.
+- **Equal-area baseline is simulation only for this workload.** A 128 KiB L2 without replay takes single-direction switch-in from 96.1k to 91.7k cycles; see the section below. The lean image's 57 free BRAM tiles could hold such an L2 alongside replay.
+- **Bare-metal microbenchmarks only.** These are the hybrid single-direction and ping-pong microbenchmarks, not applications.
+
 # Address replay on the PYNQ-Z2 board: first image (2026-11-27) — replay slows the board
 
 > **Superseded (2026-11-28): these board images did not contain the replay design.** The Vivado flow (`cosim/tcl/vivado-utils.tcl`, `vivado_experiment_defines`) forwarded only whitelisted numeric defines and silently dropped every boolean flag: `BP_PREFETCH_AXI_BYPASS`, `BP_PREFETCH_OUTSTANDING`, `BP_ICACHE_PREFETCH_BYPASS`, `BP_REPLAY_HOLD_ON_DEMAND`, `BP_REPLAY_FAST_SCAN/PROTECT/CHAIN/ICACHE_NODRAIN`, `BP_PREFETCH_SINGLE_ID`, `BP_PREFETCH_OBSERVE`. The images `a5755b051`, `6fe2e7cc4` and `67e65c2b6` all synthesized the same design (identical 51,171 LUTs, WNS +0.375 ns), with replay through the non-bypass path and one outstanding read. The `BP-EXPERIMENT-CONFIG` line in each Vivado log shows this. The numbers below measure that unintended design; the "serialized" and "not the AXI ID" conclusions do not apply to the replay design. The corrected flow forwards the flags and errors on any unlisted `BP_*` flag (`fpga/replay-defines-20261128` `b55f0fe51`, 8 lanes, 8 outstanding).
