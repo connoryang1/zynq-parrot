@@ -43,6 +43,8 @@
 #define PR_BP_PREVIEW_ENABLE 0x4250505a
 #define PR_BP_REPLAY_FOOTPRINT 0x42505066
 #define PR_BP_REPLAY_FP_KERNEL 1UL
+#define PR_BP_PREVIEW_REPLAY_STATUS 0x4250505d
+#define PR_BP_PREVIEW_REPLAY_TRIGGER 0x42505060
 #define FP_MAX_LINES 256u
 #define FP_KERNEL_LINES 12u
 #define FP_STACK_LINES 4u
@@ -266,6 +268,51 @@ int main(int argc, char **argv)
 			fflush(stdout);
 		}
 		if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("solo checksum"); }
+		puts("REPLAYFP_PASS");
+		return 0;
+	}
+	if (!strcmp(policy, "probe")) {
+		/* Replay speed without the scheduler: thrash with a bg_kib scan, then
+		 * time (a) a cold request, (b) an explicit replay trigger drained to
+		 * idle, then the request, and (c) a warm request. Miss deltas from
+		 * CSR 0x805 (zero on images without the counters). */
+		struct resume_workload w, t;
+		uint64_t sum = 0, tsum = 0;
+		struct shared *sh = mmap(NULL, sizeof(*sh), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+		if (sh == MAP_FAILED) fail("mmap");
+		if (resume_workload_init(&w, fg_kind, fg_kib, 0xc3)) fail("fg alloc");
+		if (resume_workload_init(&t, bg_kind, bg_kib, 0x5a)) fail("thrash alloc");
+		unsigned long lines[FP_MAX_LINES];
+		unsigned n = build_footprint(lines, FP_MAX_LINES, sh, &w);
+		if (prctl(PR_BP_REPLAY_FOOTPRINT, 0UL, (unsigned long)lines, (unsigned long)n, 0UL)) fail("replay footprint");
+		if (prctl(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("replay mode");
+		for (unsigned rep = 0; rep < repeats * loops; ++rep) {
+			struct mc cold = {0}, rp = {0}, aft = {0}, warm = {0};
+			uint64_t m0, m1, t0, t1, t2, t3, polls = 0;
+			tsum += resume_workload_run(&t);
+			m0 = misses(); t0 = cycle(); sum += resume_workload_run(&w); t1 = cycle(); m1 = misses();
+			mc_add(&cold, m0, m1);
+			tsum += resume_workload_run(&t);
+			m0 = misses(); t0 = cycle();
+			if (prctl(PR_BP_PREVIEW_REPLAY_TRIGGER, 1UL, 0UL, 0UL, 0UL)) fail("trigger");
+			for (;;) {
+				long st = prctl(PR_BP_PREVIEW_REPLAY_STATUS, 0UL, 0UL, 0UL, 0UL);
+				++polls;
+				if (!((unsigned long)st & (0xfUL | (7UL << 60)))) break;
+			}
+			t2 = cycle(); m1 = misses(); mc_add(&rp, m0, m1);
+			m0 = m1; sum += resume_workload_run(&w); t3 = cycle(); m1 = misses(); mc_add(&aft, m0, m1);
+			uint64_t w0 = cycle(), wm0 = misses(); sum += resume_workload_run(&w); uint64_t w1 = cycle(), wm1 = misses();
+			mc_add(&warm, wm0, wm1);
+			if (rep >= warmup)
+				printf("REPLAYFP_PROBE rep=%u lines=%u cold=%" PRIu64 " replay=%" PRIu64 " polls=%" PRIu64
+				       " after=%" PRIu64 " warm=%" PRIu64 " cold_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64
+				       " replay_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64 " after_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64
+				       " warm_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "\n",
+				       rep, n, t1 - t0, t2 - t0, polls, t3 - t2, w1 - w0, cold.i, cold.d, cold.l2,
+				       rp.i, rp.d, rp.l2, aft.i, aft.d, aft.l2, warm.i, warm.d, warm.l2);
+		}
+		if (!resume_workload_check_total(&w, sum) || !resume_workload_check_total(&t, tsum)) { errno = EIO; fail("probe checksum"); }
 		puts("REPLAYFP_PASS");
 		return 0;
 	}
