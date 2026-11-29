@@ -121,6 +121,16 @@ struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct
  * foreground's and the kernel's code as well as their data. */
 /* Built at run time (keeps the ELF small for the console transfer). */
 static void (*icode_sled)(void);
+/* CLONE_VM echo partner for the evict policy: arg packs the read and write fds. */
+static int echo_child(void *arg)
+{
+	int rfd = (int)((intptr_t)arg & 0xffff), wfd = (int)((intptr_t)arg >> 16);
+	char ch;
+	while (read(rfd, &ch, 1) == 1)
+		if (write(wfd, &ch, 1) != 1) break;
+	return 0;
+}
+
 static void icode_build(void)
 {
 	uint32_t *p = mmap(NULL, 64 * 1024 + 4096, PROT_READ | PROT_WRITE | PROT_EXEC,
@@ -331,23 +341,91 @@ int main(int argc, char **argv)
 		struct resume_workload w;
 		uint64_t sum = 0;
 		if (resume_workload_init(&w, fg_kind, fg_kib, 0xc3)) fail("fg alloc");
-		static const char *nm[5] = { "none", "getppid", "yield", "spin20k", "spin300k" };
-		for (unsigned k = 0; k < 5; ++k)
+		static const char *nm[7] = { "none", "getppid", "yield", "spin20k", "spin300k", "pipe_proc", "pipe_thread" };
+		/* 5, 6: a real switch away and back. A partner (a separate process, or
+		 * a CLONE_VM thread) blocks on a pipe and echoes one byte. */
+		int ping[2][2], pong[2][2];
+		static char stk[16384] __attribute__((aligned(16)));
+		for (int v = 0; v < 2; ++v) {
+			if (pipe(ping[v]) || pipe(pong[v])) fail("evict pipe");
+			pid_t c = v == 0 ? fork() : clone(echo_child, stk + sizeof stk, CLONE_VM | SIGCHLD, (void *)(intptr_t)(ping[1][0] | (pong[1][1] << 16)));
+			if (c < 0) fail("evict partner");
+			if (v == 0 && c == 0) { char ch; while (read(ping[0][0], &ch, 1) == 1) if (write(pong[0][1], &ch, 1) != 1) break; _exit(0); }
+		}
+		for (unsigned k = 0; k < 7; ++k)
 			for (unsigned rep = 0; rep < loops; ++rep) {
 				sum += resume_workload_run(&w);
 				sum += resume_workload_run(&w);
 				if (k == 1) (void)syscall(SYS_getppid);
 				else if (k == 2) sched_yield();
+				else if (k >= 5) { char ch = 1; int v = k - 5; if (write(ping[v][1], &ch, 1) != 1 || read(pong[v][0], &ch, 1) != 1) fail("evict echo"); }
 				else if (k >= 3) { uint64_t s0 = cycle(), d = k == 3 ? 20000 : 300000; while (cycle() - s0 < d) __asm__ volatile(""); }
+				uint64_t i0, i1;
+				__asm__ volatile("csrr %0, instret" : "=r"(i0) : : "memory");
 				uint64_t m0 = misses(), t0 = cycle();
 				sum += resume_workload_run(&w);
 				uint64_t t1 = cycle(), m1 = misses();
+				__asm__ volatile("csrr %0, instret" : "=r"(i1) : : "memory");
 				struct mc mm = {0}; mc_add(&mm, m0, m1);
 				if (rep >= warmup)
-					printf("REPLAYFP_EVICT %s rep=%u cycles=%" PRIu64 " miss=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "\n",
-					       nm[k], rep, t1 - t0, mm.i, mm.d, mm.l2);
+					printf("REPLAYFP_EVICT %s rep=%u cycles=%" PRIu64 " miss=%" PRIu64 "/%" PRIu64 "/%" PRIu64 " instret=%" PRIu64 "\n",
+					       nm[k], rep, t1 - t0, mm.i, mm.d, mm.l2, i1 - i0);
 			}
 		if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("evict checksum"); }
+		puts("REPLAYFP_PASS");
+		return 0;
+	}
+	if (!strcmp(policy, "sticky")) {
+		/* Which activity makes L2 dirty-filter rows sticky? Print CSR 0x805
+		 * [7:1] sticky rows and [20:8] denied replay reads around each step
+		 * (zero on images without BP_L2_FILTER_STATUS). */
+		static const char *nm[15] = { "idle1M", "store256k", "amo1k", "lrsc1", "lrsc1k", "getppid2k",
+			"yield_fork", "mmap_touch", "fork_wait", "hotline", "fencei", "icode", "big4w", "big4r", "big4w8" };
+		size_t bsz = 256u << 10;
+		unsigned char *b = mmap(0, bsz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		if (b == MAP_FAILED) fail("sticky mmap");
+		memset(b, 1, bsz);
+		for (unsigned rep = 0; rep < loops; ++rep)
+			for (unsigned k = 0; k < 15; ++k) {
+				uint64_t f0 = misses() & 0x1fffff, t0 = cycle();
+				switch (k) {
+				case 0: { uint64_t s0 = cycle(); while (cycle() - s0 < 1000000) __asm__ volatile(""); } break;
+				case 1: for (int i = 0; i < 4; ++i) memset(b, i + rep, bsz); break;
+				case 2: for (size_t o = 0; o < 65536; o += 64) __atomic_fetch_add((uint64_t *)(b + o), 1, __ATOMIC_RELAXED); break;
+				case 3: for (int i = 0; i < 10000; ++i) { uint64_t *q = (uint64_t *)b; uint64_t v = *q;
+					__atomic_compare_exchange_n(q, &v, v + 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED); } break;
+				case 4: for (size_t o = 0; o < 65536; o += 64) { uint64_t *q = (uint64_t *)(b + o); uint64_t v = *q;
+					__atomic_compare_exchange_n(q, &v, v + 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED); } break;
+				case 5: for (int i = 0; i < 2000; ++i) (void)syscall(SYS_getppid); break;
+				case 6: { pid_t c = fork(); if (c == 0) { for (int i = 0; i < 100; ++i) sched_yield(); _exit(0); }
+					for (int i = 0; i < 100; ++i) { sched_yield(); } waitpid(c, 0, 0); } break;
+				case 7: for (int i = 0; i < 4; ++i) { unsigned char *m = mmap(0, 64 << 12, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+					if (m == MAP_FAILED) { fail("mmap"); } for (int pg = 0; pg < 64; ++pg) { m[pg << 12] = 1; } munmap(m, 64 << 12); } break;
+				case 8: { pid_t c = fork(); if (c == 0) { b[0]++; _exit(0); } waitpid(c, 0, 0); } break;
+				case 9: for (int i = 0; i < 64; ++i) { b[0] = i; for (size_t o = 0; o < bsz; o += 4096) b[o + 64 * (i & 63)] ^= 1; } break;
+				case 10: for (int i = 0; i < 16; ++i) __builtin___clear_cache((char *)b, (char *)b + 64); break;
+				case 11: icode_build(); break;
+				case 12: case 13: case 14: {
+					/* One pass over 4 MiB of fresh pages: 12 stores every word (memset),
+					 * 13 only reads (pages are faulted and zeroed by the kernel first),
+					 * 14 stores one word per line. */
+					size_t big = 4u << 20;
+					unsigned char *m = mmap(0, big, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_POPULATE, -1, 0);
+					if (m == MAP_FAILED) { fail("big mmap"); }
+					uint64_t fp = misses() & 0x1fffff;
+					printf("REPLAYFP_STICKY rep=%u %s populate sticky=%" PRIu64 "->%" PRIu64 "\n", rep, nm[k], (f0 >> 1) & 0x7f, (fp >> 1) & 0x7f);
+					volatile uint64_t acc = 0;
+					if (k == 12) memset(m, 0x5a, big);
+					else if (k == 13) { for (size_t o = 0; o < big; o += 64) acc += m[o]; }
+					else { for (size_t o = 0; o < big; o += 64) *(volatile uint64_t *)(m + o) = o; }
+					munmap(m, big);
+				} break;
+				}
+				uint64_t t1 = cycle(), f1 = misses() & 0x1fffff;
+				printf("REPLAYFP_STICKY rep=%u %s cycles=%" PRIu64 " sticky=%" PRIu64 "->%" PRIu64 " ovf=%" PRIu64 " denied+=%" PRIu64 "\n",
+				       rep, nm[k], t1 - t0, (f0 >> 1) & 0x7f, (f1 >> 1) & 0x7f, f1 & 1, ((f1 >> 8) - (f0 >> 8)) & 0x1fff);
+				fflush(stdout);
+			}
 		puts("REPLAYFP_PASS");
 		return 0;
 	}
