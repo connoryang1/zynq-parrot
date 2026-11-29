@@ -306,14 +306,15 @@ int main(int argc, char **argv)
 		if (resume_workload_init(&w, fg_kind, fg_kib, 0xc3)) fail("fg alloc");
 		for (unsigned rep = 0; rep < repeats; ++rep) {
 			uint64_t tot = 0;
+			struct mc sm = {0};
 			for (unsigned n = 0; n < warmup + loops; ++n) {
-				uint64_t t0 = cycle();
+				uint64_t m0 = misses(), t0 = cycle();
 				sum += resume_workload_run(&w);
-				uint64_t t1 = cycle();
-				if (n >= warmup) tot += t1 - t0;
+				uint64_t t1 = cycle(), m1 = misses();
+				if (n >= warmup) { tot += t1 - t0; mc_add(&sm, m0, m1); }
 			}
-			printf("REPLAYFP_SOLO repeat=%u fg=%s fg_kib=%u per_req=%" PRIu64 "\n",
-			       rep, fg_kind, fg_kib, tot / loops);
+			printf("REPLAYFP_SOLO repeat=%u fg=%s fg_kib=%u per_req=%" PRIu64 " miss_per_req=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "\n",
+			       rep, fg_kind, fg_kib, tot / loops, sm.i / loops, sm.d / loops, sm.l2 / loops);
 			fflush(stdout);
 		}
 		if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("solo checksum"); }
