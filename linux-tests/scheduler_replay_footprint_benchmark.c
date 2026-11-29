@@ -282,6 +282,24 @@ int main(int argc, char **argv)
 		puts("REPLAYFP_PASS");
 		return 0;
 	}
+	if (!strcmp(policy, "sysbench")) {
+		/* Warm kernel costs on this core: a null system call and a
+		 * sched_yield with nothing else runnable (scheduler entry, no
+		 * switch), back to back, each with cycles and L1 I/D, L2 misses. */
+		const char *names[2] = { "getppid", "sched_yield" };
+		for (unsigned k = 0; k < 2; ++k)
+			for (unsigned rep = 0; rep < loops; ++rep) {
+				uint64_t m0 = misses(), t0 = cycle();
+				if (k == 0) (void)syscall(SYS_getppid); else sched_yield();
+				uint64_t t1 = cycle(), m1 = misses();
+				struct mc mm = {0}; mc_add(&mm, m0, m1);
+				if (rep >= warmup)
+					printf("REPLAYFP_SYS %s rep=%u cycles=%" PRIu64 " miss=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "\n",
+					       names[k], rep, t1 - t0, mm.i, mm.d, mm.l2);
+			}
+		puts("REPLAYFP_PASS");
+		return 0;
+	}
 	unsigned long spin = 0;
 	if (!strncmp(policy, "probe", 5)) {
 		spin = strtoul(policy + 5, 0, 0);
