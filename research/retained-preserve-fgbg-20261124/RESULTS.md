@@ -1,5 +1,34 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
+# Address replay under Linux on the PYNQ-Z2 (board, 2026-11-29, in progress)
+
+Two Linux processes ping-pong over futexes on the replay image: a 12 KiB foreground scan, and a 256 KiB background scan that thrashes L1 I, L1 D and the 16 KiB L2. `fg_lat` runs from the background's yield to the end of the foreground request; `fg_work` is the request body alone. Benchmark `linux-tests/scheduler_replay_footprint_benchmark.c`; kernel k33 (replay modes 10/16/17/18, kernel switch lines); per-round medians, board only.
+
+## Status before the dirty-filter fix (image r8, BP `c11ef11f1`, WNS +0.068 ns)
+
+| policy (bg 256 KiB) | fg_work off → on | fg_lat off → on | whole off → on |
+|---|---|---|---|
+| wake (trigger at wake) | 175.8k → 16.7k | 399.1k → 398.3k | 2099k → 2143k |
+| sdrain (trigger at switch, drain late in switch) | 152.4k → 16.9k | 399.7k → 462.0k | 2132k → 2429k |
+| sdrain + kernel switch lines | 140.7k → 13.2k | 399.0k → 477.5k | 2118k → 2709k |
+| warm reference (base, bg 1 KiB) | 122–131k | 278–304k | 480–539k |
+
+Replay makes the request body warm (misses fall about 10 times), but the handoff does not improve: a 197-line replay costs 67–69k cycles, as much as a cold request. In bare-metal simulation the same replay takes about 4.6k cycles.
+
+## Root causes found
+
+1. **Replay reads went through the blocking L2.** A replay read may bypass the L2 only if the L2 dirty filter reports the line clean. On r8, 59–62 of 128 filter rows were sticky (always dirty), so 93% of replay reads (183 of 197) were refused. An instrumented kernel showed 0 sticky rows at `paging_init`, about 35 before the initramfs unpack and about 58 before init, then flat. In user space, only `fence.i` (a full L1 D flush on BlackParrot) added rows.
+2. **The filter leaked entries.** The slice acknowledges a multi-beat write before its last beat is accepted, and the filter counted writes at the last beat. The ack was applied first and left the entry at pending=1 forever (traced in simulation). Separately, a transiently full row (a flush burst) turned sticky permanently.
+3. **Fix (BP `3c022552c`):** count writes at the first beat, and hold a write at the slice input until its row can take it (row admission), plus clear entries the L2 wrote back while pending (`eb5dd81cf`). Simulation: fence.i flush stress with a 3-way table goes from 117 sticky events to 0, with replayed data checked and unsafe=0; production table regressions unchanged (h-t0-m4 1.214x, pp-m4 97.4%/96.0%). Board image r9 is pending.
+
+## Limitations (Linux)
+
+- **Warm Linux switches are half-cold on this core.** One real switch round trip to an idle partner evicts 70–105 of a 12 KiB working set's 192 lines from the 32 KiB L1 D (stock kernel29 and the replay kernel alike; window instruction counts confirm no other code ran). The warm reference is therefore far above the solo request cost (3.2k cycles), and a late replay can in principle beat it.
+- **The footprint is an oracle.** The benchmark supplies the line list (user pages plus optional kernel switch lines); nothing learns it.
+- **The kernel I-side code table is static** (filled at boot from `icache_prefix.h`) and replays through the same filter path.
+- **Configuration:** single core; FPU datapath stubbed; the BP clock runs at roughly 0.4–1M cycles per wall second on Linux; console transfers stall intermittently (retried automatically by `tools/board_session_retry.sh`).
+- **Equal-area comparison:** with a 128 KiB L2 and no replay hardware (kernel29), the same pair measures fg_lat about 252k (bg 64 KiB) and 277–307k (bg 256 KiB).
+
 # Address replay on the PYNQ-Z2 board: validated (2026-11-28)
 
 The lean replay image routes and the board reproduces simulation: replay closes 92–99% of the cold-to-warm switch-in gap and speeds up whole rounds by 1.19–1.22x.
