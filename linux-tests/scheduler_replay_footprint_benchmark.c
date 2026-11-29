@@ -323,6 +323,34 @@ int main(int argc, char **argv)
 		puts("REPLAYFP_PASS");
 		return 0;
 	}
+	if (!strcmp(policy, "evict")) {
+		/* What evicts a warm footprint between requests? Warm the request,
+		 * do one thing, then time the request again with miss counts:
+		 * 0 nothing, 1 null syscall, 2 sched_yield, 3 20k-cycle user spin,
+		 * 4 300k-cycle user spin (crosses a timer tick at HZ=250). */
+		struct resume_workload w;
+		uint64_t sum = 0;
+		if (resume_workload_init(&w, fg_kind, fg_kib, 0xc3)) fail("fg alloc");
+		static const char *nm[5] = { "none", "getppid", "yield", "spin20k", "spin300k" };
+		for (unsigned k = 0; k < 5; ++k)
+			for (unsigned rep = 0; rep < loops; ++rep) {
+				sum += resume_workload_run(&w);
+				sum += resume_workload_run(&w);
+				if (k == 1) (void)syscall(SYS_getppid);
+				else if (k == 2) sched_yield();
+				else if (k >= 3) { uint64_t s0 = cycle(), d = k == 3 ? 20000 : 300000; while (cycle() - s0 < d) __asm__ volatile(""); }
+				uint64_t m0 = misses(), t0 = cycle();
+				sum += resume_workload_run(&w);
+				uint64_t t1 = cycle(), m1 = misses();
+				struct mc mm = {0}; mc_add(&mm, m0, m1);
+				if (rep >= warmup)
+					printf("REPLAYFP_EVICT %s rep=%u cycles=%" PRIu64 " miss=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "\n",
+					       nm[k], rep, t1 - t0, mm.i, mm.d, mm.l2);
+			}
+		if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("evict checksum"); }
+		puts("REPLAYFP_PASS");
+		return 0;
+	}
 	if (!strcmp(policy, "sysbench")) {
 		/* Warm kernel costs on this core: a null system call and a
 		 * sched_yield with nothing else runnable (scheduler entry, no
