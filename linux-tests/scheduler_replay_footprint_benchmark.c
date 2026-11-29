@@ -142,6 +142,7 @@ static int no_replay;
 struct bg_args {
 	struct shared *s; int *ready; const char *bg_kind; unsigned bg_kib, mode, loops, warmup;
 	int sym, kernel_lines;
+	struct resume_workload *w_pre;  /* +vm: allocated by the parent (no malloc in the clone) */
 };
 static int bg_child(void *arg)
 {
@@ -155,7 +156,8 @@ static int bg_child(void *arg)
 	struct mc blat = {0};
 	uint64_t blatency = 0;
 	if (RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg preview off");
-	if (resume_workload_init(&w, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
+	if (a->w_pre) w = *a->w_pre;
+	else if (resume_workload_init(&w, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
 	if (sym && mode) {
 		/* Symmetric: the background replays its own footprint (slot 1). */
 		unsigned long bl[FP_MAX_LINES];
@@ -205,7 +207,12 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	atomic_init(&s->turn, 0);
 	int ready[2];
 	if (pipe(ready)) fail("pipe");
-	struct bg_args ba = { s, ready, bg_kind, bg_kib, mode, loops, warmup, sym, kernel_lines };
+	struct bg_args ba = { s, ready, bg_kind, bg_kib, mode, loops, warmup, sym, kernel_lines, NULL };
+	static struct resume_workload bg_pre;
+	if (share_vm) {
+		if (resume_workload_init(&bg_pre, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
+		ba.w_pre = &bg_pre;
+	}
 	pid_t child;
 	if (share_vm) {
 		/* "+vm": same address space, so the handoff has no satp switch or
