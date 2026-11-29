@@ -109,22 +109,28 @@ int main(void) {
     uint64_t cold = touch(n, &sink);
     uint64_t warm = touch(n, &sink);
     /* replayed: two repetitions, keep the second (first warms the code path) */
-    uint64_t rep = 0, rd = 0;
+    uint64_t rep = 0, rd = 0, l2d = 0;
     for (unsigned r = 0; r < 2; ++r) {
       sink += evict();
       uint64_t trig = (CSRR(0x9c3) >> 42) & 0xff;
+      uint64_t mc0 = CSRR(0x805);
       uint64_t t0 = cycles();
       CSRW(0x9c3, 0);
       wait_idle(trig);
       rep = cycles() - t0;
+      uint64_t mc1 = CSRR(0x805);
+      l2d = ((mc1 >> 49) - (mc0 >> 49)) & 0x3fff;
       rd = touch(n, &sink);
     }
     bp_print_string(k ? "LAT post " : "LAT pre ");
     kv("n=", n); kv("replay=", rep); kv("replayed_read=", rd); kv("cold_read=", cold); kv("warm_read=", warm);
-    kv("status=", CSRR(0x9c3));
+    kv("status=", CSRR(0x9c3)); kv("replay_l2miss=", l2d);
     bp_print_string("\n");
   }
   bp_print_string(sink == 0x1234 ? "x\n" : "");
+  /* L2 dirty-filter status (BP_L2_FILTER_STATUS): [0] overflow, [7:1] sticky rows,
+   * [20:8] D replay reads sent through the L2. */
+  bp_print_string("FILTER "); kv("status=", CSRR(0x805) & 0x1fffff); bp_print_string("\n");
   bp_print_string("[BSG-PASS] l2dirty stress\n");
   bp_finish(0);
   return 0;

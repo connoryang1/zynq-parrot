@@ -386,9 +386,10 @@ int main(int argc, char **argv)
 				printf("REPLAYFP_PROBE spin=%lu rep=%u lines=%u cold=%" PRIu64 " replay=%" PRIu64 " polls=%" PRIu64
 				       " after=%" PRIu64 " warm=%" PRIu64 " cold_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64
 				       " replay_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64 " after_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64
-				       " warm_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64 " st_pre=%lx st_last=%lx\n",
+				       " warm_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64 " st_pre=%lx st_last=%lx filt=%lx\n",
 				       spin, rep, n, cold_c, t2 - t0, polls, t3 - t2, w1 - w0, cold.i, cold.d, cold.l2,
-				       rp.i, rp.d, rp.l2, aft.i, aft.d, aft.l2, warm.i, warm.d, warm.l2, st_pre, st_last);
+				       rp.i, rp.d, rp.l2, aft.i, aft.d, aft.l2, warm.i, warm.d, warm.l2, st_pre, st_last,
+				       (unsigned long)(misses() & 0x1fffffUL));
 		}
 		if (!resume_workload_check_total(&w, sum) || !resume_workload_check_total(&t, tsum)) { errno = EIO; fail("probe checksum"); }
 		puts("REPLAYFP_PASS");
