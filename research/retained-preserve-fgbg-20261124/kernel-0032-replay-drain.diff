@@ -1,0 +1,83 @@
+--- /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/switch_to.h.k31	2026-11-28 19:54:52.333101767 -0500
++++ /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/k30/linux-6.6/arch/riscv/include/asm/switch_to.h	2026-11-28 19:54:52.373100764 -0500
+@@ -83,6 +83,7 @@
+ 		__switch_to_vector(__prev, __next);	\
+ 	riscv_bp_preview_late(__next);			\
+ 	riscv_bp_replay_late(__next);			\
++	riscv_bp_replay_drain(__next);			\
+ 	((last) = __switch_to(__prev, __next));		\
+ } while (0)
+ 
+@@ -214,7 +215,8 @@
+ 
+ 	if ((READ_ONCE(task->thread.bp_preview_phys_mode) != 9
+ 	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 10
+-	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 12)
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 12
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 18)
+ 	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
+ 	    || !task->mm)
+@@ -234,7 +236,8 @@
+  */
+ static __always_inline void riscv_bp_replay_switch(struct task_struct *next)
+ {
+-	if (READ_ONCE(next->thread.bp_preview_phys_mode) != 16
++	if ((READ_ONCE(next->thread.bp_preview_phys_mode) != 16
++	     && READ_ONCE(next->thread.bp_preview_phys_mode) != 17)
+ 	    || READ_ONCE(next->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(next->thread.bp_preview_phys_mm) != next->mm
+ 	    || !next->mm)
+@@ -263,6 +266,32 @@
+ /* Consume one successful-wakeup arm at the final architecture hook. Returning
+  * the state to configured prevents later reschedules from replaying again.
+  */
++/* Modes seventeen (trigger at switch) and eighteen (trigger at wake) wait
++ * here, late in context_switch and after the address-space switch, until the
++ * tagged data replay has drained. Replay fills install only while the D-cache
++ * is free of demand misses, so a switch path that keeps missing starves them
++ * and the incoming task then runs before its lines arrive. This status loop
++ * does not miss, so the remaining replay proceeds at full rate. Bounded: the
++ * wait gives up after BP_REPLAY_DRAIN_POLLS status reads.
++ */
++#define BP_REPLAY_DRAIN_POLLS 65536
++static __always_inline void riscv_bp_replay_drain(struct task_struct *task)
++{
++	unsigned long status, n;
++
++	if ((READ_ONCE(task->thread.bp_preview_phys_mode) != 17
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 18)
++	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
++	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
++	    || !task->mm)
++		return;
++	for (n = 0; n < BP_REPLAY_DRAIN_POLLS; ++n) {
++		asm volatile("csrr %0, 0x9c3" : "=r"(status) : : "memory");
++		if (!(status & (0xfUL | (7UL << 60))))
++			break;
++	}
++}
++
+ static __always_inline void riscv_bp_replay_late(struct task_struct *task)
+ {
+ 	unsigned long slot, start, end;
+--- /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/sys.c.k31	2026-11-28 19:54:52.337101667 -0500
++++ /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/k30/linux-6.6/kernel/sys.c	2026-11-28 19:54:52.377100664 -0500
+@@ -3030,7 +3030,7 @@
+ 		break;
+ 	}
+ 	case PR_BP_PREVIEW_ENABLE:
+-		if ((arg2 > 14 && arg2 != 16) || arg3 || arg4 || arg5) {
++		if ((arg2 > 14 && arg2 != 16 && arg2 != 17 && arg2 != 18) || arg3 || arg4 || arg5) {
+ 			error = -EINVAL;
+ 			break;
+ 		}
+@@ -3039,7 +3039,7 @@
+ 			error = -ENOENT;
+ 			break;
+ 		}
+-		if (((arg2 >= 9 && arg2 <= 12) || arg2 == 16)
++		if (((arg2 >= 9 && arg2 <= 12) || (arg2 >= 16 && arg2 <= 18))
+ 		    && !READ_ONCE(me->thread.bp_preview_replay_state)) {
+ 			error = -ENOENT;
+ 			break;
