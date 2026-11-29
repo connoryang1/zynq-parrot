@@ -1,0 +1,143 @@
+--- /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/sys.c.k32	2026-11-29 01:34:02.222180062 -0500
++++ /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/k30/linux-6.6/kernel/sys.c	2026-11-29 01:34:15.361486764 -0500
+@@ -3122,14 +3122,15 @@
+ 	case PR_BP_REPLAY_FOOTPRINT: {
+ 		unsigned int slot = arg2, n = arg4, nk = 0, i, npages = 0;
+ 		unsigned long __user *uaddrs = (unsigned long __user *)arg3;
+-		unsigned long *paddr = NULL, flags, status, kline[12];
++		unsigned long *paddr = NULL, flags, status, kline[96];
++		unsigned long *uva = NULL;
+ 		struct page **pages = NULL;
+ 
+ 		if (!me->mm || num_possible_cpus() != 1) {
+ 			error = -EOPNOTSUPP;
+ 			break;
+ 		}
+-		if (slot >= 4 || (arg5 & ~PR_BP_REPLAY_FP_KERNEL)) {
++		if (slot >= 4 || (arg5 & ~(PR_BP_REPLAY_FP_KERNEL | PR_BP_REPLAY_FP_KSWITCH))) {
+ 			error = -EINVAL;
+ 			break;
+ 		}
+@@ -3151,15 +3152,25 @@
+ 				kline[nk++] = __pa((unsigned long)me + i * 64)
+ 					      & ~63UL;
+ 		}
+-		if (n < nk || n - nk > 256 || n > 256) {
+-			error = -EINVAL;
+-			break;
++		if (arg5 & PR_BP_REPLAY_FP_KSWITCH) {
++			/* n counts user lines only; the kernel lines are added
++			 * below and the user list is truncated to fit 256. */
++			if (n > 256 || (arg5 & PR_BP_REPLAY_FP_KERNEL)) {
++				error = -EINVAL;
++				break;
++			}
++		} else {
++			if (n < nk || n - nk > 256 || n > 256) {
++				error = -EINVAL;
++				break;
++			}
++			n -= nk;
+ 		}
+-		n -= nk;
+ 		/* Kernel switch state first: the switch-in path runs first. */
+-		paddr = kcalloc(n + nk, sizeof(*paddr), GFP_KERNEL);
++		paddr = kcalloc(256 + 96, sizeof(*paddr), GFP_KERNEL);
+ 		pages = kcalloc(n ? n : 1, sizeof(*pages), GFP_KERNEL);
+-		if (!paddr || !pages) {
++		uva = kcalloc(n ? n : 1, sizeof(*uva), GFP_KERNEL);
++		if (!paddr || !pages || !uva) {
+ 			error = -ENOMEM;
+ 			goto fp_out;
+ 		}
+@@ -3181,12 +3192,74 @@
+ 				goto fp_unpin;
+ 			}
+ 			pages[npages++] = page;
++			uva[i] = va;
+ 			paddr[nk + i] = page_to_phys(page) + offset_in_page(va);
+ 			if (paddr[nk + i] >> 34) {
+ 				error = -ERANGE;
+ 				goto fp_unpin;
+ 			}
+ 		}
++		if (arg5 & PR_BP_REPLAY_FP_KSWITCH) {
++			/* The whole switch path of this task, in first-use order:
++			 * kernel stack top (saved user context, switch frames),
++			 * task_struct head (scheduling state) and its arch thread
++			 * state (read by __switch_to), the mm head (pgd, context),
++			 * then every page-table level for each footprint page
++			 * (the address-space switch flushes the TLB). */
++			unsigned long top = (unsigned long)task_stack_page(me) + THREAD_SIZE;
++			unsigned long th = (unsigned long)&me->thread;
++			unsigned int k;
++
++			nk = 0;
++			for (k = 0; k < 16; k++) {
++				unsigned long va = top - (k + 1) * 64;
++
++				kline[nk++] = is_vmalloc_addr((void *)va)
++					? page_to_phys(vmalloc_to_page((void *)va)) + offset_in_page(va)
++					: __pa(va);
++			}
++			for (k = 0; k < 16; k++)
++				kline[nk++] = __pa((unsigned long)me + k * 64) & ~63UL;
++			for (k = 0; k < 4; k++)
++				kline[nk++] = __pa((th & ~63UL) + k * 64) & ~63UL;
++			for (k = 0; k < 4; k++)
++				kline[nk++] = __pa((unsigned long)me->mm + k * 64) & ~63UL;
++			for (i = 0; i < n && nk + 3 <= 96; i++) {
++				unsigned long va = uva[i], lines[3];
++				unsigned int nl = 0, j, d;
++				pgd_t *pgd;
++				p4d_t *p4d;
++				pud_t *pud;
++				pmd_t *pmd;
++
++				if (i && (va >> PAGE_SHIFT) == (uva[i - 1] >> PAGE_SHIFT))
++					continue;
++				pgd = pgd_offset(me->mm, va);
++				lines[nl++] = __pa(pgd) & ~63UL;
++				p4d = p4d_offset(pgd, va);
++				pud = pud_offset(p4d, va);
++				if (pud_none(*pud) || pud_leaf(*pud))
++					goto pt_done;
++				pmd = pmd_offset(pud, va);
++				lines[nl++] = __pa(pmd) & ~63UL;
++				if (pmd_none(*pmd) || pmd_leaf(*pmd))
++					goto pt_done;
++				lines[nl++] = __pa(pte_offset_kernel(pmd, va)) & ~63UL;
++pt_done:
++				for (j = 0; j < nl; j++) {
++					for (d = 0; d < nk; d++)
++						if (kline[d] == lines[j])
++							break;
++					if (d == nk)
++						kline[nk++] = lines[j];
++				}
++			}
++			/* Place the user lines behind the kernel lines,
++			 * truncated to fit the 256-entry slot. */
++			for (i = 0; i < n && nk + i < 256; i++)
++				paddr[nk + i] = page_to_phys(pages[i]) + offset_in_page(uva[i]);
++			n = i;
++		}
+ 		for (i = 0; i < nk; i++)
+ 			paddr[i] = kline[i];
+ 		n += nk;
+@@ -3219,6 +3292,7 @@
+ 		WRITE_ONCE(me->thread.bp_preview_replay_slot, slot);
+ 		WRITE_ONCE(me->thread.bp_preview_replay_state, 1);
+ 		kfree(paddr);
++		kfree(uva);
+ 		error = 0;
+ 		break;
+ fp_unpin:
+@@ -3227,6 +3301,7 @@
+ fp_out:
+ 		kfree(pages);
+ 		kfree(paddr);
++		kfree(uva);
+ 		break;
+ 	}
+ 	case PR_BP_PREVIEW_REPLAY_STATUS:
