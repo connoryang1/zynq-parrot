@@ -309,6 +309,7 @@ int main(int argc, char **argv)
 			uint64_t cold_c = t1 - t0;
 			tsum += resume_workload_run(&t);
 			if (icode) icode_sled();
+			unsigned long st_pre = (unsigned long)prctl(PR_BP_PREVIEW_REPLAY_STATUS, 0UL, 0UL, 0UL, 0UL), st_last = 0;
 			m0 = misses(); t0 = cycle();
 			if (prctl(PR_BP_PREVIEW_REPLAY_TRIGGER, 1UL, 0UL, 0UL, 0UL)) fail("trigger");
 			/* probe<N>: spin N cycles in user mode (no memory traffic, no
@@ -316,8 +317,9 @@ int main(int argc, char **argv)
 			if (spin) { uint64_t s0 = cycle(); while (cycle() - s0 < spin) __asm__ volatile(""); }
 			for (;;) {
 				long st = prctl(PR_BP_PREVIEW_REPLAY_STATUS, 0UL, 0UL, 0UL, 0UL);
-				++polls;
-				if (!((unsigned long)st & (0xfUL | (7UL << 60)))) break;
+				++polls; st_last = (unsigned long)st;
+				/* Bounded: a leaked D-UCE slot keeps bits 62:60 nonzero. */
+				if (!(st_last & (0xfUL | (7UL << 60))) || polls >= 400) break;
 			}
 			t2 = cycle(); m1 = misses(); mc_add(&rp, m0, m1);
 			m0 = m1; sum += resume_workload_run(&w); t3 = cycle(); m1 = misses(); mc_add(&aft, m0, m1);
@@ -327,9 +329,9 @@ int main(int argc, char **argv)
 				printf("REPLAYFP_PROBE spin=%lu rep=%u lines=%u cold=%" PRIu64 " replay=%" PRIu64 " polls=%" PRIu64
 				       " after=%" PRIu64 " warm=%" PRIu64 " cold_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64
 				       " replay_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64 " after_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64
-				       " warm_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "\n",
+				       " warm_m=%" PRIu64 "/%" PRIu64 "/%" PRIu64 " st_pre=%lx st_last=%lx\n",
 				       spin, rep, n, cold_c, t2 - t0, polls, t3 - t2, w1 - w0, cold.i, cold.d, cold.l2,
-				       rp.i, rp.d, rp.l2, aft.i, aft.d, aft.l2, warm.i, warm.d, warm.l2);
+				       rp.i, rp.d, rp.l2, aft.i, aft.d, aft.l2, warm.i, warm.d, warm.l2, st_pre, st_last);
 		}
 		if (!resume_workload_check_total(&w, sum) || !resume_workload_check_total(&t, tsum)) { errno = EIO; fail("probe checksum"); }
 		puts("REPLAYFP_PASS");
