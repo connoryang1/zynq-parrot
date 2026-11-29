@@ -118,10 +118,19 @@ struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct
 /* "+i": the background also executes a 64 KiB straight-line code sled each
  * turn (4-byte nops, no compression), so the L1 I-cache and the L2 lose the
  * foreground's and the kernel's code as well as their data. */
-__asm__(".pushsection .text\n.option push\n.option norvc\n.p2align 6\n"
-	".globl icode_sled\nicode_sled:\n.rept 16384\nnop\n.endr\nret\n"
-	".option pop\n.popsection\n");
-void icode_sled(void);
+/* Built at run time (keeps the ELF small for the console transfer). */
+static void (*icode_sled)(void);
+static void icode_build(void)
+{
+	uint32_t *p = mmap(NULL, 64 * 1024 + 4096, PROT_READ | PROT_WRITE | PROT_EXEC,
+			   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (p == MAP_FAILED) fail("sled mmap");
+	unsigned n = 64 * 1024 / 4;
+	for (unsigned i = 0; i < n; ++i) p[i] = 0x00000013u;  /* addi x0, x0, 0 */
+	p[n] = 0x00008067u;                                    /* ret */
+	__builtin___clear_cache((char *)p, (char *)(p + n + 1));
+	icode_sled = (void (*)(void))p;
+}
 static int icode;
 static int share_vm;
 
@@ -279,7 +288,7 @@ int main(int argc, char **argv)
 	int kernel_lines = 0, sym = 0;
 	size_t plen = strlen(policy);
 	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
-	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; }
+	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; icode_build(); }
 	if (plen > 4 && !strcmp(policy + plen - 4, "+sym")) { policy[plen - 4] = 0; sym = 1; plen -= 4; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+k")) { policy[plen - 2] = 0; kernel_lines = 1; }
 
