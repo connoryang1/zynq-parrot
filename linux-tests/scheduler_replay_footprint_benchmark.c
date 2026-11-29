@@ -123,11 +123,68 @@ __asm__(".pushsection .text\n.option push\n.option norvc\n.p2align 6\n"
 	".option pop\n.popsection\n");
 void icode_sled(void);
 static int icode;
+static int share_vm;
 
 /* "base": no replay system calls at all, for images and kernels without
  * the replay interface (equal-area baseline). */
 static int no_replay;
 #define RPRCTL(...) (no_replay ? 0 : prctl(__VA_ARGS__))
+
+struct bg_args {
+	struct shared *s; int *ready; const char *bg_kind; unsigned bg_kib, mode, loops, warmup;
+	int sym, kernel_lines;
+};
+static int bg_child(void *arg)
+{
+	struct bg_args *a = arg;
+	struct shared *s = a->s; int *ready = a->ready; const char *bg_kind = a->bg_kind;
+	unsigned bg_kib = a->bg_kib, mode = a->mode, loops = a->loops, warmup = a->warmup;
+	int sym = a->sym, kernel_lines = a->kernel_lines;
+	struct resume_workload w;
+	uint64_t sum = 0, bg = 0;
+	char token = 0;
+	struct mc blat = {0};
+	uint64_t blatency = 0;
+	if (RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg preview off");
+	if (resume_workload_init(&w, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
+	if (sym && mode) {
+		/* Symmetric: the background replays its own footprint (slot 1). */
+		unsigned long bl[FP_MAX_LINES];
+		unsigned bcap = FP_MAX_LINES - (kernel_lines ? FP_KERNEL_LINES : 0);
+		unsigned bn = build_footprint(bl, bcap, s, &w);
+		unsigned btot = bn + (kernel_lines ? FP_KERNEL_LINES : 0);
+		if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 1UL, (unsigned long)bl, (unsigned long)btot,
+			  kernel_lines ? PR_BP_REPLAY_FP_KERNEL : 0UL))
+			fail("bg replay footprint");
+		if (RPRCTL(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("bg replay mode");
+	}
+	close(ready[0]);
+	if (write(ready[1], &token, 1) != 1) fail("ready");
+	for (unsigned n = 0; n < warmup + loops; ++n) {
+		wait_turn(s, 1);
+		uint64_t t0 = cycle();
+		sum += resume_workload_run(&w);
+		if (icode) icode_sled();
+		uint64_t t1 = cycle();
+		uint64_t m1 = misses();
+		if (n >= warmup) {
+			bg += t1 - t0;
+			blatency += t1 - s->fg_yield;
+			mc_add(&blat, s->fg_yield_miss, m1);
+		}
+		s->bg_yield_miss = misses();
+		s->bg_yield = cycle();
+		send_turn(s, 0);
+	}
+	if (sym && mode && RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg replay off");
+	wait_turn(s, 2);
+	s->bg_latency = blatency;
+	s->bg_lat_i = blat.i; s->bg_lat_d = blat.d; s->bg_lat_l2 = blat.l2;
+	if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("bg checksum"); }
+	s->bg_yield = bg;
+	atomic_store_explicit(&s->turn, 3, memory_order_release);
+	_exit(0);
+}
 
 static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, unsigned bg_kib,
 			      const char *fg_kind, const char *bg_kind, unsigned mode, int kernel_lines,
@@ -139,54 +196,18 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	atomic_init(&s->turn, 0);
 	int ready[2];
 	if (pipe(ready)) fail("pipe");
-	pid_t child = fork();
-	if (child < 0) fail("fork");
-	if (!child) {
-		struct resume_workload w;
-		uint64_t sum = 0, bg = 0;
-		char token = 0;
-		struct mc blat = {0};
-		uint64_t blatency = 0;
-		if (RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg preview off");
-		if (resume_workload_init(&w, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
-		if (sym && mode) {
-			/* Symmetric: the background replays its own footprint (slot 1). */
-			unsigned long bl[FP_MAX_LINES];
-			unsigned bcap = FP_MAX_LINES - (kernel_lines ? FP_KERNEL_LINES : 0);
-			unsigned bn = build_footprint(bl, bcap, s, &w);
-			unsigned btot = bn + (kernel_lines ? FP_KERNEL_LINES : 0);
-			if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 1UL, (unsigned long)bl, (unsigned long)btot,
-				  kernel_lines ? PR_BP_REPLAY_FP_KERNEL : 0UL))
-				fail("bg replay footprint");
-			if (RPRCTL(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("bg replay mode");
-		}
-		close(ready[0]);
-		if (write(ready[1], &token, 1) != 1) fail("ready");
-		for (unsigned n = 0; n < warmup + loops; ++n) {
-			wait_turn(s, 1);
-			uint64_t t0 = cycle();
-			sum += resume_workload_run(&w);
-			if (icode) icode_sled();
-			uint64_t t1 = cycle();
-			uint64_t m1 = misses();
-			if (n >= warmup) {
-				bg += t1 - t0;
-				blatency += t1 - s->fg_yield;
-				mc_add(&blat, s->fg_yield_miss, m1);
-			}
-			s->bg_yield_miss = misses();
-			s->bg_yield = cycle();
-			send_turn(s, 0);
-		}
-		if (sym && mode && RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg replay off");
-		wait_turn(s, 2);
-		s->bg_latency = blatency;
-		s->bg_lat_i = blat.i; s->bg_lat_d = blat.d; s->bg_lat_l2 = blat.l2;
-		if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("bg checksum"); }
-		s->bg_yield = bg;
-		atomic_store_explicit(&s->turn, 3, memory_order_release);
-		_exit(0);
+	struct bg_args ba = { s, ready, bg_kind, bg_kib, mode, loops, warmup, sym, kernel_lines };
+	pid_t child;
+	if (share_vm) {
+		/* "+vm": same address space, so the handoff has no satp switch or
+		 * TLB flush; everything else (futex wake/wait, scheduler) is equal. */
+		static char bg_stack[256 * 1024] __attribute__((aligned(16)));
+		child = clone(bg_child, bg_stack + sizeof(bg_stack), CLONE_VM | SIGCHLD, &ba);
+	} else {
+		child = fork();
+		if (!child) bg_child(&ba);
 	}
+	if (child < 0) fail("fork");
 
 	/* Foreground: register after fork so the slot and pins belong to it. */
 	struct resume_workload w;
@@ -257,6 +278,7 @@ int main(int argc, char **argv)
 	strcpy(policy, argv[8]);
 	int kernel_lines = 0, sym = 0;
 	size_t plen = strlen(policy);
+	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; }
 	if (plen > 4 && !strcmp(policy + plen - 4, "+sym")) { policy[plen - 4] = 0; sym = 1; plen -= 4; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+k")) { policy[plen - 2] = 0; kernel_lines = 1; }
