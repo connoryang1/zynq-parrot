@@ -429,3 +429,17 @@ Full black-parrot-example Verilator model, same RTL, bare metal. See `d160-*` di
 - Modeled kernel switch path: userspace-gated joint 1.81x, kernel-gated joint 3.68x foreground (warm ceiling 12.5x).
 - The single-thread configuration is cycle-identical to the two-thread core on these programs.
 - A restore walker that pushes retained lines into L1 at resume (branch `wip/retained-restore-walker-20261124`) did not help: the L1 installer needs an exclusive cache lock and drops lines whenever a demand request is resident. The I-side install path also corrupted instruction state in retained builds.
+
+## Apples-to-apples: full-data store vs address replay (board, 2026-11-30)
+
+The same Linux workload ran on both images: foreground 12 KiB scan, background 64 KiB scan, 48 loops, 4 ABBA repeats. Each image runs its own kernel (store `k30-timer64`, replay `k33-bpfilt`). The warm partner is 1 KiB. Foreground latency is in cycles per round (background yield to foreground request done). Sessions are `board-a2a-store` and `board-a2a-replay`.
+
+| image | cold (bg 64 KiB) | with mechanism | warm partner, no mechanism | warm partner + mechanism |
+|---|---|---|---|---|
+| full-data store `7997d361c` (1536+1536 lines) | 369k | 138k (2.67x) | 269k | 67k |
+| address replay r10 `0475cc64a` | 355k / 388k | sdrain+ks 342k (1.04x), switch+ks 308k (1.26x, n=1) | not reached (froze) | — |
+
+- **The store also removes cost that a warm switch still pays.** On Linux, even an idle partner leaves ~200k cycles of switch-in misses (269k vs 67k on the store image). The store holds the whole kernel switch path in its 1536 I lines, so its "cold" result (138k) is about half of the no-store warm switch.
+- **Replay removes the user-data misses but not the kernel code misses.** Foreground work goes from 121.6k to 45.5k cycles, with D misses per round 245 → 60. But the latency window still shows ~764 I misses per round (784 with replay off), and ~1230 L2 misses. The kernel I-side code table is static and holds 256 lines, far below the ~700+ kernel code lines that miss each round.
+- **Freeze:** the replay session froze in `switch+ks` after about 7 minutes (detector: minstret stalled). That is the eighth freeze, and r10 cannot localize it.
+- **Next:** the per-phase stamps (kernel 0034, `board-phase-r10`) attribute those I misses to the wake, scheduler, switch or return phase.
