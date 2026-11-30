@@ -24,6 +24,8 @@ for d in sys.argv[1:]:
         s = f"  {p:14} fg{fk:>3} bg{bk:>4} on={on} n={len(rs)} whole {med('whole')/1e3:7.1f}k fg_work {med('fg_work')/1e3:6.1f}k fg_lat {med('fg_latency')/1e3:6.1f}k bg_work {med('bg_work')/1e3:6.1f}k"
         if "lat_dmiss" in rs[0] and any(int(r["lat_dmiss"]) for r in rs):
             s += "  miss/round work i/d/l2 %.0f/%.0f/%.0f lat %.0f/%.0f/%.0f" % tuple(med(k) for k in ("work_imiss","work_dmiss","work_l2miss","lat_imiss","lat_dmiss","lat_l2miss"))
+        if "lat_denied" in rs[0]:
+            s += "  denied/round fg %.0f bg %.0f sticky %s" % (med("lat_denied"), med("bglat_denied"), max(int(r["sticky"]) for r in rs))
         print(s)
     for n, ps in probes.items():
         med = lambda k: st.median(int(p[k]) for p in ps)

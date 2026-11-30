@@ -66,9 +66,10 @@ static uint64_t misses(void)
 	__asm__ volatile("csrr %0, 0x805" : "=r"(v) : : "memory");
 	return v;
 }
-struct mc { uint64_t i, d, l2; };
+struct mc { uint64_t i, d, l2, dn; };
 static void mc_add(struct mc *m, uint64_t a, uint64_t b)
 {
+	m->dn += ((b >> 8) - (a >> 8)) & 0x1fff;  /* replay reads the dirty filter sent through the L2 */
 	m->i += ((b >> 21) - (a >> 21)) & 0x3fff;
 	m->d += ((b >> 35) - (a >> 35)) & 0x3fff;
 	m->l2 += ((b >> 49) - (a >> 49)) & 0x3fff;
@@ -82,7 +83,7 @@ struct shared {
 	volatile uint64_t fg_yield;		/* cycle()/misses() when the foreground yields */
 	volatile uint64_t fg_yield_miss;
 	volatile uint64_t bg_latency;		/* symmetric: background wake-to-done total */
-	volatile uint64_t bg_lat_i, bg_lat_d, bg_lat_l2;
+	volatile uint64_t bg_lat_i, bg_lat_d, bg_lat_l2, bg_lat_dn;
 };
 static void wait_turn(struct shared *s, unsigned want)
 {
@@ -201,7 +202,7 @@ static int bg_child(void *arg)
 	if (sym && mode && RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg replay off");
 	wait_turn(s, 2);
 	s->bg_latency = blatency;
-	s->bg_lat_i = blat.i; s->bg_lat_d = blat.d; s->bg_lat_l2 = blat.l2;
+	s->bg_lat_i = blat.i; s->bg_lat_d = blat.d; s->bg_lat_l2 = blat.l2; s->bg_lat_dn = blat.dn;
 	if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("bg checksum"); }
 	s->bg_yield = bg;
 	atomic_store_explicit(&s->turn, 3, memory_order_release);
@@ -280,7 +281,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	while (atomic_load_explicit(&s->turn, memory_order_acquire) != 3) sched_yield();
 	r.bg_work = s->bg_yield;
 	r.bg_latency = s->bg_latency;
-	r.bg_lat.i = s->bg_lat_i; r.bg_lat.d = s->bg_lat_d; r.bg_lat.l2 = s->bg_lat_l2;
+	r.bg_lat.i = s->bg_lat_i; r.bg_lat.d = s->bg_lat_d; r.bg_lat.l2 = s->bg_lat_l2; r.bg_lat.dn = s->bg_lat_dn;
 	int st;
 	if (waitpid(child, &st, 0) != child || !WIFEXITED(st) || WEXITSTATUS(st)) { errno = ECHILD; fail("child"); }
 	if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("fg checksum"); }
@@ -524,10 +525,11 @@ int main(int argc, char **argv)
 			       " fg_work=%" PRIu64 " fg_latency=%" PRIu64 " bg_work=%" PRIu64 " bg_latency=%" PRIu64
 			       " loops=%u sym=%d work_imiss=%" PRIu64 " work_dmiss=%" PRIu64 " work_l2miss=%" PRIu64
 			       " lat_imiss=%" PRIu64 " lat_dmiss=%" PRIu64 " lat_l2miss=%" PRIu64
-			       " bglat_imiss=%" PRIu64 " bglat_dmiss=%" PRIu64 " bglat_l2miss=%" PRIu64 "\n",
+			       " bglat_imiss=%" PRIu64 " bglat_dmiss=%" PRIu64 " bglat_l2miss=%" PRIu64
+			       " lat_denied=%" PRIu64 " bglat_denied=%" PRIu64 " sticky=%" PRIu64 "\n",
 			       rep, order, on, on ? mode : 0, fp, r.whole, r.fg_work, r.fg_latency, r.bg_work,
 			       r.bg_latency, loops, sym, r.work.i, r.work.d, r.work.l2, r.lat.i, r.lat.d, r.lat.l2,
-			       r.bg_lat.i, r.bg_lat.d, r.bg_lat.l2);
+			       r.bg_lat.i, r.bg_lat.d, r.bg_lat.l2, r.lat.dn, r.bg_lat.dn, (misses() >> 1) & 0x7f);
 			fflush(stdout);
 		}
 	}
