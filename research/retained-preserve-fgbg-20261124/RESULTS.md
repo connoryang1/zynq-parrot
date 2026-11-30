@@ -471,3 +471,10 @@ Foreground latency per round, background 64 KiB scan; the warm partner is 1 KiB.
 - Turning off the debug options cuts the warm switch-in by about 80k cycles (12 KiB: 306k → 223k).
 - **Replay makes the foreground work fully warm.** 12 KiB: 26k vs 115k cold; 8 KiB: 8k vs 101k.
 - **The remaining loss is the background's pre-switch path.** `tosw` grows by 58k (12 KiB) and 25k (8 KiB), and `wake` by about 12k, with more I and D misses. Without that regression, 12 KiB replay would be about 196k, below the warm switch (223k).
+
+### Background-path regression: what it is not (board, kernels 0036/0037)
+
+- **It is not the kernel code prefix.** Data-only modes 19/20 (no `0x5c0` trigger, no follow bit) show the same `tosw` growth: +57k vs +51k for 12 KiB (`board-k36-r10`).
+- **It scales with the replayed data footprint** (`board-k36b-r10`, data-only sdrain+ks). `tosw` grows by +5k at 1 KiB, 0 at 4 KiB, and +62–66k at 12 KiB. Background work grows by +30k, +21k and +70–94k.
+- **It is not replay spilling into the background's turn.** The data-replay status is idle after the drain in 0/69 rounds and when the foreground leaves in 0/69 rounds. Without a drain (dswitch), 15/61 rounds are busy after the switch (`board-k37-r10`). The cost is a lasting cache-state effect of installing about 200 lines. It costs the background's own kernel path about 76–119 more I misses and about 90 more D misses, even with no instruction replay.
+- Up to 4 KiB, replay is a clean win: 4 KiB goes 242–252k → 195–209k with no background cost.

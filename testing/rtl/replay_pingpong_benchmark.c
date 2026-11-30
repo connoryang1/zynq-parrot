@@ -42,6 +42,20 @@
 #ifndef TAIL_KIB
 #define TAIL_KIB 16
 #endif
+/* Linux-like exit path (EXIT_CODE_KIB code, EXIT_KIB data, shared by both
+ * programs and in neither list), run at the end of every turn after the
+ * stream and before the trigger, like futex_wait/schedule. ph_exit reports
+ * its cycles. ONEWAY=1: only program A is replayed (the Linux one-way case);
+ * ph_exit_b is program B's exit path, the Linux "tosw" phase. */
+#ifndef EXIT_CODE_KIB
+#define EXIT_CODE_KIB 0
+#endif
+#ifndef EXIT_KIB
+#define EXIT_KIB 0
+#endif
+#ifndef ONEWAY
+#define ONEWAY 0
+#endif
 #ifndef ROUNDS
 #define ROUNDS 4
 #endif
@@ -60,6 +74,8 @@
 #define W(kib) ((kib) * 128)
 
 static volatile uint64_t sw[W(SW_KIB)] __attribute__((aligned(4096)));
+static volatile uint64_t ex[W(EXIT_KIB) + 8] __attribute__((aligned(4096)));
+static uint64_t ex_sum;
 static volatile uint64_t hot[2][W(HOT_KIB)] __attribute__((aligned(4096)));
 static volatile uint64_t stream[2][W(STREAM_KIB)] __attribute__((aligned(4096)));
 
@@ -70,6 +86,11 @@ static volatile uint64_t stream[2][W(STREAM_KIB)] __attribute__((aligned(4096)))
     return x;                                                                   \
   }
 CODE_BLOCK(sw_code, SW_CODE_KIB, 5)
+#if EXIT_CODE_KIB
+CODE_BLOCK(exit_code, EXIT_CODE_KIB, 6)
+#else
+static uint64_t exit_code(uint64_t x) { return x; }
+#endif
 CODE_BLOCK(hot_code_a, HOT_CODE_KIB, 1)
 CODE_BLOCK(hot_code_b, HOT_CODE_KIB, 2)
 CODE_BLOCK(stream_code_a, STREAM_CODE_KIB, 3)
@@ -124,6 +145,7 @@ static void replay(unsigned p) {
 
 int main(void) {
   for (unsigned i = 0; i < W(SW_KIB); ++i) { sw[i] = i * 0x51ed27ULL; sw_sum += sw[i]; }
+  for (unsigned i = 0; i < W(EXIT_KIB); ++i) { ex[i] = i * 0x7f4a7c15ULL; ex_sum += ex[i]; }
   for (unsigned p = 0; p < 2; ++p) {
     for (unsigned i = 0; i < W(HOT_KIB); ++i) {
       hot[p][i] = (i + p) * 0x9e3779b97f4a7c15ULL; hot_sum[p] += hot[p][i];
@@ -149,7 +171,7 @@ int main(void) {
   static const char *names[4] = {"off", "wake", "early", "warm"};
   for (unsigned mode = 0; mode < 4; ++mode) {
     if (!((MODES >> mode) & 1)) continue;
-    uint64_t lat[2] = {0, 0}, total = 0, ph_sw = 0, ph_code = 0, ph_data = 0;
+    uint64_t lat[2] = {0, 0}, total = 0, ph_sw = 0, ph_code = 0, ph_data = 0, ph_exit[2] = {0, 0};
     uint64_t is0 = CSRR(0x5c0), ds0 = CSRR(0x9c3);
     for (unsigned r = 0; r < ROUNDS; ++r) {
       uint64_t r0 = cycles();
@@ -171,10 +193,14 @@ int main(void) {
         if (r >= WARMUP) { ph_sw += ta - t0; ph_code += tb - ta; ph_data += t1 - tb; }
         check(stream_code[p](r) == r + stream_imm[p] * STREAM_CODE_KIB * 256, 5);
         check(scan(stream[p], STREAM_HEAD_WORDS) == head_sum[p], 6);
-        if (mode == 2) replay(p ^ 1);
+        if (mode == 2 && (!ONEWAY || (p ^ 1) == 0)) replay(p ^ 1);
         if (TAIL_SPIN) { uint64_t s0 = cycles(); while (cycles() - s0 < TAIL_SPIN) ; }
         else check(scan(stream[p] + STREAM_HEAD_WORDS, W(STREAM_KIB) - STREAM_HEAD_WORDS) == tail_sum[p], 7);
-        if (mode == 1) replay(p ^ 1);
+        { uint64_t e0 = cycles();
+          check(exit_code(r) == r + 6ULL * EXIT_CODE_KIB * 256, 8);
+          check(scan(ex, W(EXIT_KIB)) == ex_sum, 9);
+          if (r >= WARMUP) ph_exit[p] += cycles() - e0; }
+        if (mode == 1 && (!ONEWAY || (p ^ 1) == 0)) replay(p ^ 1);
         if (r >= WARMUP) lat[p] += t1 - t0;
       }
       if (r >= WARMUP) total += cycles() - r0;
@@ -183,6 +209,7 @@ int main(void) {
     bp_print_string("PINGPONG mode="); bp_print_string((char *)names[mode]); bp_print_string(" ");
     print_kv("lat_a=", lat[0]); print_kv("lat_b=", lat[1]); print_kv("total=", total);
     print_kv("rounds=", ROUNDS - WARMUP);
+    print_kv("ph_exit_a=", ph_exit[0]); print_kv("ph_exit_b=", ph_exit[1]);
     print_kv("ph_sw=", ph_sw); print_kv("ph_code=", ph_code); print_kv("ph_data=", ph_data);
     print_kv("istat0=", is0); print_kv("istat1=", is1); print_kv("dstat0=", ds0); print_kv("dstat1=", ds1);
     bp_print_string("\n");
