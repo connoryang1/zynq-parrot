@@ -46,6 +46,7 @@
 #define PR_BP_REPLAY_FP_KSWITCH 2UL  /* kernel adds the whole switch path; n = user lines */
 #define PR_BP_PREVIEW_REPLAY_STATUS 0x4250505d
 #define PR_BP_PREVIEW_REPLAY_TRIGGER 0x42505060
+#define PR_BP_PHASE 0x42505071  /* kernel switch-in phase stamps (k34) */
 #define FP_MAX_LINES 256u
 #define FP_KERNEL_LINES 12u
 #define FP_STACK_LINES 4u
@@ -115,7 +116,14 @@ static unsigned build_footprint(unsigned long *lines, unsigned cap, const struct
 	return n;
 }
 
-struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat; };
+/* Foreground switch-in phases, from kernel stamps paired with user stamps:
+ * 0 bg yield -> fg wakeup done (bg futex wake), 1 -> context_switch to fg
+ * (rest of bg turn and its block), 2 -> before __switch_to (mm switch,
+ * replay trigger/drain), 3 -> fg back in user code. */
+#define NPH 4
+struct bp_phase_rec { unsigned long c[3], m[3]; };
+struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat;
+		uint64_t ph_c[NPH], ph_n, ph_recs; struct mc ph_m[NPH]; };
 
 /* "+i": the background also executes a 64 KiB straight-line code sled each
  * turn (4-byte nops, no compression), so the L1 I-cache and the L2 lose the
@@ -254,6 +262,9 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	close(ready[1]);
 	if (read(ready[0], &token, 1) != 1) fail("ready read");
 	close(ready[0]);
+	static uint64_t u0c[1024], u0m[1024], u4c[1024], u4m[1024];
+	unsigned nu = 0;
+	int phase_ok = prctl(PR_BP_PHASE, 0UL, 0UL, 0UL, 0UL) == 0;
 	s->bg_yield_miss = misses();
 	s->bg_yield = cycle();
 	for (unsigned n = 0; n < warmup + loops; ++n) {
@@ -267,6 +278,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 		if (n >= warmup) {
 			r.fg_work += t1 - t0; r.fg_latency += t1 - woke;
 			mc_add(&r.work, m0, m1); mc_add(&r.lat, woke_m, m1);
+			if (nu < 1024) { u0c[nu] = woke; u0m[nu] = woke_m; u4c[nu] = t0; u4m[nu] = m0; ++nu; }
 		}
 		s->fg_yield_miss = misses();
 		s->fg_yield = cycle();
@@ -274,6 +286,21 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 		wait_turn(s, 0);
 	}
 	r.whole = cycle() - begin;
+	if (phase_ok) {
+		static struct bp_phase_rec rec[512];
+		long nr = prctl(PR_BP_PHASE, (unsigned long)rec, 512UL, 0UL, 0UL);
+		r.ph_recs = nr > 0 ? (uint64_t)nr : 0;
+		for (unsigned u = 0, k = 0; u < nu && nr > 0; ++u) {
+			while (k < (unsigned)nr && rec[k].c[0] < u0c[u]) ++k;
+			if (k >= (unsigned)nr) break;
+			struct bp_phase_rec *q = &rec[k];
+			if (!(q->c[0] <= q->c[1] && q->c[1] <= q->c[2] && q->c[2] <= u4c[u])) continue;
+			uint64_t c[5] = {u0c[u], q->c[0], q->c[1], q->c[2], u4c[u]};
+			uint64_t m[5] = {u0m[u], q->m[0], q->m[1], q->m[2], u4m[u]};
+			for (int i = 0; i < NPH; ++i) { r.ph_c[i] += c[i + 1] - c[i]; mc_add(&r.ph_m[i], m[i], m[i + 1]); }
+			++r.ph_n; ++k;
+		}
+	}
 	/* Disable before teardown; the next cell re-registers (and the kernel
 	 * drains queued replay before unpinning the old footprint). */
 	if (RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("replay off");
@@ -530,6 +557,17 @@ int main(int argc, char **argv)
 			       rep, order, on, on ? mode : 0, fp, r.whole, r.fg_work, r.fg_latency, r.bg_work,
 			       r.bg_latency, loops, sym, r.work.i, r.work.d, r.work.l2, r.lat.i, r.lat.d, r.lat.l2,
 			       r.bg_lat.i, r.bg_lat.d, r.bg_lat.l2, r.lat.dn, r.bg_lat.dn, (misses() >> 1) & 0x7f);
+			if (r.ph_n) {
+				printf("REPLAYFP_PHASE repeat=%u order=%u enabled=%u matched=%" PRIu64 "/%u recs=%" PRIu64,
+				       rep, order, on, r.ph_n, loops, r.ph_recs);
+				static const char *nm[NPH] = {"wake", "tosw", "sw", "ret"};
+				for (int i = 0; i < NPH; ++i)
+					printf(" %s=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64, nm[i],
+					       r.ph_c[i] / r.ph_n, r.ph_m[i].i / r.ph_n, r.ph_m[i].d / r.ph_n, r.ph_m[i].l2 / r.ph_n);
+				printf(" work=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64 "\n", r.fg_work / loops,
+				       r.work.i / loops, r.work.d / loops, r.work.l2 / loops);
+			} else
+				printf("REPLAYFP_PHASE repeat=%u order=%u enabled=%u matched=0 recs=%" PRIu64 "\n", rep, order, on, r.ph_recs);
 			fflush(stdout);
 		}
 	}
