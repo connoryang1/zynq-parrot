@@ -23,7 +23,9 @@ SESSION_NBF = 'fgbg-kernel29-timer64.nbf'
 TIMERS = {0x80006bf8: (0x8082014143889381, 0x8082014163889381),
           0x80006c38: (0x01416422c398577d, 0x01416422e398577d)}
 CTRL_ORIG = '2dd9c411614af250'
-CTRL_NEW = Path('/home/coyang/fpga-artifacts/context-resume/host-stdin-eof-fix-20261123/compile02/remote/candidate/control-program')
+# BP_CTRL_NEW overrides the installed controller (e.g. the freeze-detect build,
+# which ends a run whose core stopped retiring and reports its next PC).
+CTRL_NEW = Path(os.environ.get('BP_CTRL_NEW', '/home/coyang/fpga-artifacts/freeze-detect-20261130/control-program'))
 PROMPT = re.compile(r'(?:^|\r?\n)(?:~ )?# ')
 GUEST = '/tmp/fgbg'
 RESTORE_PACKAGE = Path('/home/coyang/fpga-artifacts/context-resume/csr256-fallback-20261123/qualification01/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64')

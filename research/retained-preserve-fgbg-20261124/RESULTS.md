@@ -42,6 +42,25 @@ One-way handoff, background 256 KiB scan, `fg_lat` per round (n=2 repeats; run-t
 - **The 248-line kernel code table (k33-fw248) hurts** (r9e, n=3): sdrain + kernel switch lines gives 313k at 8 KiB (264k with the standard kernel) and 418k at 12 KiB, worse than cold (377–392k); switch-path I misses rise to about 1000 per round.
 - The `solo` warm-reference policy is broken (reports about 981 cycles and no misses); `base` with a 1 KiB background is used instead.
 
+## Image r10 (BP `e9fc173df`, FPGA `0475cc64a`, WNS +0.010 ns)
+
+Filter: 0 sticky rows at boot and in every case; denied replay reads per round 0–8 (`board-linux-r10c`, dyn20 counters). n=3 unless noted; warm = base with a 1 KiB partner.
+
+| case | warm | cold (replay off) | best replay | speedup | gap closed |
+|---|---|---|---|---|---|
+| ping-pong 8/8 KiB | 171–183k | 300–308k | sdrain + kernel switch lines **243k** | 1.25x | about 48% |
+| ping-pong 12/12 KiB | 294–305k | 316–344k | sdrain 328k / switch 318k (r10d, n=4) | about 1.0–1.06x | small |
+| one-way 8 KiB, 256 KiB partner | 233–268k (r9c: 188–217k) | 332–348k | sdrain + kernel switch lines 299k | 1.14x | about 40–55% |
+
+- In 12/12 ping-pong the work of both sides becomes warm (fg 150k → 22–41k, partner 150k → 13–28k cycles), but the handoff (`fg_lat` − `fg_work`) grows by about 100k, so the latency barely moves; sdrain + kernel switch lines there ranges from 345k (r10d) to 410k (r10). The cause is not denied replay reads (almost none). Unresolved.
+- Warm references vary by up to 30% between sessions (same image and kernel), so gap fractions are approximate.
+
+## Board freezes
+
+Seven of 39 Linux sessions on replay images ended with the core no longer retiring (identical final `minstret` reads): r3 (three, two in `switch`), a5755 (during a file upload), r7 (`wdrain`), r9 (one boot, plus `sdrain+ks+sym`), r10 (`switch+sym`). Two happened with no replay active (boot, upload). The r10 bounded admission hold did not remove them (no row ever went sticky, so the hold never timed out). Not reproduced by `testing/rtl/replay_race_stress.c` (replay racing fence.i, stores, AMOs, overlapping triggers and eviction; 4 seeds, PASS).
+
+Tooling: the board controller now detects a freeze (no retirement over three 20 s samples), reports, and ends the run instead of idling to the 70-minute limit (`/home/coyang/fpga-artifacts/freeze-detect-20261130`, default in `board_session.py`). The cfg-bus `npc` it read on r10d is only the boot vector, so image r11 (FPGA `1715e6c61`, `BP_FREEZE_OBSERVE`) adds the last committed PC and live HP0 AXI state on GP0.
+
 ## Limitations (Linux)
 
 - **Warm Linux switches are half-cold on this core.** One real switch round trip to an idle partner evicts 70–105 of a 12 KiB working set's 192 lines from the 32 KiB L1 D (stock kernel29 and the replay kernel alike; window instruction counts confirm no other code ran). The warm reference is therefore far above the solo request cost (3.2k cycles), and a late replay can in principle beat it.
