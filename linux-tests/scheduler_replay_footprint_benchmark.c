@@ -121,9 +121,10 @@ static unsigned build_footprint(unsigned long *lines, unsigned cap, const struct
  * (rest of bg turn and its block), 2 -> before __switch_to (mm switch,
  * replay trigger/drain), 3 -> fg back in user code. */
 #define NPH 4
-struct bp_phase_rec { unsigned long c[3], m[3]; };
+struct bp_phase_rec { unsigned long c[3], m[3], st[2]; };  /* st: replay status after drain, at fg leave (k37) */
+#define RP_BUSY(st) (((st) & (0xfUL | (7UL << 60))) != 0)
 struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat;
-		uint64_t ph_c[NPH], ph_n, ph_recs; struct mc ph_m[NPH]; };
+		uint64_t ph_c[NPH], ph_n, ph_recs, busy_drain, busy_leave; struct mc ph_m[NPH]; };
 
 /* "+i": the background also executes a 64 KiB straight-line code sled each
  * turn (4-byte nops, no compression), so the L1 I-cache and the L2 lose the
@@ -298,6 +299,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 			uint64_t c[5] = {u0c[u], q->c[0], q->c[1], q->c[2], u4c[u]};
 			uint64_t m[5] = {u0m[u], q->m[0], q->m[1], q->m[2], u4m[u]};
 			for (int i = 0; i < NPH; ++i) { r.ph_c[i] += c[i + 1] - c[i]; mc_add(&r.ph_m[i], m[i], m[i + 1]); }
+			r.busy_drain += RP_BUSY(q->st[0]); r.busy_leave += RP_BUSY(q->st[1]);
 			++r.ph_n; ++k;
 		}
 	}
@@ -566,8 +568,8 @@ int main(int argc, char **argv)
 				for (int i = 0; i < NPH; ++i)
 					printf(" %s=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64, nm[i],
 					       r.ph_c[i] / r.ph_n, r.ph_m[i].i / r.ph_n, r.ph_m[i].d / r.ph_n, r.ph_m[i].l2 / r.ph_n);
-				printf(" work=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64 "\n", r.fg_work / loops,
-				       r.work.i / loops, r.work.d / loops, r.work.l2 / loops);
+				printf(" work=%" PRIu64 "/%" PRIu64 "/%" PRIu64 "/%" PRIu64 " busy_drain=%" PRIu64 " busy_leave=%" PRIu64 "\n",
+				       r.fg_work / loops, r.work.i / loops, r.work.d / loops, r.work.l2 / loops, r.busy_drain, r.busy_leave);
 			} else
 				printf("REPLAYFP_PHASE repeat=%u order=%u enabled=%u matched=0 recs=%" PRIu64 "\n", rep, order, on, r.ph_recs);
 			fflush(stdout);

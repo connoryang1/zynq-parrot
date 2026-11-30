@@ -21,6 +21,8 @@ for d in sys.argv[1:]:
                     acc = ph.setdefault(k, [0, 0, 0, 0])
                     for i in range(4): acc[i] += v[i] * (n if k != "work" else 1)
                 ph["reps"] = ph.get("reps", 0) + 1
+                for k in ("busy_drain", "busy_leave"):
+                    if k in d_: ph[k] = ph.get(k, 0) + int(d_[k])
             continue
         m = re.search(r"REPLAYFP_(RESULT|PROBE|SOLO) (.*)", l)
         if not m: continue
@@ -47,7 +49,8 @@ for d in sys.argv[1:]:
         for k in ("wake", "tosw", "sw", "ret", "work"):
             a = ph[k]; div = ph["n"] if k != "work" else ph["reps"]
             parts.append(f"{k} {a[0]/div/1e3:5.1f}k/{a[1]/div:.0f}/{a[2]/div:.0f}/{a[3]/div:.0f}")
-        print(f"  {p:14} fg{fk:>3} bg{bk:>4} on={on} n={ph['n']:3}  " + "  ".join(parts))
+        busy = f"  replay busy after drain {ph['busy_drain']}/{ph['n']}, at fg leave {ph['busy_leave']}/{ph['n']}" if "busy_drain" in ph else ""
+        print(f"  {p:14} fg{fk:>3} bg{bk:>4} on={on} n={ph['n']:3}  " + "  ".join(parts) + busy)
     for n, ps in probes.items():
         med = lambda k: st.median(int(p[k]) for p in ps)
         print(f"  probe lines={n} n={len(ps)} cold {med('cold')} replay {med('replay')} (polls {med('polls')}) after {med('after')} warm {med('warm')}  misses cold/replay/after/warm(d) {ps[0]['cold_m']} {ps[0]['replay_m']} {ps[0]['after_m']} {ps[0]['warm_m']}")
