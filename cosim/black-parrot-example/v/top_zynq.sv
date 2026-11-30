@@ -204,7 +204,16 @@ module top_zynq
 `endif
    // Prefetch observation appends 13 words (indices 10..22, GP0 0x48..0x78)
    // after the retained words, so it requires BP_RETAINED_OBSERVE=1.
-   localparam num_regs_pl_to_ps_lp  = prefetch_observe_lp ? 23 : retained_observe_lp ? 10 : 8;
+`ifdef BP_FREEZE_OBSERVE
+   localparam bit freeze_observe_lp = 1'b1;
+`else
+   localparam bit freeze_observe_lp = 1'b0;
+`endif
+   // Freeze observation appends 3 words at the prefetch-observation slots
+   // (indices 10..12): last committed PC and a live HP0 AXI status word.
+   localparam num_regs_pl_to_ps_lp  = prefetch_observe_lp ? 23
+                                      : freeze_observe_lp ? 13
+                                      : retained_observe_lp ? 10 : 8;
    localparam num_fifos_ps_to_pl_lp = 1;
    localparam num_fifos_pl_to_ps_lp = 1;
 
@@ -584,6 +593,37 @@ module top_zynq
   bp_be_commit_pkt_s commit_pkt;
 
   assign commit_pkt = blackparrot.processor.u.unicore.unicore_lite.core_minimal.be.calculator.pipe_sys.csr.commit_pkt_o;
+
+   // Freeze diagnosis (BP_FREEZE_OBSERVE): if the core stops retiring, the PS
+   // reads where it stopped and whether HP0 still owes it a response.
+   //   [10] last committed PC [31:0]   [11] last committed PC [63:32]
+   //   [12] {reads in flight[31:24], writes in flight[23:16], 4'b0,
+   //         bp_r valid/ready, ar v/r, r v/r, aw v/r, w v/r, b v/r}
+   if (freeze_observe_lp) begin : freeze_observe
+     initial if (prefetch_observe_lp || !retained_observe_lp)
+       $error("BP_FREEZE_OBSERVE needs BP_RETAINED_OBSERVE=1 and no BP_PREFETCH_OBSERVE");
+     logic [63:0] last_pc_r;
+     logic [7:0] rd_n, wr_n;
+     wire ar_hs  = hp0_axi_arvalid & hp0_axi_arready;
+     wire r_done = hp0_axi_rvalid & hp0_axi_rready & hp0_axi_rlast;
+     wire aw_hs  = hp0_axi_awvalid & hp0_axi_awready;
+     wire b_done = hp0_axi_bvalid & hp0_axi_bready;
+     always_ff @(posedge aclk)
+       if (bp_reset_li)
+         begin last_pc_r <= '0; rd_n <= '0; wr_n <= '0; end
+       else
+         begin
+           if (commit_pkt.instret) last_pc_r <= 64'(commit_pkt.pc);
+           rd_n <= rd_n + 8'(ar_hs) - 8'(r_done);
+           wr_n <= wr_n + 8'(aw_hs) - 8'(b_done);
+         end
+     assign csr_data_li[10] = last_pc_r[31:0];
+     assign csr_data_li[11] = last_pc_r[63:32];
+     assign csr_data_li[12] = {rd_n, wr_n, 4'b0, bp_hp0_rvalid, bp_hp0_rready,
+                               hp0_axi_arvalid, hp0_axi_arready, hp0_axi_rvalid, hp0_axi_rready,
+                               hp0_axi_awvalid, hp0_axi_awready, hp0_axi_wvalid, hp0_axi_wready,
+                               hp0_axi_bvalid, hp0_axi_bready};
+   end
 
   bsg_bootrom
    #(.width_p(bootrom_data_lp), .addr_width_p(bootrom_addr_lp))
