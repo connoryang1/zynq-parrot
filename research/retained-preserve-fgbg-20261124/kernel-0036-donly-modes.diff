@@ -1,0 +1,52 @@
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -3031,7 +3031,7 @@
+ 		break;
+ 	}
+ 	case PR_BP_PREVIEW_ENABLE:
+-		if ((arg2 > 14 && arg2 != 16 && arg2 != 17 && arg2 != 18) || arg3 || arg4 || arg5) {
++		if ((arg2 > 14 && (arg2 < 16 || arg2 > 20)) || arg3 || arg4 || arg5) {
+ 			error = -EINVAL;
+ 			break;
+ 		}
+@@ -3040,7 +3040,7 @@
+ 			error = -ENOENT;
+ 			break;
+ 		}
+-		if (((arg2 >= 9 && arg2 <= 12) || (arg2 >= 16 && arg2 <= 18))
++		if (((arg2 >= 9 && arg2 <= 12) || (arg2 >= 16 && arg2 <= 20))
+ 		    && !READ_ONCE(me->thread.bp_preview_replay_state)) {
+ 			error = -ENOENT;
+ 			break;
+--- a/arch/riscv/include/asm/switch_to.h
++++ b/arch/riscv/include/asm/switch_to.h
+@@ -262,13 +262,16 @@
+  */
+ static __always_inline void riscv_bp_replay_switch(struct task_struct *next)
+ {
+-	if ((READ_ONCE(next->thread.bp_preview_phys_mode) != 16
+-	     && READ_ONCE(next->thread.bp_preview_phys_mode) != 17)
++	unsigned char m = READ_ONCE(next->thread.bp_preview_phys_mode);
++
++	/* Modes 19/20: as 16/17 but data slot only (no kernel code prefix). */
++	if ((m != 16 && m != 17 && m != 19 && m != 20)
+ 	    || READ_ONCE(next->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(next->thread.bp_preview_phys_mm) != next->mm
+ 	    || !next->mm)
+ 		return;
+-	asm volatile("csrw 0x5c0, zero" ::: "memory");
++	if (m == 16 || m == 17)
++		asm volatile("csrw 0x5c0, zero" ::: "memory");
+ 	asm volatile("csrw 0x9c3, %0"
+ 		     : : "r"((unsigned long)READ_ONCE(next->thread.bp_preview_replay_slot))
+ 		     : "memory");
+@@ -306,7 +309,8 @@
+ 	unsigned long status, n;
+ 
+ 	if ((READ_ONCE(task->thread.bp_preview_phys_mode) != 17
+-	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 18)
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 18
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 20)
+ 	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
+ 	    || !task->mm)

@@ -538,6 +538,8 @@ int main(int argc, char **argv)
 	else if (!strcmp(policy, "switch")) mode = 16;
 	else if (!strcmp(policy, "sdrain")) mode = 17;  /* switch trigger, drain late in the switch */
 	else if (!strcmp(policy, "wdrain")) mode = 18;  /* wake trigger, drain late in the switch */
+	else if (!strcmp(policy, "dswitch")) mode = 19; /* as switch, data slot only (no kernel code prefix) */
+	else if (!strcmp(policy, "dsdrain")) mode = 20; /* as sdrain, data slot only */
 	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
 	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s\n",

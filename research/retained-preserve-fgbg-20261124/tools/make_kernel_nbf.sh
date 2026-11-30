@@ -15,6 +15,9 @@ trap 'rm -rf "$W"' EXIT
 ${P}strip -o "$W/vmlinux-stripped" "$K/vmlinux"
 ${P}objcopy -O binary "$W/vmlinux-stripped" "$W/vmlinux.bin"
 size=$(stat -c %s "$W/vmlinux.bin"); base=$(stat -c %s "$R/vmlinux.bin")
+# The splice keeps the base payload size; a smaller kernel is zero-padded
+# (the tail lands in memory the kernel zeroes as BSS or frees).
+if [ "$size" -lt "$base" ]; then truncate -s "$base" "$W/vmlinux.bin"; echo "padded $size -> $base"; size=$base; fi
 echo "kernel bytes new=$size base=$base"
 cd "$LT" && python3 -B -c "
 import sys; sys.path.insert(0,'.')

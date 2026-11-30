@@ -5,10 +5,23 @@ lines. Usage: tools/replayfp_summary.py <session-dir>..."""
 import re, sys, statistics as st
 for d in sys.argv[1:]:
     print(f"## {d}")
-    cur = None; rows = {}; probes = {}
+    cur = None; rows = {}; probes = {}; phases = {}
     for l in open(f"{d}/console.log", errors="ignore"):
         m = re.search(r"REPLAYFP_CONFIG loops=(\d+).*fg_kib=(\d+) bg_kib=(\d+).*policy=(\S+)", l)
         if m: cur = (m.group(4), m.group(2), m.group(3), int(m.group(1))); continue
+        m = re.search(r"REPLAYFP_PHASE (.*)", l)
+        if m and cur:
+            d_ = dict(kv.split("=", 1) for kv in m.group(1).split() if "=" in kv)
+            n = int(d_["matched"].split("/")[0])
+            if n:
+                ph = phases.setdefault((cur[0], cur[1], cur[2], d_["enabled"]), {"n": 0})
+                ph["n"] += n
+                for k in ("wake", "tosw", "sw", "ret", "work"):
+                    v = [int(x) for x in d_[k].split("/")]
+                    acc = ph.setdefault(k, [0, 0, 0, 0])
+                    for i in range(4): acc[i] += v[i] * (n if k != "work" else 1)
+                ph["reps"] = ph.get("reps", 0) + 1
+            continue
         m = re.search(r"REPLAYFP_(RESULT|PROBE|SOLO) (.*)", l)
         if not m: continue
         d_ = dict(kv.split("=", 1) for kv in m.group(2).split() if "=" in kv)
@@ -27,6 +40,14 @@ for d in sys.argv[1:]:
         if "lat_denied" in rs[0]:
             s += "  denied/round fg %.0f bg %.0f sticky %s" % (med("lat_denied"), med("bglat_denied"), max(int(r["sticky"]) for r in rs))
         print(s)
+    if phases:
+        print("  phases (matched rounds; cycles k / I / D / L2 misses per round): wake=bg futex wake, tosw=rest of bg turn to switch, sw=switch, ret=to fg user, work")
+    for (p, fk, bk, on), ph in sorted(phases.items()):
+        parts = []
+        for k in ("wake", "tosw", "sw", "ret", "work"):
+            a = ph[k]; div = ph["n"] if k != "work" else ph["reps"]
+            parts.append(f"{k} {a[0]/div/1e3:5.1f}k/{a[1]/div:.0f}/{a[2]/div:.0f}/{a[3]/div:.0f}")
+        print(f"  {p:14} fg{fk:>3} bg{bk:>4} on={on} n={ph['n']:3}  " + "  ".join(parts))
     for n, ps in probes.items():
         med = lambda k: st.median(int(p[k]) for p in ps)
         print(f"  probe lines={n} n={len(ps)} cold {med('cold')} replay {med('replay')} (polls {med('polls')}) after {med('after')} warm {med('warm')}  misses cold/replay/after/warm(d) {ps[0]['cold_m']} {ps[0]['replay_m']} {ps[0]['after_m']} {ps[0]['warm_m']}")

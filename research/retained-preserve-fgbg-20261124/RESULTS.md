@@ -443,3 +443,18 @@ The same Linux workload ran on both images: foreground 12 KiB scan, background 6
 - **Replay removes the user-data misses but not the kernel code misses.** Foreground work goes from 121.6k to 45.5k cycles, with D misses per round 245 → 60. But the latency window still shows ~764 I misses per round (784 with replay off), and ~1230 L2 misses. The kernel I-side code table is static and holds 256 lines, far below the ~700+ kernel code lines that miss each round.
 - **Freeze:** the replay session froze in `switch+ks` after about 7 minutes (detector: minstret stalled). That is the eighth freeze, and r10 cannot localize it.
 - **Next:** the per-phase stamps (kernel 0034, `board-phase-r10`) attribute those I misses to the wake, scheduler, switch or return phase.
+
+## Switch-in phase breakdown (board, kernel 0034 phase stamps, r10)
+
+Per matched round: cycles / I / D / L2 misses. `wake` is the background's futex wake up to the foreground's wakeup. `tosw` is the rest of the background's turn up to `context_switch`. `sw` covers context_switch up to `__switch_to`, including the trigger and drain. `ret` runs to the foreground's user code. `work` is the foreground request. Session `board-phase-r10` ran the debug kernel config, foreground 12 KiB, background 64 KiB.
+
+| cell | wake | tosw | sw | ret | work |
+|---|---|---|---|---|---|
+| warm partner (bg 1 KiB) | 84k / 241 / 37 | 105k / 321 / 36 | 5k | 17k / 44 / 14 | 142k / 282 / 178 |
+| cold (replay off) | 98k / 262 / 98 | 129k / 358 / 87 | 6k | 42k / 102 / 38 | 142k / 225 / 257 |
+| sdrain+ks | 116k / 286 / 142 | **242k / 548 / 281** | 9k | 39k / 84 / 51 | **48k / 93 / 64** |
+| wake+ks | 100k / 261 / 102 | **254k / 529 / 361** | 7k | 48k / 95 / 69 | **28k / 49 / 36** |
+
+- **Replay works for the foreground's data.** Work drops from 142k to 28–48k, which beats the "warm partner" cell (142k): on Linux the warm partner still evicts the working set. The drain costs only about 3k.
+- **The loss is in the background's path before the switch.** `tosw` grows by 110–125k, with about 190 more I and 190 more D misses per round. It runs before the trigger. Suspect: replay-protect pins replayed lines, including the 256-line static code prefix, until first use, which shrinks the cache left for the background's kernel path. Test: data-only modes 19/20 (kernel 0036, `board-k36-r10`).
+- **The kernel was a debug build** (`DEBUG_PAGEALLOC`, `DEBUG_VM`, `DEBUG_SPINLOCK`/`MUTEXES`/`ATOMIC_SLEEP`, `DEBUG_LIST`, `RCU_EQS_DEBUG`, `SCHED_DEBUG`). Even warm, it spends about 200k cycles and about 550 I misses per switch-in. Kernel 0035 turns those options off and keeps the production hardening (stack protector, VMAP_STACK). Session: `board-k35-r10`.
