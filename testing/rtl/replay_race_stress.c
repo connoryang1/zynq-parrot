@@ -8,6 +8,10 @@
  *   1 fence.i (full L1 D flush on BlackParrot)       5 streaming eviction
  *   2 stores to replayed lines (stack and data)      6 AMOs to replayed lines
  *   3 trigger the other slot (overlapping replays)   7 drain-poll, then scan
+ *   8 flush, trigger, then run the slot's replayed code after 0-15 nops
+ *     (demand fetch racing the I replay of the same lines, as the Linux
+ *     switch_mm freeze: the fetch of the next code line right after the
+ *     trigger never completed)
  * followed by full data checks. A hang shows as a simulation timeout.
  * Knobs: ITERS, SEED.
  */
@@ -109,13 +113,14 @@ int main(void) {
   }
   CSRW(0x7c2, n_i);
 
-  uint64_t lfsr = 0x9e3779b97f4a7c15ULL * SEED + 1, acts[8] = {0};
+  uint64_t lfsr = 0x9e3779b97f4a7c15ULL * SEED + 1, acts[9] = {0};
   for (uint64_t it = 0; it < ITERS; ++it) {
     unsigned p = it & 1;
     lfsr ^= lfsr << 13; lfsr ^= lfsr >> 7; lfsr ^= lfsr << 17;
-    unsigned a = lfsr & 7, j = (lfsr >> 8) % W(HOT_KIB);
+    unsigned a = ((lfsr >> 24) % 3 == 0) ? 8 : (lfsr & 7), j = (lfsr >> 8) % W(HOT_KIB);
     ++acts[a];
     write_kst(p);            /* the stack is dirty in L1 when its replay starts */
+    if (a == 8) __asm__ volatile("fence.i" ::: "memory");  /* replayed code is cold */
     replay(p);
     switch (a) {
       case 0: { uint64_t s = 0; for (unsigned i = 0; i < W(HOT_KIB); i += 8) s += hot[p][i]; (void)s; break; }
@@ -133,12 +138,18 @@ int main(void) {
         break;
       }
       case 7: drain(); break;
+      case 8: {
+        unsigned d = (lfsr >> 28) & 15;
+        while (d--) __asm__ volatile("nop");
+        if (code[p](it) != it + (p + 1) * 512) fail(0x40 + p, it);
+        break;
+      }
     }
     if ((lfsr >> 20) & 1) __asm__ volatile("fence.i" ::: "memory");
     check_all(it);
   }
   bp_print_string("RACE acts ");
-  for (unsigned a = 0; a < 8; ++a) { bp_hprint_uint64(acts[a]); bp_print_string(" "); }
+  for (unsigned a = 0; a < 9; ++a) { bp_hprint_uint64(acts[a]); bp_print_string(" "); }
   bp_print_string("\n[BSG-PASS] replay race stress\n");
   bp_finish(0);
 }

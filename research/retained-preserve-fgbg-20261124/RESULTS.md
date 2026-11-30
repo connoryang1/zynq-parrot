@@ -458,3 +458,16 @@ Per matched round: cycles / I / D / L2 misses. `wake` is the background's futex 
 - **Replay works for the foreground's data.** Work drops from 142k to 28–48k, which beats the "warm partner" cell (142k): on Linux the warm partner still evicts the working set. The drain costs only about 3k.
 - **The loss is in the background's path before the switch.** `tosw` grows by 110–125k, with about 190 more I and 190 more D misses per round. It runs before the trigger. Suspect: replay-protect pins replayed lines, including the 256-line static code prefix, until first use, which shrinks the cache left for the background's kernel path. Test: data-only modes 19/20 (kernel 0036, `board-k36-r10`).
 - **The kernel was a debug build** (`DEBUG_PAGEALLOC`, `DEBUG_VM`, `DEBUG_SPINLOCK`/`MUTEXES`/`ATOMIC_SLEEP`, `DEBUG_LIST`, `RCU_EQS_DEBUG`, `SCHED_DEBUG`). Even warm, it spends about 200k cycles and about 550 I misses per switch-in. Kernel 0035 turns those options off and keeps the production hardening (stack protector, VMAP_STACK). Session: `board-k35-r10`.
+
+### Non-debug kernel (0035, `board-k35-r10`, image r10)
+
+Foreground latency per round, background 64 KiB scan; the warm partner is 1 KiB.
+
+| fg | warm | cold | replay | gap closed |
+|---|---|---|---|---|
+| 12 KiB | 218–228k | 305–310k | switch+ks 253k; sdrain+ks 266k | 70%; 51% |
+| 8 KiB | 147–155k | 281k | sdrain+ks 215k | 51% |
+
+- Turning off the debug options cuts the warm switch-in by about 80k cycles (12 KiB: 306k → 223k).
+- **Replay makes the foreground work fully warm.** 12 KiB: 26k vs 115k cold; 8 KiB: 8k vs 101k.
+- **The remaining loss is the background's pre-switch path.** `tosw` grows by 58k (12 KiB) and 25k (8 KiB), and `wake` by about 12k, with more I and D misses. Without that regression, 12 KiB replay would be about 196k, below the warm switch (223k).
