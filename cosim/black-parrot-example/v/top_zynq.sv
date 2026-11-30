@@ -204,6 +204,11 @@ module top_zynq
 `endif
    // Prefetch observation appends 13 words (indices 10..22, GP0 0x48..0x78)
    // after the retained words, so it requires BP_RETAINED_OBSERVE=1.
+`ifdef BP_MISS_LOG
+   localparam bit miss_log_lp = 1'b1;
+`else
+   localparam bit miss_log_lp = 1'b0;
+`endif
 `ifdef BP_FREEZE_OBSERVE
    localparam bit freeze_observe_lp = 1'b1;
 `else
@@ -212,6 +217,7 @@ module top_zynq
    // Freeze observation appends 3 words at the prefetch-observation slots
    // (indices 10..12): last committed PC and a live HP0 AXI status word.
    localparam num_regs_pl_to_ps_lp  = prefetch_observe_lp ? 23
+                                      : (freeze_observe_lp & miss_log_lp) ? 17
                                       : freeze_observe_lp ? 13
                                       : retained_observe_lp ? 10 : 8;
    localparam num_fifos_ps_to_pl_lp = 1;
@@ -623,6 +629,92 @@ module top_zynq
                                hp0_axi_arvalid, hp0_axi_arready, hp0_axi_rvalid, hp0_axi_rready,
                                hp0_axi_awvalid, hp0_axi_awready, hp0_axi_wvalid, hp0_axi_wready,
                                hp0_axi_bvalid, hp0_axi_bready};
+   end
+
+   // Miss log (BP_MISS_LOG, needs BP_FREEZE_OBSERVE). While armed, every L1 I
+   // and D miss request accepted by its UCE, every accepted I/D replay lane
+   // address and every marker goes into a 4096-entry BRAM ring:
+   //   {type[63:60], cycle[59:40], paddr[39:0]}
+   //   type 1 I miss, 2 D miss, 3 marker (paddr = imm), 4 D replay, 5 I replay.
+   // Software controls it with the committed HINT `andi x0, x0, imm`:
+   // 0x7f0 arms (the ring keeps running indices), 0x7f1 disarms, 0x7f2..0x7ff
+   // log a marker. The PS drains it: csr[13] = {drops[11:0], entries[19:0]};
+   // it writes an index to the bootrom-address register (idle after boot),
+   // and csr[14]/[15] then hold that entry. csr[16] is live FE/cache state:
+   // {icache_uce.state[4:0], dcache_uce.state[4:0], fe ctrl[1:0], icache[1:0],
+   //  dcache[1:0], ireq_lock, dreq_lock, irep_busy, drep_busy,
+   //  ireq v/yumi, dreq v/yumi}.
+   if (miss_log_lp) begin : miss_log
+     initial if (!freeze_observe_lp) $error("BP_MISS_LOG needs BP_FREEZE_OBSERVE");
+`define ML_U blackparrot.processor.u.unicore.unicore_lite
+     wire [31:0] ci = commit_pkt.instr;
+     wire hint = commit_pkt.instret & (ci[19:0] == 20'h07013);   // andi x0, x0, imm
+     wire [11:0] himm = ci[31:20];
+     wire hint_arm = hint & (himm == 12'h7f0), hint_disarm = hint & (himm == 12'h7f1);
+     wire hint_mark = hint & (himm[11:4] == 8'h7f) & (himm[3:0] >= 4'h2);
+     logic armed_r;
+     logic [19:0] cyc_r, wr_r;
+     logic [11:0] drops_r;
+     wire [4:0] ev_v = {`ML_U.icache_replay_lane_v_lo & `ML_U.icache_replay_lane_ready_li,
+                        `ML_U.dcache_replay_v_lo & `ML_U.dcache_replay_yumi_li,
+                        hint_mark,
+                        `ML_U.dcache_req_v_lo & `ML_U.dcache_req_yumi_li,
+                        `ML_U.icache_req_v_lo & `ML_U.icache_req_yumi_li};
+     wire [4:0][39:0] ev_a = {40'(`ML_U.icache_replay_lane_paddr_lo),
+                              40'(`ML_U.dcache_replay_paddr_lo),
+                              40'(himm),
+                              40'(`ML_U.dcache_req_lo.addr),
+                              40'(`ML_U.icache_req_lo.addr)};
+     // One holding entry per source; one ring write per cycle by priority.
+     logic [4:0] hold_v_r;
+     logic [4:0][59:0] hold_r;
+     logic [2:0] wsel;
+     always_comb begin
+       wsel = 3'd5;
+       for (int k = 4; k >= 0; k--) if (hold_v_r[k]) wsel = 3'(k);
+     end
+     wire wen = (wsel != 3'd5);
+     wire [4:0] clr_v = wen ? (5'b1 << wsel) : 5'b0;
+     wire [4:0] take_v = ev_v & {5{armed_r | hint_arm}};
+     wire [59:0] wdata = hold_r[wsel[2:0] > 3'd4 ? 3'd0 : wsel];
+     (* ram_style = "block" *) logic [63:0] ring [0:4095];
+     logic [63:0] rd_data_r;
+     always_ff @(posedge aclk) begin
+       if (wen) ring[wr_r[11:0]] <= {4'(wsel + 1), wdata};
+       rd_data_r <= ring[csr_data_lo[4][11:0]];
+     end
+     always_ff @(posedge aclk)
+       if (bp_reset_li) begin
+         armed_r <= 1'b0; cyc_r <= '0; wr_r <= '0; drops_r <= '0; hold_v_r <= '0;
+       end else begin
+         cyc_r <= cyc_r + 1'b1;
+         if (hint_arm) armed_r <= 1'b1;
+         else if (hint_disarm) armed_r <= 1'b0;
+         if (wen) wr_r <= wr_r + 1'b1;
+         if (|(take_v & hold_v_r & ~clr_v) & ~&drops_r) drops_r <= drops_r + 1'b1;
+         for (int k = 0; k < 5; k++)
+           if (take_v[k] & ~(hold_v_r[k] & ~clr_v[k])) begin
+             hold_v_r[k] <= 1'b1; hold_r[k] <= {cyc_r, ev_a[k]};
+           end else if (clr_v[k])
+             hold_v_r[k] <= 1'b0;
+       end
+     // synopsys translate_off
+     always_ff @(posedge aclk)
+       if (~bp_reset_li & wen)
+         $display("MISSLOG_SIM n=%0d type=%0d addr=%h drops=%0d", wr_r, wsel + 1, wdata[39:0], drops_r);
+     // synopsys translate_on
+     assign csr_data_li[13] = {drops_r, wr_r};
+     assign csr_data_li[14] = rd_data_r[31:0];
+     assign csr_data_li[15] = rd_data_r[63:32];
+     assign csr_data_li[16] = {8'b0, `ML_U.icache_uce.state_r, `ML_U.dcache_uce.state_r,
+                               `ML_U.core_minimal.fe.controller.state_r,
+                               `ML_U.core_minimal.fe.icache.state_r,
+                               `ML_U.core_minimal.be.calculator.pipe_mem.dcache.state_r,
+                               `ML_U.icache_req_lock_li, `ML_U.dcache_req_lock_li,
+                               `ML_U.icache_replay_ctrl.busy_r, `ML_U.dcache_replay_ctrl.busy_r,
+                               `ML_U.icache_req_v_lo, `ML_U.icache_req_yumi_li,
+                               `ML_U.dcache_req_v_lo, `ML_U.dcache_req_yumi_li};
+`undef ML_U
    end
 
   bsg_bootrom
