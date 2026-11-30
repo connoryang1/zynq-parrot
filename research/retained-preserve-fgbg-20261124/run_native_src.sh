@@ -22,7 +22,7 @@ if [[ ! -x $MODEL/design/verilator/obj_dir/Vbsg_nonsynth_zynq_testbench ]]; then
   rm -rf "$MODEL"; mkdir -p "$MODEL/design/verilator" "$MODEL/program/bootrom"
   for n in Makefile.design Makefile.hardware Makefile.collateral ps.cpp ps.hpp; do
     cp $TOP/cosim/black-parrot-example/$n $MODEL/design/$n; done
-  ln -s $TOP/cosim/black-parrot-example/v $MODEL/design/v
+  ln -s ${TOPV:-$TOP/cosim/black-parrot-example/v} $MODEL/design/v  # TOPV: wrapper RTL from another worktree
   cp $TOP/cosim/black-parrot-example/verilator/Makefile $MODEL/design/verilator/Makefile
   cp /home/coyang/zynq-parrot-linux-research/riscv/bootrom/bootrom.none.riscv $MODEL/program/bootrom/
   ( cd $MODEL/design/verilator && /usr/bin/time -v make -j1 build "${opts[@]}" ZP_RISCV_DIR=$MODEL/program \

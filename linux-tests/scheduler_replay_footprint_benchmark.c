@@ -47,6 +47,11 @@
 #define PR_BP_PREVIEW_REPLAY_STATUS 0x4250505d
 #define PR_BP_PREVIEW_REPLAY_TRIGGER 0x42505060
 #define PR_BP_PHASE 0x42505071  /* kernel switch-in phase stamps (k34) */
+/* BP_MISS_LOG window control (committed HINT andi x0,x0,imm; a no-op on
+ * images without the log): 0x7f0 arm, 0x7f1 disarm, 0x7f5 fg resume,
+ * 0x7f7 bg yield. One window per cell run: armed when the foreground yields
+ * in round warmup+loops-2, disarmed after its next request. */
+#define ML_HINT(imm) __asm__ volatile("andi x0, x0, " #imm ::: "memory")
 #define FP_MAX_LINES 256u
 #define FP_KERNEL_LINES 12u
 #define FP_STACK_LINES 4u
@@ -204,6 +209,7 @@ static int bg_child(void *arg)
 			blatency += t1 - s->fg_yield;
 			mc_add(&blat, s->fg_yield_miss, m1);
 		}
+		ML_HINT(0x7f7);
 		s->bg_yield_miss = misses();
 		s->bg_yield = cycle();
 		send_turn(s, 0);
@@ -271,16 +277,19 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	for (unsigned n = 0; n < warmup + loops; ++n) {
 		if (n == warmup) begin = cycle();
 		uint64_t woke = s->bg_yield, woke_m = s->bg_yield_miss;
+		ML_HINT(0x7f5);
 		uint64_t m0 = misses();
 		uint64_t t0 = cycle();
 		sum += resume_workload_run(&w);
 		uint64_t t1 = cycle();
 		uint64_t m1 = misses();
+		if (n == warmup + loops - 1) ML_HINT(0x7f1);
 		if (n >= warmup) {
 			r.fg_work += t1 - t0; r.fg_latency += t1 - woke;
 			mc_add(&r.work, m0, m1); mc_add(&r.lat, woke_m, m1);
 			if (nu < 1024) { u0c[nu] = woke; u0m[nu] = woke_m; u4c[nu] = t0; u4m[nu] = m0; ++nu; }
 		}
+		if (n == warmup + loops - 2) ML_HINT(0x7f0);
 		s->fg_yield_miss = misses();
 		s->fg_yield = cycle();
 		send_turn(s, 1);
