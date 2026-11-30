@@ -67,6 +67,7 @@ Tooling: the board controller now detects a freeze (no retirement over three 20 
 - **The footprint is an oracle.** The benchmark supplies the line list (user pages plus optional kernel switch lines); nothing learns it.
 - **The kernel I-side code table is static** (filled at boot from `icache_prefix.h`) and replays through the same filter path.
 - **Configuration:** single core; FPU datapath stubbed; the BP clock runs at roughly 0.4–1M cycles per wall second on Linux; console transfers stall intermittently (retried automatically by `tools/board_session_retry.sh`).
+- **12/12 ping-pong is not a thrashing case.** The board L1 D is 32 KiB (BlackParrot default geometry) and the L2 is 16 KiB, so two 12 KiB working sets (24 KiB) largely co-reside in L1; cold is only ~10% above warm (~330k vs ~300k) and replay has little to win there. The replay list holds at most 256 lines (16 KiB) per slot, below the L1 D size, so a symmetric ping-pong in which each side both thrashes L1+L2 and is fully replayed cannot be built on this configuration; the ping-pong headline is 8/8 KiB (cold ~304k vs warm ~177k, so the switch and partner evict much of each set), and one-way results use a polluting partner.
 - **Equal-area comparison:** with a 128 KiB L2 and no replay hardware (kernel29), the same pair measures fg_lat about 252k (bg 64 KiB) and 277–307k (bg 256 KiB).
 
 # Address replay on the PYNQ-Z2 board: validated (2026-11-28)
