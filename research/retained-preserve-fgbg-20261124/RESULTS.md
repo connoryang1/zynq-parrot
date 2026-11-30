@@ -478,3 +478,21 @@ Foreground latency per round, background 64 KiB scan; the warm partner is 1 KiB.
 - **It scales with the replayed data footprint** (`board-k36b-r10`, data-only sdrain+ks). `tosw` grows by +5k at 1 KiB, 0 at 4 KiB, and +62–66k at 12 KiB. Background work grows by +30k, +21k and +70–94k.
 - **It is not replay spilling into the background's turn.** The data-replay status is idle after the drain in 0/69 rounds and when the foreground leaves in 0/69 rounds. Without a drain (dswitch), 15/61 rounds are busy after the switch (`board-k37-r10`). The cost is a lasting cache-state effect of installing about 200 lines. It costs the background's own kernel path about 76–119 more I misses and about 90 more D misses, even with no instruction replay.
 - Up to 4 KiB, replay is a clean win: 4 KiB goes 242–252k → 195–209k with no background cost.
+
+## Board: symmetric ping-pong on the non-debug kernel (k38, dyn23, session board-k38-pp)
+
+Both processes replay at each switch (`+sym`); on=0 is the cold run of the same cell, n=4 runs each.
+Warm reference is `base+sym` with an 8 KiB foreground and a 1 KiB partner (nearly nothing evicted).
+`whole` is the full ping-pong round (both switches + both requests); `fg_lat` is one-sided switch-in.
+
+| cell (fg/bg KiB) | whole cold | whole replay | speedup | fg_lat cold | fg_lat replay | fg_work cold → replay |
+|---|---|---|---|---|---|---|
+| dsdrain+ks 8/8 | 461.9k | 314.0k | 1.47x | 210.3k | 139.4k | 66.7k → 8.0k |
+| sdrain+ks 8/8 | 488.4k | 356.1k | 1.37x | 236.5k | 165.9k | 102.1k → 12.1k |
+| dsdrain+ks 4/4 | 286.7k | 284.4k | 1.01x | 125.0k | 126.0k | 17.7k → 1.7k |
+| warm ref base 8/1 | 295.2k | — | — | 146.5k | — | 29.6k |
+
+At 8/8 data-only replay brings the whole round to within 6% of the warm reference (gap closed ~88%)
+and the switch-in latency to the warm level. At 4/4 the request becomes warm but the background's
+tosw phase grows (+21k), cancelling the gain: same signature as the one-sided 12 KiB loss, being
+localized with the r13 miss log. No freeze in this session.
