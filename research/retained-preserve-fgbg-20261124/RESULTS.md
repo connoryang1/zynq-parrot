@@ -1,6 +1,6 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
-# Address replay under Linux on the PYNQ-Z2 (board, 2026-11-29, in progress)
+# Address replay under Linux on the PYNQ-Z2 (board, 2026-11-29)
 
 Two Linux processes ping-pong over futexes on the replay image: a 12 KiB foreground scan, and a 256 KiB background scan that thrashes L1 I, L1 D and the 16 KiB L2. `fg_lat` runs from the background's yield to the end of the foreground request; `fg_work` is the request body alone. Benchmark `linux-tests/scheduler_replay_footprint_benchmark.c`; kernel k33 (replay modes 10/16/17/18, kernel switch lines); per-round medians, board only.
 
@@ -19,7 +19,26 @@ Replay makes the request body warm (misses fall about 10 times), but the handoff
 
 1. **Replay reads went through the blocking L2.** A replay read may bypass the L2 only if the L2 dirty filter reports the line clean. On r8, 59–62 of 128 filter rows were sticky (always dirty), so 93% of replay reads (183 of 197) were refused. An instrumented kernel showed 0 sticky rows at `paging_init`, about 35 before the initramfs unpack and about 58 before init, then flat. In user space, only `fence.i` (a full L1 D flush on BlackParrot) added rows.
 2. **The filter leaked entries.** The slice acknowledges a multi-beat write before its last beat is accepted, and the filter counted writes at the last beat. The ack was applied first and left the entry at pending=1 forever (traced in simulation). Separately, a transiently full row (a flush burst) turned sticky permanently.
-3. **Fix (BP `3c022552c`):** count writes at the first beat, and hold a write at the slice input until its row can take it (row admission), plus clear entries the L2 wrote back while pending (`eb5dd81cf`). Simulation: fence.i flush stress with a 3-way table goes from 117 sticky events to 0, with replayed data checked and unsafe=0; production table regressions unchanged (h-t0-m4 1.214x, pp-m4 97.4%/96.0%). Board image r9 is pending.
+3. **Fix (BP `3c022552c`):** count writes at the first beat, and hold a write at the slice input until its row can take it (row admission), plus clear entries the L2 wrote back while pending (`eb5dd81cf`). Simulation: fence.i flush stress with a 3-way table goes from 117 sticky events to 0, with replayed data checked and unsafe=0; production table regressions unchanged (h-t0-m4 1.214x, pp-m4 97.4%/96.0%).
+
+## After the fix (image r9, BP `3c022552c`, FPGA `e8e1210d6`, WNS +0.016 ns)
+
+The filter stays at 0 sticky rows and 0 denied reads through boot and every session (BPFILT probes at `setup_arch`, `paging_init`, initramfs start and before init; `filt=0` in every probe). The 197-line probe replay takes 10.2k cycles (median, r8: 66–69k), and touching the replayed lines afterwards costs 2.7k cycles instead of 66.7k cold. Logs: `board-linux-r9`, `-r9b`, `-r9c`.
+
+One-way handoff, background 256 KiB scan, `fg_lat` per round (n=2 repeats; run-to-run noise about 10%). "Cold" is the mean of the replay-off runs on the same image; "warm" is `base` with a 1 KiB background.
+
+| fg working set | warm | cold | sdrain + kernel switch lines | sdrain | wake | share of cold-to-warm gap closed (best) |
+|---|---|---|---|---|---|---|
+| 4 KiB | 186k | 316k | **251k** (1.26x) | — | 296k | 50% |
+| 8 KiB | 203k | 353k | **264k** (1.34x) | 320k | 303k | 59% |
+| 12 KiB | 335k | 385k | **345k** (1.12x) | 373k | 380k | 79% |
+
+- The request body itself becomes warm or better: `fg_work` with replay is 7–21k cycles against 35–56k warm and 70–110k cold (8 KiB: misses i/d/l2 per round 43/25/75 replayed, 105/74/200 warm, 193/181/402 cold).
+- **What remains is the kernel's own switch path.** Subtracting `fg_work`, the switch path costs about 150k warm, 248k cold and 243k with replay (8 KiB). Its L1 I misses (about 600 per round with replay against 420 warm) and extra D misses are not in the replayed footprint: the kernel-switch-line option covers only the incoming task's stack, task_struct, mm and page tables, not the waker's wakeup and schedule code that runs before the trigger.
+- **wdrain (wake trigger, late drain) is worse than cold** (12 KiB: 416k against 379k off); do not use it.
+- **Ping-pong with a streaming partner (r9b) is worse than cold** for the sdrain modes (12 KiB: sdrain+ks 403k, sdrain 515k, against 368–370k cold, warm 270–313k). There the background registers 256 lines of its 4096-line stream, which it never reuses, so its replay is pure cost. Symmetric ping-pong with cache-sized working sets on both sides is measured separately (r9d).
+- One of three r9 boots hung during the initramfs unpack (no output for 17 minutes; the retry wrapper power-cycled and the next boot passed). One earlier image (r3) also hung once at boot (2 of 34 boots); whether r9 row admission can stall is not yet ruled out.
+- The `solo` warm-reference policy is broken (reports about 981 cycles and no misses); `base` with a 1 KiB background is used instead.
 
 ## Limitations (Linux)
 
