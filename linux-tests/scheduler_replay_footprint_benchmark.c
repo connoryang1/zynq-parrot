@@ -239,7 +239,14 @@ static int bg_child(void *arg)
 			blatency += t1 - s->fg_yield;
 			mc_add(&blat, s->fg_yield_miss, m1);
 		}
-		if (thb) { uint64_t c = thrash_run(thb); if (n >= warmup) bth += c; }
+		if (thb) {
+			/* The miss log window (fg arms in round warmup+loops-2) must not
+			 * hold the thrash itself (~5k misses > the 4096-entry ring). */
+			int logged = n == warmup + loops - 2;
+			if (logged) ML_HINT(0x7f1);
+			uint64_t c = thrash_run(thb); if (n >= warmup) bth += c;
+			if (logged) ML_HINT(0x7f0);
+		}
 		ML_HINT(0x7f7);
 		s->bg_yield_miss = misses();
 		s->bg_yield = cycle();
