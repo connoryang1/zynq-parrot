@@ -42,3 +42,7 @@
 **Board ping-pong result (k38)**: symmetric data-only replay (dsdrain+ks+sym) cuts the 8/8 KiB whole round from 461.9k to 314.0k cycles (1.47x), within 6% of the near-warm 8/1 reference; 4/4 is break-even because the background tosw phase grows. Session board-k38-pp, no freeze.
 
 **Speedup split tooling**: `replayfp_summary.py` now prints, per cell, the end-to-end (whole round), the requests' own work, and the switch overhead (whole - fg_work - bg_work), and flags any part >3% slower. Across k35/k38 sessions the switch overhead regresses 5-23% with replay in every thrashing cell except ping-pong dsdrain 8/8 (1.05x), so the gain is all in the requests and the Linux path is the open problem.
+
+**FPGA build failure (r13)**: the BP_MISS_LOG image (`f81a36914`) failed placement, needing 10605 slices with 10567 available (synth LUTs 100.7%). The miss log now records only I misses, D misses and markers (replay-lane sources dropped); the analyzer uses the cold fg work-phase D misses as the replayed-line set. Guardrail: debug-observation images on this design need slack checked against r12 (96.7% LUTs routed) before launch.
+
+**Workflow mistake (sim model reuse)**: the first trimmed miss-log sim reused a stale model because a model directory with the wrong name was deleted (the real name carries `-i0-d0-b0-pf1-...` from matrix.sh), so it still logged replay entries. Guardrail: delete `$MODEL_ROOT/*` (or check the model's mtime is after the RTL edit) before trusting a TOPV rebuild. The fresh model passed; r14 (`4116c78e3`) launched.

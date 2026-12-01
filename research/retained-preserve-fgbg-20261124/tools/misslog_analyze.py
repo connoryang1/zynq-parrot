@@ -13,7 +13,7 @@ window into phases:
   ret     (0x7f4 .. 0x7f5) to the fg's user code
   work    (0x7f5 .. end)   the fg request
 Entry: {type[63:60], cycle[59:40], paddr[39:0]}; type 1 I miss, 2 D miss,
-3 marker, 4 D replay, 5 I replay.
+3 marker, 4 D replay, 5 I replay (4/5 only on image r13, which did not fit).
 
 Usage: misslog_analyze.py <session-dir> <System.map> [--lines PHASE]
 Prints per (policy, enabled) mean counts per phase, and for the phase given
@@ -111,7 +111,10 @@ def main():
             print(f"\n### {cfg[0]} fg{cfg[1]} bg{cfg[2]} {focus} {name}: {len(extra)} lines miss more with replay "
                   f"(off mean {sum(fo.values()):.0f}, on mean {sum(fn.values()):.0f})")
             # Replayed D lines of the on windows, for set-conflict comparison.
-            rep = {a for w in on for p in PHASES for tt, a in w.get(p, []) if tt == 4}
+            # Images r14+ do not log replay installs; then the fg's cold work-phase D misses
+            # (replay-off windows) stand in for the replayed lines.
+            rep = {a for w in on for p in PHASES for tt, a in w.get(p, []) if tt == 4} or \
+                  {a for w in off for tt, a in w.get("work", []) if tt == 2}
             rep_sets = collections.Counter((a >> 6) & 63 for a in rep)
             kinds = collections.Counter()
             for d, a in extra:
