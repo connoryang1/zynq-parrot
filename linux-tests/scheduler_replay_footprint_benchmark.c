@@ -90,6 +90,7 @@ struct shared {
 	volatile uint64_t fg_yield_miss;
 	volatile uint64_t bg_latency;		/* symmetric: background wake-to-done total */
 	volatile uint64_t bg_lat_i, bg_lat_d, bg_lat_l2, bg_lat_dn;
+	volatile uint64_t bg_thrash;		/* "+th": background thrash cycles (measured rounds) */
 };
 static void wait_turn(struct shared *s, unsigned want)
 {
@@ -129,13 +130,37 @@ static unsigned build_footprint(unsigned long *lines, unsigned cap, const struct
 struct bp_phase_rec { unsigned long c[3], m[3], st[2]; };  /* st: replay status after drain, at fg leave (k37) */
 #define RP_BUSY(st) (((st) & (0xfUL | (7UL << 60))) != 0)
 struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat;
-		uint64_t ph_c[NPH], ph_n, ph_recs, busy_drain, busy_leave; struct mc ph_m[NPH]; };
+		uint64_t ph_c[NPH], ph_n, ph_recs, busy_drain, busy_leave; struct mc ph_m[NPH];
+		uint64_t thrash; };
+
+/* "+th<KiB>": every process, after its request and before it yields, reads
+ * one word per line of a private <KiB> array and runs the 64 KiB code sled,
+ * so L1 I/D and L2 hold none of the other side's (or the kernel's) lines at
+ * a switch: any hit after the switch comes from replay. Thrash cycles are
+ * timed outside the request and reported as thrash= (whole includes them). */
+static unsigned thrash_kib;
+static void (*icode_sled)(void);
+static volatile uint64_t *thrash_buf(void)
+{
+	size_t sz = (size_t)thrash_kib << 10;
+	uint64_t *b = mmap(NULL, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (b == MAP_FAILED) fail("thrash mmap");
+	for (size_t i = 0; i < sz / 8; ++i) b[i] = i;  /* real pages, not the shared zero page */
+	return b;
+}
+static uint64_t thrash_run(volatile uint64_t *b)
+{
+	uint64_t t0 = cycle(), acc = 0;
+	for (size_t i = 0; i < ((size_t)thrash_kib << 10) / 8; i += 8) acc += b[i];
+	icode_sled();
+	__asm__ volatile("" : : "r"(acc));
+	return cycle() - t0;
+}
 
 /* "+i": the background also executes a 64 KiB straight-line code sled each
  * turn (4-byte nops, no compression), so the L1 I-cache and the L2 lose the
  * foreground's and the kernel's code as well as their data. */
-/* Built at run time (keeps the ELF small for the console transfer). */
-static void (*icode_sled)(void);
+/* icode_sled: built at run time (keeps the ELF small for the console transfer). */
 /* CLONE_VM echo partner for the evict policy: arg packs the read and write fds. */
 static int echo_child(void *arg)
 {
@@ -184,6 +209,8 @@ static int bg_child(void *arg)
 	if (RPRCTL(PR_BP_PREVIEW_ENABLE, 0UL, 0UL, 0UL, 0UL)) fail("bg preview off");
 	if (a->w_pre) w = *a->w_pre;
 	else if (resume_workload_init(&w, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
+	volatile uint64_t *thb = thrash_kib ? thrash_buf() : NULL;
+	uint64_t bth = 0;
 	if (sym && mode) {
 		/* Symmetric: the background replays its own footprint (slot 1). */
 		unsigned long bl[FP_MAX_LINES];
@@ -209,6 +236,7 @@ static int bg_child(void *arg)
 			blatency += t1 - s->fg_yield;
 			mc_add(&blat, s->fg_yield_miss, m1);
 		}
+		if (thb) { uint64_t c = thrash_run(thb); if (n >= warmup) bth += c; }
 		ML_HINT(0x7f7);
 		s->bg_yield_miss = misses();
 		s->bg_yield = cycle();
@@ -218,6 +246,7 @@ static int bg_child(void *arg)
 	wait_turn(s, 2);
 	s->bg_latency = blatency;
 	s->bg_lat_i = blat.i; s->bg_lat_d = blat.d; s->bg_lat_l2 = blat.l2; s->bg_lat_dn = blat.dn;
+	s->bg_thrash = bth;
 	if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("bg checksum"); }
 	s->bg_yield = bg;
 	atomic_store_explicit(&s->turn, 3, memory_order_release);
@@ -257,6 +286,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	uint64_t sum = 0, begin = 0;
 	char token;
 	if (resume_workload_init(&w, fg_kind, fg_kib, 0xc3)) fail("fg alloc");
+	volatile uint64_t *thb = thrash_kib ? thrash_buf() : NULL;
 	unsigned long lines[FP_MAX_LINES];
 	unsigned cap = FP_MAX_LINES - (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
 	unsigned n_user = build_footprint(lines, cap, s, &w);
@@ -289,6 +319,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 			mc_add(&r.work, m0, m1); mc_add(&r.lat, woke_m, m1);
 			if (nu < 1024) { u0c[nu] = woke; u0m[nu] = woke_m; u4c[nu] = t0; u4m[nu] = m0; ++nu; }
 		}
+		if (thb) { uint64_t c = thrash_run(thb); if (n >= warmup) r.thrash += c; }
 		if (n == warmup + loops - 2) ML_HINT(0x7f0);
 		s->fg_yield_miss = misses();
 		s->fg_yield = cycle();
@@ -318,6 +349,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	send_turn(s, 2);
 	while (atomic_load_explicit(&s->turn, memory_order_acquire) != 3) sched_yield();
 	r.bg_work = s->bg_yield;
+	r.thrash += s->bg_thrash;
 	r.bg_latency = s->bg_latency;
 	r.bg_lat.i = s->bg_lat_i; r.bg_lat.d = s->bg_lat_d; r.bg_lat.l2 = s->bg_lat_l2; r.bg_lat.dn = s->bg_lat_dn;
 	int st;
@@ -344,6 +376,7 @@ int main(int argc, char **argv)
 	strcpy(policy, argv[8]);
 	int kernel_lines = 0, sym = 0;
 	size_t plen = strlen(policy);
+	{ char *t = strstr(policy, "+th"); if (t) { thrash_kib = strtoul(t + 3, 0, 0); *t = 0; plen = strlen(policy); icode_build(); } }
 	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; icode_build(); }
 	if (plen > 4 && !strcmp(policy + plen - 4, "+sym")) { policy[plen - 4] = 0; sym = 1; plen -= 4; }
@@ -553,8 +586,8 @@ int main(int argc, char **argv)
 	else if (!strcmp(policy, "dsdrain")) mode = 20; /* as sdrain, data slot only */
 	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
-	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s\n",
-	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "");
+	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s thrash_kib=%u\n",
+	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", thrash_kib);
 	for (unsigned rep = 0; rep < repeats; ++rep) {
 		for (unsigned order = 0; order < 2; ++order) {
 			unsigned on = (rep + order) & 1;  /* ABBA-style alternation */
@@ -566,10 +599,10 @@ int main(int argc, char **argv)
 			       " loops=%u sym=%d work_imiss=%" PRIu64 " work_dmiss=%" PRIu64 " work_l2miss=%" PRIu64
 			       " lat_imiss=%" PRIu64 " lat_dmiss=%" PRIu64 " lat_l2miss=%" PRIu64
 			       " bglat_imiss=%" PRIu64 " bglat_dmiss=%" PRIu64 " bglat_l2miss=%" PRIu64
-			       " lat_denied=%" PRIu64 " bglat_denied=%" PRIu64 " sticky=%" PRIu64 "\n",
+			       " lat_denied=%" PRIu64 " bglat_denied=%" PRIu64 " sticky=%" PRIu64 " thrash=%" PRIu64 "\n",
 			       rep, order, on, on ? mode : 0, fp, r.whole, r.fg_work, r.fg_latency, r.bg_work,
 			       r.bg_latency, loops, sym, r.work.i, r.work.d, r.work.l2, r.lat.i, r.lat.d, r.lat.l2,
-			       r.bg_lat.i, r.bg_lat.d, r.bg_lat.l2, r.lat.dn, r.bg_lat.dn, (misses() >> 1) & 0x7f);
+			       r.bg_lat.i, r.bg_lat.d, r.bg_lat.l2, r.lat.dn, r.bg_lat.dn, (misses() >> 1) & 0x7f, r.thrash);
 			if (r.ph_n) {
 				printf("REPLAYFP_PHASE repeat=%u order=%u enabled=%u matched=%" PRIu64 "/%u recs=%" PRIu64,
 				       rep, order, on, r.ph_n, loops, r.ph_recs);

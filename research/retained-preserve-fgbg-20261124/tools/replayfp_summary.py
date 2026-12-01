@@ -8,7 +8,10 @@ for d in sys.argv[1:]:
     cur = None; rows = {}; probes = {}; phases = {}
     for l in open(f"{d}/console.log", errors="ignore"):
         m = re.search(r"REPLAYFP_CONFIG loops=(\d+).*fg_kib=(\d+) bg_kib=(\d+).*policy=(\S+)", l)
-        if m: cur = (m.group(4), m.group(2), m.group(3), int(m.group(1))); continue
+        if m:
+            th = re.search(r"thrash_kib=(\d+)", l)
+            pol = m.group(4) + (f"+th{th.group(1)}" if th and th.group(1) != "0" else "")
+            cur = (pol, m.group(2), m.group(3), int(m.group(1))); continue
         m = re.search(r"REPLAYFP_PHASE (.*)", l)
         if m and cur:
             d_ = dict(kv.split("=", 1) for kv in m.group(1).split() if "=" in kv)
@@ -27,6 +30,8 @@ for d in sys.argv[1:]:
         m = re.search(r"REPLAYFP_(RESULT|PROBE|SOLO) (.*)", l)
         if not m: continue
         d_ = dict(kv.split("=", 1) for kv in m.group(2).split() if "=" in kv)
+        if "thrash" in d_:  # +th: whole excludes the per-turn thrash of both sides
+            d_["whole"] = str(int(d_["whole"]) - int(d_["thrash"]))
         if m.group(1) == "SOLO":
             print(f"  solo fg_kib={d_['fg_kib']} per_req={d_['per_req']}"); continue
         if m.group(1) == "PROBE":
