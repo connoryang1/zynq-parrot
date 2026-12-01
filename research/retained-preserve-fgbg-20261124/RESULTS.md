@@ -44,6 +44,8 @@ Breadth and repeat on r17 (session `board-r17-k43meas-b`): the 12/12 sym cell re
 
 With the in-session warm reference r18 closes ~61% of the cold-to-warm round gap and ~63% of the fg_lat gap at 12/12 (59% at 8/8), up from ~53% on r17. The larger table covers all ~380 kernel code lines that miss on the switch path, so replayed switch-in I misses fall from ~195 to ~124, close to the warm path's 83. The remaining gap is now mostly the ~176 D misses per switch-in. The 512-entry table costs +241 LUTs over r17 and no BRAM. No errant stores, freezes or oopses occurred in the session.
 
+Breadth and repeat on r18 (session `board-r18-fw380-b`): the 12/12 sym cell repeats at 358.3k → 185.0k (1.94x e2e, 2.21x net, 176.6k → 88.0k = 2.01x fg_lat); 4/4 sym gives 302.3k → 167.5k (1.80x, net 1.88x, fg_lat 1.84x); one-sided 12/64 without thrash gives 1.12x e2e, 1.32x net, 1.57x fg_lat (117.2k → 74.7k). The no-replay 4/4 control (on and off identical) reads 0.95x this session, so run-to-run noise is up to ~5%.
+
 With r17's warm reference this closes ~53% of the cold-to-warm round gap and ~54% of the fg_lat gap at 12/12 (51% at 8/8). Moving from 2 to 8 I-prefetch lanes cut the replayed switch-in I misses from ~235 to ~195.
 
 Against the warm reference (~81k per 12/12 round with a 1 KiB working set, ~38.6k fg_lat), the best configuration closes about 51% of the cold-to-warm round gap and 52% of the fg_lat gap (data-only k42: 31%).
