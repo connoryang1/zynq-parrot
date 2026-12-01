@@ -632,10 +632,12 @@ module top_zynq
    end
 
    // Miss log (BP_MISS_LOG, needs BP_FREEZE_OBSERVE). While armed, every L1 I
-   // and D miss request accepted by its UCE, every accepted I/D replay lane
-   // address and every marker goes into a 4096-entry BRAM ring:
+   // and D miss request accepted by its UCE and every marker goes into a
+   // 4096-entry BRAM ring:
    //   {type[63:60], cycle[59:40], paddr[39:0]}
-   //   type 1 I miss, 2 D miss, 3 marker (paddr = imm), 4 D replay, 5 I replay.
+   //   type 1 I miss, 2 D miss, 3 marker (paddr = imm).
+   // Replay-lane sources (types 4/5) were dropped: with them the r13 image
+   // needed 38 slices more than the device has.
    // Software controls it with the committed HINT `andi x0, x0, imm`:
    // 0x7f0 arms (the ring keeps running indices), 0x7f1 disarms, 0x7f2..0x7ff
    // log a marker. The PS drains it: csr[13] = {drops[11:0], entries[19:0]};
@@ -655,28 +657,24 @@ module top_zynq
      logic armed_r;
      logic [19:0] cyc_r, wr_r;
      logic [11:0] drops_r;
-     wire [4:0] ev_v = {`ML_U.icache_replay_lane_v_lo & `ML_U.icache_replay_lane_ready_li,
-                        `ML_U.dcache_replay_v_lo & `ML_U.dcache_replay_yumi_li,
-                        hint_mark,
+     wire [2:0] ev_v = {hint_mark,
                         `ML_U.dcache_req_v_lo & `ML_U.dcache_req_yumi_li,
                         `ML_U.icache_req_v_lo & `ML_U.icache_req_yumi_li};
-     wire [4:0][39:0] ev_a = {40'(`ML_U.icache_replay_lane_paddr_lo),
-                              40'(`ML_U.dcache_replay_paddr_lo),
-                              40'(himm),
+     wire [2:0][39:0] ev_a = {40'(himm),
                               40'(`ML_U.dcache_req_lo.addr),
                               40'(`ML_U.icache_req_lo.addr)};
      // One holding entry per source; one ring write per cycle by priority.
-     logic [4:0] hold_v_r;
-     logic [4:0][59:0] hold_r;
-     logic [2:0] wsel;
+     logic [2:0] hold_v_r;
+     logic [2:0][59:0] hold_r;
+     logic [1:0] wsel;
      always_comb begin
-       wsel = 3'd5;
-       for (int k = 4; k >= 0; k--) if (hold_v_r[k]) wsel = 3'(k);
+       wsel = 2'd3;
+       for (int k = 2; k >= 0; k--) if (hold_v_r[k]) wsel = 2'(k);
      end
-     wire wen = (wsel != 3'd5);
-     wire [4:0] clr_v = wen ? (5'b1 << wsel) : 5'b0;
-     wire [4:0] take_v = ev_v & {5{armed_r | hint_arm}};
-     wire [59:0] wdata = hold_r[wsel[2:0] > 3'd4 ? 3'd0 : wsel];
+     wire wen = (wsel != 2'd3);
+     wire [2:0] clr_v = wen ? (3'b1 << wsel) : 3'b0;
+     wire [2:0] take_v = ev_v & {3{armed_r | hint_arm}};
+     wire [59:0] wdata = hold_r[wsel == 2'd3 ? 2'd0 : wsel];
      (* ram_style = "block" *) logic [63:0] ring [0:4095];
      logic [63:0] rd_data_r;
      always_ff @(posedge aclk) begin
@@ -692,7 +690,7 @@ module top_zynq
          else if (hint_disarm) armed_r <= 1'b0;
          if (wen) wr_r <= wr_r + 1'b1;
          if (|(take_v & hold_v_r & ~clr_v) & ~&drops_r) drops_r <= drops_r + 1'b1;
-         for (int k = 0; k < 5; k++)
+         for (int k = 0; k < 3; k++)
            if (take_v[k] & ~(hold_v_r[k] & ~clr_v[k])) begin
              hold_v_r[k] <= 1'b1; hold_r[k] <= {cyc_r, ev_a[k]};
            end else if (clr_v[k])
