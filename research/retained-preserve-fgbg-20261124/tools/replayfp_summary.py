@@ -53,15 +53,21 @@ for d in sys.argv[1:]:
             return (m("whole"), m("fg_work") + m("bg_work"), m("whole") - m("fg_work") - m("bg_work"),
                     m("whole") - m("bg_work"), m("fg_latency"))
         c, n = parts(rs), parts(rows[(p, fk, bk, loops, "1")])
+        # net: whole minus the outgoing (bg) request's COLD work in both runs, so the switch,
+        # the incoming request, and any slowdown of the outgoing request all count.
+        a_cold = c[0] - c[3]
+        c, n = c + (c[0] - a_cold,), n + (n[0] - a_cold,)
         if not hdr:
             print("  speedup cold/replay: e2e=whole round, work=fg+bg requests, switch=whole-work (Linux path),"
-                  " sw+in=whole-bg_work (both switches + incoming fg request), fg_lat=one switch-in + fg request"); hdr = True
-        bad = [nm for nm, a, b in zip(("e2e", "work", "switch", "sw+in", "fg_lat"), c, n) if b > a * 1.03]
+                  " sw+in=whole-bg_work (both switches + incoming fg request), fg_lat=one switch-in + fg request,"
+                  " net=whole - cold bg_work (switches + fg request + any bg request slowdown)"); hdr = True
+        bad = [nm for nm, a, b in zip(("e2e", "work", "switch", "sw+in", "fg_lat", "net"), c, n) if b > a * 1.03]
         print(f"  {p:14} fg{fk:>3} bg{bk:>4}  e2e {c[0]/1e3:6.1f}k->{n[0]/1e3:6.1f}k {c[0]/n[0]:5.2f}x  "
               f"work {c[1]/1e3:6.1f}k->{n[1]/1e3:6.1f}k {c[1]/max(n[1],1):5.2f}x  "
               f"switch {c[2]/1e3:6.1f}k->{n[2]/1e3:6.1f}k {c[2]/n[2]:5.2f}x  "
               f"sw+in {c[3]/1e3:6.1f}k->{n[3]/1e3:6.1f}k {c[3]/n[3]:5.2f}x  "
-              f"fg_lat {c[4]/1e3:6.1f}k->{n[4]/1e3:6.1f}k {c[4]/n[4]:5.2f}x"
+              f"fg_lat {c[4]/1e3:6.1f}k->{n[4]/1e3:6.1f}k {c[4]/n[4]:5.2f}x  "
+              f"net {c[5]/1e3:6.1f}k->{n[5]/1e3:6.1f}k {c[5]/n[5]:5.2f}x"
               + (f"  REGRESSION {','.join(bad)}" if bad else ""))
     if phases:
         print("  phases (matched rounds; cycles k / I / D / L2 misses per round): wake=bg futex wake, tosw=rest of bg turn to switch, sw=switch, ret=to fg user, work")
