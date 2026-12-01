@@ -371,7 +371,7 @@ int main(int argc, char **argv)
 	unsigned warmup = strtoul(argv[3], 0, 0), fg_kib = strtoul(argv[4], 0, 0);
 	unsigned bg_kib = strtoul(argv[5], 0, 0);
 	const char *fg_kind = argv[6], *bg_kind = argv[7];
-	char policy[16];
+	char policy[64];
 	if (strlen(argv[8]) >= sizeof(policy)) { fputs("policy too long\n", stderr); return 2; }
 	strcpy(policy, argv[8]);
 	int kernel_lines = 0, sym = 0;
