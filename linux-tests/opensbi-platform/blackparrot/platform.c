@@ -37,7 +37,10 @@ static void bp_icache_prefix_init(void)
 {
 #if BP_ICACHE_PREFIX_ENABLE
     for (unsigned long i = 0; i < BP_ICACHE_PREFIX_COUNT; i++) {
-        unsigned long payload = (i << 56) | bp_icache_prefix[i];
+        /* A table of more than 256 lines needs a BP_IPREFIX_ENTRIES=512
+         * core: its 9-bit entry index starts at bit 55. */
+        unsigned long payload = (i << (BP_ICACHE_PREFIX_COUNT > 256 ? 55 : 56))
+                                | bp_icache_prefix[i];
         csr_write(CSR_BP_ICACHE_PREFIX_ENTRY, payload);
     }
     /* Setting bit 63 clears the trigger/admission counters at boot. */

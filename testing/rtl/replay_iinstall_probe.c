@@ -22,6 +22,12 @@
 #ifndef ROUNDS
 #define ROUNDS 4
 #endif
+/* Shared code table size of the build (BP_IPREFIX_ENTRIES): the entry index
+ * occupies the top log2(IPX_ENTRIES) bits of the 0x7c1 payload. */
+#ifndef IPX_ENTRIES
+#define IPX_ENTRIES 256
+#endif
+#define IPX_SHIFT (IPX_ENTRIES == 512 ? 55 : 56)
 #ifndef QUIET_CYCLES
 #define QUIET_CYCLES 100000
 #endif
@@ -48,7 +54,7 @@ static void print_kv(char *k, uint64_t v) {
 int main(void) {
   unsigned n = 0;
   uintptr_t a = (uintptr_t)fg_code & ~63UL, e = (uintptr_t)fg_code + FG_CODE_KIB * 1024 + 64;
-  for (; a < e && n < 256; a += 64, ++n) CSRW(0x7c1, ((uint64_t)n << 56) | a);
+  for (; a < e && n < IPX_ENTRIES; a += 64, ++n) CSRW(0x7c1, ((uint64_t)n << IPX_SHIFT) | a);
   CSRW(0x7c2, n);
   print_kv("IPROBE lines=", n); bp_print_string("\n");
 
@@ -69,6 +75,12 @@ int main(void) {
     bp_print_string("IPROBE mode="); bp_print_string((char *)names[mode]); bp_print_string(" ");
     print_kv("bad=", bad); print_kv("fg_cycles=", fgc);
     print_kv("stat0=", s0); print_kv("stat1=", s1); bp_print_string("\n");
+  }
+  /* The configured-count status field must read back the full table. */
+  {
+    uint64_t st = CSRR(0x5c0);
+    unsigned cnt = IPX_ENTRIES == 512 ? (st >> 4) & 0x3ff : (st >> 4) & 0x1ff;
+    if (cnt != n) { print_kv("IPROBE count mismatch status=", st); bp_print_string("\n[BSG-FAIL] iinstall probe\n"); bp_finish(1); }
   }
   bp_print_string("[BSG-PASS] iinstall probe\n");
   bp_finish(0);
