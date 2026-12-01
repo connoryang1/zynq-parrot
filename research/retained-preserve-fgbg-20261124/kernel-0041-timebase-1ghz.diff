@@ -1,0 +1,16 @@
+--- a/arch/riscv/kernel/time.c
++++ b/arch/riscv/kernel/time.c
+@@ -30,6 +30,13 @@
+ 
+ 		of_node_put(cpu);
+ 		riscv_timebase = prop;
++		/* BlackParrot FPGA (k41): mtime counts core cycles (CLINT mtimesel
++		 * resets to the core clock), but the device tree says 10 MHz, so
++		 * HZ=250 ticked every 40k cycles and CFS slices were ~7.5k cycles.
++		 * Declare a 1 GHz timebase so ticks, slices and timeouts have the
++		 * cycle spacing of a 1 GHz core (one tick = 4M cycles). Wall-clock
++		 * time inside the guest then runs slower than real time. */
++		riscv_timebase = 1000000000;
+ 		of_clk_init(NULL);
+ 	} else {
+ 		status = acpi_get_table(ACPI_SIG_RHCT, 0, (struct acpi_table_header **)&rhct);

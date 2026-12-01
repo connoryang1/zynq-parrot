@@ -7,6 +7,7 @@ for d in sys.argv[1:]:
     print(f"## {d}")
     cur = None; rows = {}; probes = {}; phases = {}
     for l in open(f"{d}/console.log", errors="ignore"):
+        if "MISSLOG" in l and "REPLAYFP_" in l: continue  # result line garbled by interleaved miss-log output
         m = re.search(r"REPLAYFP_CONFIG loops=(\d+).*fg_kib=(\d+) bg_kib=(\d+).*policy=(\S+)", l)
         if m:
             th = re.search(r"thrash_kib=(\d+)", l)
@@ -18,6 +19,8 @@ for d in sys.argv[1:]:
         m = re.search(r"REPLAYFP_PHASE (.*)", l)
         if m and cur:
             d_ = dict(kv.split("=", 1) for kv in m.group(1).split() if "=" in kv)
+            if "matched" not in d_ or "enabled" not in d_:  # line garbled by interleaved console output
+                continue
             n = int(d_["matched"].split("/")[0])
             if n:
                 ph = phases.setdefault((cur[0], cur[1], cur[2], d_["enabled"]), {"n": 0})
@@ -39,7 +42,7 @@ for d in sys.argv[1:]:
             print(f"  solo fg_kib={d_['fg_kib']} per_req={d_['per_req']}"); continue
         if m.group(1) == "PROBE":
             probes.setdefault(d_["lines"], []).append(d_); continue
-        if not cur: continue
+        if not cur or "enabled" not in d_ or "whole" not in d_: continue  # garbled line
         pol = cur[0] + ("+sym" if d_.get("sym") == "1" and "+sym" not in cur[0] else "")
         rows.setdefault((pol, cur[1], cur[2], cur[3], d_["enabled"]), []).append(d_)
     for (p, fk, bk, loops, on), rs in sorted(rows.items()):
