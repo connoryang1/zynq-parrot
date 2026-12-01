@@ -42,6 +42,16 @@ Breadth and repeat on r17 (session `board-r17-k43meas-b`): the 12/12 sym cell re
 | **code+data, sym+ks, 12/12** | **357.7k → 181.3k (1.97x)** | **2.26x** | **175.3k → 85.6k (2.05x)** | **124 / 176** |
 | **code+data, sym+ks, 8/8** | **327.6k → 175.7k (1.87x)** | **2.03x** | **159.7k → 82.6k (1.93x)** | 124 / 177 |
 
+**Kernel data slot at FUTEX_WAKE (k47, image r18, remapped 380-line table, session `board-r18-k47`, benchmark dyn30 `+kd`):** each ping-pong task's footprint config also builds a shared data slot (`kernel-0047-kernel-data-slot.diff`): both tasks' kernel stack top (2 KiB) and base line, their whole task_struct, mm head, and the measured run-queue lines (~196 lines). A task in replay mode replays it at FUTEX_WAKE entry, so the waker's wake syscall finds the objects its own thrash evicted.
+
+| config (same kernel, same session) | e2e cold → replay | net | fg_lat cold → replay | switch-in I / D misses (replay) |
+|---|---|---|---|---|
+| control: code+data, sym+ks, 12/12 | 358.2k → 188.0k (1.91x) | 2.16x | 174.4k → 90.3k (1.93x) | 131 / 188 |
+| **+ kernel data slot (+kd), 12/12** | **357.9k → 175.0k (2.04x)** | **2.37x** | **175.0k → 82.0k (2.13x)** | 130 / 135 |
+| + kernel data slot (+kd), 8/8 | 329.2k → 163.1k (2.02x) | 2.23x | 159.6k → 76.4k (2.09x) | 124 / 129 |
+
+A second session with a code table re-measured from this kernel's replay-off windows (`board-r18-k47f`; only 295 lines passed the 50% threshold over 12 windows, so I misses rose to 160) repeats the gain: +kd 1.89x vs +ks 1.82x at 12/12, switch-in D misses 133 vs 179. The kernel data slot removes ~50 D misses per switch-in and adds 4–7% end to end; with it the 12/12 cell closes ~63% of the cold-to-warm round gap (warm 69.5k) and ~65% of the fg_lat gap.
+
 With the in-session warm reference r18 closes ~61% of the cold-to-warm round gap and ~63% of the fg_lat gap at 12/12 (59% at 8/8), up from ~53% on r17. The larger table covers all ~380 kernel code lines that miss on the switch path, so replayed switch-in I misses fall from ~195 to ~124, close to the warm path's 83. The remaining gap is now mostly the ~176 D misses per switch-in. The 512-entry table costs +241 LUTs over r17 and no BRAM. No errant stores, freezes or oopses occurred in the session.
 
 Breadth and repeat on r18 (session `board-r18-fw380-b`): the 12/12 sym cell repeats at 358.3k → 185.0k (1.94x e2e, 2.21x net, 176.6k → 88.0k = 2.01x fg_lat); 4/4 sym gives 302.3k → 167.5k (1.80x, net 1.88x, fg_lat 1.84x); one-sided 12/64 without thrash gives 1.12x e2e, 1.32x net, 1.57x fg_lat (117.2k → 74.7k). The no-replay 4/4 control (on and off identical) reads 0.95x this session, so run-to-run noise is up to ~5%.

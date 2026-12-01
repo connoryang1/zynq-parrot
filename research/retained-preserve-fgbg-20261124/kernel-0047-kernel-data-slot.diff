@@ -1,0 +1,159 @@
+--- sys.c.k43b	2026-12-01 11:33:55.918097489 -0500
++++ linux-6.6/kernel/sys.c	2026-12-01 11:49:10.627740002 -0500
+@@ -80,6 +80,7 @@
+ #endif
+ 
+ #include "uid16.h"
++#include <linux/kallsyms.h>
+ 
+ #if defined(CONFIG_RISCV) && defined(CONFIG_64BIT) && defined(CONFIG_MMU)
+ #include <asm/asm-extable.h>
+@@ -2559,6 +2560,74 @@
+ 	return sizeof(mm->saved_auxv);
+ }
+ 
++/* k47: shared kernel-data slot. FUTEX_WAKE by a ping-pong task touches both
++ * tasks' kernel stacks (futex_q lives on the waiter's stack), both
++ * task_structs and the run queue, all evicted by the waker's turn. Slot 2
++ * holds those lines for the last two tasks that configured with
++ * PR_BP_REPLAY_FP_KDATA (offsets measured from miss-log windows,
++ * board-r18-k47d); it is replayed at FUTEX_WAKE entry by those tasks only. */
++pid_t bp_kd_pid[2];
++static unsigned long bp_kd_lines[2][96];
++static unsigned int bp_kd_n[2];
++
++static unsigned long bp_kd_va2pa(unsigned long va)
++{
++	return (is_vmalloc_addr((void *)va)
++		? page_to_phys(vmalloc_to_page((void *)va)) + offset_in_page(va)
++		: __pa(va)) & ~63UL;
++}
++
++static int bp_kd_build(struct task_struct *me)
++{
++	unsigned long st = (unsigned long)task_stack_page(me), *l, rq, entry, status, flags;
++	unsigned int n = 0, k, s, i, tot = 0;
++	unsigned long rqv = kallsyms_lookup_name("runqueues");
++
++	/* Replace the older record unless this task already holds one. */
++	s = bp_kd_pid[0] == me->pid ? 0 : bp_kd_pid[1] == me->pid ? 1 : (bp_kd_n[0] > bp_kd_n[1] ? 1 : 0);
++	if (bp_kd_pid[0] != me->pid && bp_kd_pid[1] != me->pid) {
++		/* oldest out: shift record 1 into 0, new goes to 1 */
++		memcpy(bp_kd_lines[0], bp_kd_lines[1], sizeof(bp_kd_lines[0]));
++		bp_kd_n[0] = bp_kd_n[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
++	}
++	l = bp_kd_lines[s];
++	l[n++] = bp_kd_va2pa(st);
++	for (k = 0; k < 32; k++)
++		l[n++] = bp_kd_va2pa(st + THREAD_SIZE - (k + 1) * 64);
++	for (k = 0; k * 64 < arch_task_struct_size + 64 && n < 92; k++)
++		l[n++] = __pa(((unsigned long)me & ~63UL) + k * 64);
++	for (k = 0; k < 4 && n < 96; k++)
++		l[n++] = __pa(((unsigned long)me->mm & ~63UL) + k * 64);
++	bp_kd_n[s] = n;
++	bp_kd_pid[s] = me->pid;
++
++	local_irq_save(flags);
++	asm volatile("csrr %0, 0x9c3" : "=r"(status) : : "memory");
++	if (status & (0xfUL | (7UL << 60))) {
++		local_irq_restore(flags);
++		return -EBUSY;
++	}
++#define BP_KD_PUT(pa) do { entry = (2UL << 45) | ((unsigned long)(tot >> 5) << 48) \
++		| ((unsigned long)(tot & 31) << 40) | (pa); \
++		asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory"); tot++; } while (0)
++	if (rqv) {
++		rq = __pa(rqv + per_cpu_offset(0)) & ~63UL;
++		for (k = 0; k < 0x240; k += 64)
++			BP_KD_PUT(rq + k);
++		for (k = 0x900; k < 0xdc0; k += 64)
++			BP_KD_PUT(rq + k);
++	}
++	for (s = 0; s < 2; s++)
++		for (i = 0; i < bp_kd_n[s] && tot < 256; i++)
++			BP_KD_PUT(bp_kd_lines[s][i]);
++#undef BP_KD_PUT
++	status = 2 | ((unsigned long)(tot & 63) << 2) | ((unsigned long)(tot >> 6) << 32) | (1UL << 63);
++	asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
++	local_irq_restore(flags);
++	pr_info("BPKD pid=%d lines=%u\n", me->pid, tot);
++	return 0;
++}
++
+ SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,
+ 		unsigned long, arg4, unsigned long, arg5)
+ {
+@@ -3150,6 +3219,7 @@
+ 		break;
+ 	}
+ 	case PR_BP_REPLAY_FOOTPRINT: {
++		/* see bp_kd_build() */
+ 		unsigned int slot = arg2, n = arg4, nk = 0, i, npages = 0;
+ 		unsigned long __user *uaddrs = (unsigned long __user *)arg3;
+ 		unsigned long *paddr = NULL, flags, status, kline[96];
+@@ -3160,7 +3230,7 @@
+ 			error = -EOPNOTSUPP;
+ 			break;
+ 		}
+-		if (slot >= 4 || (arg5 & ~(PR_BP_REPLAY_FP_KERNEL | PR_BP_REPLAY_FP_KSWITCH))) {
++		if (slot >= 2 || (arg5 & ~(PR_BP_REPLAY_FP_KERNEL | PR_BP_REPLAY_FP_KSWITCH | PR_BP_REPLAY_FP_KDATA))) {
+ 			error = -EINVAL;
+ 			break;
+ 		}
+@@ -3318,6 +3388,29 @@
+ 		local_irq_restore(flags);
+ 		me->thread.bp_replay_pages = pages;
+ 		me->thread.bp_replay_npages = npages;
++		if (arg5 & PR_BP_REPLAY_FP_KDATA)
++			bp_kd_build(me);
++		else if (bp_kd_pid[0] == me->pid || bp_kd_pid[1] == me->pid)
++			bp_kd_pid[bp_kd_pid[0] == me->pid ? 0 : 1] = 0;
++		{
++			/* k47 diagnostic: physical placement of the kernel objects on
++			 * the futex/switch path, to attribute miss-log D lines. */
++			unsigned long st = (unsigned long)task_stack_page(me), pa[4];
++			unsigned long rqv = kallsyms_lookup_name("runqueues");
++			unsigned long fd = kallsyms_lookup_name("__futex_data");
++			unsigned int k;
++
++			for (k = 0; k < 4; k++)
++				pa[k] = is_vmalloc_addr((void *)(st + k * PAGE_SIZE))
++					? page_to_phys(vmalloc_to_page((void *)(st + k * PAGE_SIZE)))
++					: __pa(st + k * PAGE_SIZE);
++			pr_info("BPOBJ pid=%d ts=%lx/%lx stk=%lx,%lx,%lx,%lx mm=%lx sig=%lx sh=%lx cred=%lx files=%lx rq=%lx fq=%lx/%lx\n",
++				me->pid, __pa(me), (unsigned long)arch_task_struct_size,
++				pa[0], pa[1], pa[2], pa[3], __pa(me->mm), __pa(me->signal),
++				__pa(me->sighand), __pa(me->cred), me->files ? __pa(me->files) : 0,
++				rqv ? __pa(rqv + per_cpu_offset(0)) : 0,
++				fd ? __pa(*(unsigned long *)fd) : 0, fd ? *(unsigned long *)(fd + 8) : 0);
++		}
+ 		WRITE_ONCE(me->thread.bp_preview_phys_mm, me->mm);
+ 		WRITE_ONCE(me->thread.bp_preview_replay_slot, slot);
+ 		WRITE_ONCE(me->thread.bp_preview_replay_state, 1);
+--- syscalls.c.k43b	2026-12-01 09:25:32.036360124 -0500
++++ linux-6.6/kernel/futex/syscalls.c	2026-12-01 11:49:10.627740002 -0500
+@@ -82,6 +82,8 @@
+ 	return ret;
+ }
+ 
++extern pid_t bp_kd_pid[2];
++
+ long do_futex(u32 __user *uaddr, int op, u32 val, ktime_t *timeout,
+ 		u32 __user *uaddr2, u32 val2, u32 val3)
+ {
+@@ -94,8 +96,14 @@
+ 	 * wake/wait syscall after its cache-evicting turn runs on prefetched
+ 	 * code; previously the table fired only at the partner's switch-in,
+ 	 * after the wake path had already missed. */
+-	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17)
++	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17) {
+ 		asm volatile("csrw 0x5c0, zero" ::: "memory");
++		/* k47: and the shared kernel-data slot (both tasks' stacks,
++		 * task_structs, run queue) on FUTEX_WAKE. */
++		if (cmd == FUTEX_WAKE && current->pid
++		    && (current->pid == READ_ONCE(bp_kd_pid[0]) || current->pid == READ_ONCE(bp_kd_pid[1])))
++			asm volatile("csrw 0x9c3, %0" : : "r"(2UL) : "memory");
++	}
+ #endif
+ 
+ 	if (!(op & FUTEX_PRIVATE_FLAG))

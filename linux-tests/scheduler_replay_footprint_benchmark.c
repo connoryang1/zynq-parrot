@@ -45,6 +45,7 @@
 #define PR_BP_REPLAY_FOOTPRINT 0x42505066
 #define PR_BP_REPLAY_FP_KERNEL 1UL
 #define PR_BP_REPLAY_FP_KSWITCH 2UL  /* kernel adds the whole switch path; n = user lines */
+#define PR_BP_REPLAY_FP_KDATA 4UL    /* k47: plus the shared kernel-data slot replayed at FUTEX_WAKE (+kd) */
 #define PR_BP_PREVIEW_REPLAY_STATUS 0x4250505d
 #define PR_BP_PREVIEW_REPLAY_TRIGGER 0x42505060
 #define PR_BP_PHASE 0x42505071  /* kernel switch-in phase stamps (k34) */
@@ -228,7 +229,7 @@ static int bg_child(void *arg)
 		unsigned bn = build_footprint(bl, bcap, s, &w);
 		unsigned btot = bn + (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
 		if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 1UL, (unsigned long)bl, (unsigned long)btot,
-			  (kernel_lines == 1 ? PR_BP_REPLAY_FP_KERNEL : kernel_lines == 2 ? PR_BP_REPLAY_FP_KSWITCH : 0UL)))
+			  (kernel_lines == 1 ? PR_BP_REPLAY_FP_KERNEL : kernel_lines == 2 ? PR_BP_REPLAY_FP_KSWITCH : kernel_lines == 3 ? (PR_BP_REPLAY_FP_KSWITCH | PR_BP_REPLAY_FP_KDATA) : 0UL)))
 			fail("bg replay footprint");
 		if (RPRCTL(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("bg replay mode");
 	}
@@ -312,7 +313,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	unsigned n_user = build_footprint(lines, cap, s, fp_decoy ? &decoy : &w);
 	unsigned total = n_user + (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
 	if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 0UL, (unsigned long)lines, (unsigned long)total,
-		  (kernel_lines == 1 ? PR_BP_REPLAY_FP_KERNEL : kernel_lines == 2 ? PR_BP_REPLAY_FP_KSWITCH : 0UL)))
+		  (kernel_lines == 1 ? PR_BP_REPLAY_FP_KERNEL : kernel_lines == 2 ? PR_BP_REPLAY_FP_KSWITCH : kernel_lines == 3 ? (PR_BP_REPLAY_FP_KSWITCH | PR_BP_REPLAY_FP_KDATA) : 0UL)))
 		fail("replay footprint");
 	if (RPRCTL(PR_BP_PREVIEW_ENABLE, (unsigned long)mode, 0UL, 0UL, 0UL)) fail("replay mode");
 	*fp_lines = total;
@@ -408,6 +409,7 @@ int main(int argc, char **argv)
 	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; icode_build(); }
 	if (plen > 4 && !strcmp(policy + plen - 4, "+sym")) { policy[plen - 4] = 0; sym = 1; plen -= 4; }
+	if (plen > 3 && !strcmp(policy + plen - 3, "+kd")) { policy[plen - 3] = 0; kernel_lines = 3; plen -= 3; }
 	if (plen > 3 && !strcmp(policy + plen - 3, "+ks")) { policy[plen - 3] = 0; kernel_lines = 2; plen -= 3; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+k")) { policy[plen - 2] = 0; kernel_lines = 1; }
 
@@ -615,7 +617,7 @@ int main(int argc, char **argv)
 	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
 	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s thrash_kib=%u fp_cap=%u decoy=%d\n",
-	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", thrash_kib, fp_cap, fp_decoy);
+	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 3 ? "+kd" : kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", thrash_kib, fp_cap, fp_decoy);
 	for (unsigned rep = 0; rep < repeats; ++rep) {
 		for (unsigned order = 0; order < 2; ++order) {
 			unsigned on = (rep + order) & 1;  /* ABBA-style alternation */
