@@ -496,3 +496,17 @@ At 8/8 data-only replay brings the whole round to within 6% of the warm referenc
 and the switch-in latency to the warm level. At 4/4 the request becomes warm but the background's
 tosw phase grows (+21k), cancelling the gain: same signature as the one-sided 12 KiB loss, being
 localized with the r13 miss log. No freeze in this session.
+
+## Board: one-sided vs ping-pong at equal sizes (k38, r10 image, dyn23, session board-k38-1v2)
+
+No thrash (the previous benchmark build). Per-round medians, cold → replay. `base+sym 12/1` runs identical code in on and off (no replay calls), so its 5% e2e / 7% switch difference is run-to-run noise.
+
+| cell (fg/bg KiB) | e2e | fg_lat (one switch-in) | work (fg+bg) | switch (whole - work) |
+|---|---|---|---|---|
+| one-sided dsdrain+ks 8/8 | 1.06x | 219k→172k 1.27x | 1.65x | 0.89x |
+| one-sided dsdrain+ks 12/12 | 1.00x | 267k→195k 1.37x | 1.36x | 0.82x |
+| ping-pong dsdrain+ks+sym 12/12 | 1.08x | 267k→221k 1.21x | 3.78x | 0.71x |
+| ping-pong dsdrain+ks+sym 8/8 (board-k38-pp) | 1.47x | 210k→139k 1.51x | 10.3x | 1.05x |
+| noise: base+sym 12/1 | 0.95x | 0.98x | 1.03x | 0.93x |
+
+At equal sizes, one switch-in improves 1.2-1.5x whether one or both sides replay. The earlier one-sided losses come from the 64 KiB outgoing process, not from being one-sided. The Linux switch path grows with the replayed footprint (12/12 ping-pong: +127k per round), absorbing most of the request savings; at 8/8 it does not. Without thrash these cells are not fully cold (8/8 fits in L1), so later cells use `+th256`.
