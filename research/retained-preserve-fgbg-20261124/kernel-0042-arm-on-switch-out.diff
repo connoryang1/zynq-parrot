@@ -1,0 +1,15 @@
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -5374,6 +5374,12 @@
+ 	riscv_bp_phase_leave(prev);
+ 	riscv_bp_preview_next(prev, next);
+ 	riscv_bp_replay_switch(next);
++	/* k42: a task leaving the CPU to another user address space is also
++	 * armed (not only on wakeup): a task preempted by the partner it just
++	 * woke never sleeps, so the wakeup arm missed ~1/3 of its returns.
++	 * Kernel threads and same-mm switches do not arm. */
++	if (next->mm && next->mm != prev->mm)
++		riscv_bp_replay_arm_late(prev);
+ 	/*
+ 	 * Kernel-managed retained-line capture (prctl PR_BP_RETAINED_OWNER).
+ 	 * Switching to the owner turns demand capture on for the rest of its
