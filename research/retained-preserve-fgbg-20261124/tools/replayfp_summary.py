@@ -50,14 +50,18 @@ for d in sys.argv[1:]:
         if on != "0" or (p, fk, bk, loops, "1") not in rows: continue
         def parts(rr):
             m = lambda k: st.median(int(r[k]) for r in rr) / loops
-            return m("whole"), m("fg_work") + m("bg_work"), m("whole") - m("fg_work") - m("bg_work")
+            return (m("whole"), m("fg_work") + m("bg_work"), m("whole") - m("fg_work") - m("bg_work"),
+                    m("whole") - m("bg_work"), m("fg_latency"))
         c, n = parts(rs), parts(rows[(p, fk, bk, loops, "1")])
         if not hdr:
-            print("  speedup cold/replay: e2e=whole round, work=fg+bg requests, switch=whole-work (Linux path)"); hdr = True
-        bad = [nm for nm, a, b in zip(("e2e", "work", "switch"), c, n) if b > a * 1.03]
+            print("  speedup cold/replay: e2e=whole round, work=fg+bg requests, switch=whole-work (Linux path),"
+                  " sw+in=whole-bg_work (both switches + incoming fg request), fg_lat=one switch-in + fg request"); hdr = True
+        bad = [nm for nm, a, b in zip(("e2e", "work", "switch", "sw+in", "fg_lat"), c, n) if b > a * 1.03]
         print(f"  {p:14} fg{fk:>3} bg{bk:>4}  e2e {c[0]/1e3:6.1f}k->{n[0]/1e3:6.1f}k {c[0]/n[0]:5.2f}x  "
               f"work {c[1]/1e3:6.1f}k->{n[1]/1e3:6.1f}k {c[1]/max(n[1],1):5.2f}x  "
-              f"switch {c[2]/1e3:6.1f}k->{n[2]/1e3:6.1f}k {c[2]/n[2]:5.2f}x"
+              f"switch {c[2]/1e3:6.1f}k->{n[2]/1e3:6.1f}k {c[2]/n[2]:5.2f}x  "
+              f"sw+in {c[3]/1e3:6.1f}k->{n[3]/1e3:6.1f}k {c[3]/n[3]:5.2f}x  "
+              f"fg_lat {c[4]/1e3:6.1f}k->{n[4]/1e3:6.1f}k {c[4]/n[4]:5.2f}x"
               + (f"  REGRESSION {','.join(bad)}" if bad else ""))
     if phases:
         print("  phases (matched rounds; cycles k / I / D / L2 misses per round): wake=bg futex wake, tosw=rest of bg turn to switch, sw=switch, ret=to fg user, work")
