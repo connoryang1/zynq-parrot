@@ -1,5 +1,20 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
+# Headline: Linux context-switch replay on the board (image r18, kernel k50, 2026-12-01)
+
+Two Linux processes ping-pong over a shared futex on the PYNQ-Z2 BlackParrot image r18 (512-entry kernel code table, 8 I-prefetch lanes; WNS +0.153 ns, 47,528 LUTs). Every turn thrashes L1 I, L1 D and L2 (`+th256`), so every post-switch hit comes from replay. Kernel k50 = k43 (code table fired at futex entry) + k47 (each task's kernel stack, task_struct, mm and the run queue replayed at FUTEX_WAKE) + k50 (`sched_clock` reads the cycle CSR instead of the trapping `time` CSR); code table measured from the same kernel, 375 lines including the OpenSBI lines (`k50-schedclk-fresh.nbf`); benchmark dyn32 (`sdrain+kd+sym+th256`). Session `board-r18-k50final` (repeat of `board-r18-k50`/`-f`):
+
+| cell | cold → replay (round) | e2e | fg_lat cold → replay | net |
+|---|---|---|---|---|
+| 12/12 KiB ping-pong (both replay) | 351.6k → 139.5k | 2.52x (2.37x vs the 330.8k no-replay control) | 172.9k → 63.4k (2.73x) | 3.16x |
+| 8/8 | 303.8k → 136.6k | 2.22x | 147.8k → 61.3k (2.41x) | 2.53x |
+| 4/4 | 285.1k → 131.8k | 2.16x | 138.4k → 58.6k (2.36x) | 2.31x |
+| 12/12 one-sided (only the foreground replays) | 335.3k → 230.0k | 1.46x | 163.8k → 118.1k (1.39x) | 1.56x |
+| no-replay control, 12/12 thrash | 330.8k → 331.7k | 1.00x | 1.00x | 1.00x |
+| warm target: 1/1 KiB, no thrash, no replay (off-run) | 56.8k | | 25.7k | |
+
+**Gap to warm.** Against the warm switch at the same footprint (~57k round: the warm switch path, as warm 12 KiB requests cost about the same as 1 KiB ones), replay closes ~70% of the round gap (taking the lower 330.8k cold) and ~72% of the fg_lat gap; replayed requests run at ~2k cycles (warm ~1k). Across the k50 sessions the 12/12 replay round is 139.5–142.6k. **What remains** (per-round phase counters): the waker's own futex-wake syscall, which runs right after its cache-thrashing turn (34–38k vs 10–12k warm, ~70 D misses left), and the switch-time drain that refills the incoming 12 KiB footprint from DRAM (~12k vs 1.5k). See Limitations below for these and for the open I-replay hazard (one oops in a rejected variant, k48), the per-build code table, the weaker one-sided case, and the run-to-run spread (the no-replay 1/1 control's on-run reads 0.83–0.96x of its off-run in recent sessions, so off-runs are used as the warm target).
+
 # Linux replay with a 1 GHz timebase (board, image r16, kernels k41–k44, 2026-12-01)
 
 **Supersedes the Linux numbers above for interpretation.** All earlier Linux board results (k31–k40) ran with timer ticks every 40k core cycles: `mtime` counts the 20 MHz core clock (CLINT `mtimesel` resets to the core clock) while the device tree declares 10 MHz. With caches thrashed a tick handler costs ~45k cycles, so ticks made up most of the measured "Linux switch path", and CFS slices were ~7.5k cycles. Kernel k41 declares a 1 GHz timebase, so tick (4M cycles) and slice spacing match a 1 GHz core; guest wall-clock time then runs ~50x slower than real time, which the cycle-based benchmark does not use.
