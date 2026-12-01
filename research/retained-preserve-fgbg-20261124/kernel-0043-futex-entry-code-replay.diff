@@ -1,0 +1,19 @@
+--- a/kernel/futex/syscalls.c
++++ b/kernel/futex/syscalls.c
+@@ -88,6 +88,16 @@
+ 	int cmd = op & FUTEX_CMD_MASK;
+ 	unsigned int flags = 0;
+ 
++#ifdef CONFIG_RISCV
++	/* k43: a mode-17 (code+data replay) task replays the shared kernel code
++	 * table (futex, wakeup, schedule, switch path) at futex entry, so the
++	 * wake/wait syscall after its cache-evicting turn runs on prefetched
++	 * code; previously the table fired only at the partner's switch-in,
++	 * after the wake path had already missed. */
++	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17)
++		asm volatile("csrw 0x5c0, zero" ::: "memory");
++#endif
++
+ 	if (!(op & FUTEX_PRIVATE_FLAG))
+ 		flags |= FLAGS_SHARED;
+ 
