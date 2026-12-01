@@ -1,0 +1,145 @@
+--- sys.c.k50	2026-12-01 15:59:51.722162740 -0500
++++ linux-6.6/kernel/sys.c	2026-12-01 16:00:04.214169571 -0500
+@@ -2577,30 +2577,12 @@
+ 		: __pa(va)) & ~63UL;
+ }
+ 
+-static int bp_kd_build(struct task_struct *me)
++static int bp_kd_write(pid_t who)
+ {
+-	unsigned long st = (unsigned long)task_stack_page(me), *l, rq, entry, status, flags;
+-	unsigned int n = 0, k, s, i, tot = 0;
++	unsigned long rq, entry, status, flags;
++	unsigned int k, s, i, tot = 0;
+ 	unsigned long rqv = kallsyms_lookup_name("runqueues");
+ 
+-	/* Replace the older record unless this task already holds one. */
+-	s = bp_kd_pid[0] == me->pid ? 0 : bp_kd_pid[1] == me->pid ? 1 : (bp_kd_n[0] > bp_kd_n[1] ? 1 : 0);
+-	if (bp_kd_pid[0] != me->pid && bp_kd_pid[1] != me->pid) {
+-		/* oldest out: shift record 1 into 0, new goes to 1 */
+-		memcpy(bp_kd_lines[0], bp_kd_lines[1], sizeof(bp_kd_lines[0]));
+-		bp_kd_n[0] = bp_kd_n[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
+-	}
+-	l = bp_kd_lines[s];
+-	l[n++] = bp_kd_va2pa(st);
+-	for (k = 0; k < 32; k++)
+-		l[n++] = bp_kd_va2pa(st + THREAD_SIZE - (k + 1) * 64);
+-	for (k = 0; k * 64 < arch_task_struct_size + 64 && n < 92; k++)
+-		l[n++] = __pa(((unsigned long)me & ~63UL) + k * 64);
+-	for (k = 0; k < 4 && n < 96; k++)
+-		l[n++] = __pa(((unsigned long)me->mm & ~63UL) + k * 64);
+-	bp_kd_n[s] = n;
+-	bp_kd_pid[s] = me->pid;
+-
+ 	local_irq_save(flags);
+ 	asm volatile("csrr %0, 0x9c3" : "=r"(status) : : "memory");
+ 	if (status & (0xfUL | (7UL << 60))) {
+@@ -2624,10 +2606,36 @@
+ 	status = 2 | ((unsigned long)(tot & 63) << 2) | ((unsigned long)(tot >> 6) << 32) | (1UL << 63);
+ 	asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
+ 	local_irq_restore(flags);
+-	pr_info("BPKD pid=%d lines=%u\n", me->pid, tot);
++	pr_info("BPKD pid=%d lines=%u\n", who, tot);
+ 	return 0;
+ }
+ 
++static int bp_kd_build(struct task_struct *me)
++{
++	unsigned long st = (unsigned long)task_stack_page(me), *l;
++	unsigned int n = 0, k, s;
++
++	/* Replace the older record unless this task already holds one. */
++	s = bp_kd_pid[0] == me->pid ? 0 : bp_kd_pid[1] == me->pid ? 1 : (bp_kd_n[0] > bp_kd_n[1] ? 1 : 0);
++	if (bp_kd_pid[0] != me->pid && bp_kd_pid[1] != me->pid) {
++		/* oldest out: shift record 1 into 0, new goes to 1 */
++		memcpy(bp_kd_lines[0], bp_kd_lines[1], sizeof(bp_kd_lines[0]));
++		bp_kd_n[0] = bp_kd_n[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
++	}
++	l = bp_kd_lines[s];
++	l[n++] = bp_kd_va2pa(st);
++	for (k = 0; k < 32; k++)
++		l[n++] = bp_kd_va2pa(st + THREAD_SIZE - (k + 1) * 64);
++	for (k = 0; k * 64 < arch_task_struct_size + 64 && n < 92; k++)
++		l[n++] = __pa(((unsigned long)me & ~63UL) + k * 64);
++	for (k = 0; k < 4 && n < 96; k++)
++		l[n++] = __pa(((unsigned long)me->mm & ~63UL) + k * 64);
++	bp_kd_n[s] = n;
++	bp_kd_pid[s] = me->pid;
++
++	return bp_kd_write(me->pid);
++}
++
+ SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,
+ 		unsigned long, arg4, unsigned long, arg5)
+ {
+@@ -3189,6 +3197,59 @@
+ replay_config_out:
+ 		break;
+ 	}
++	case PR_BP_FUTEX_HINT: {
++		/* k51: lines a shared-futex lookup touches for this address: the
++		 * page's struct page, its page-table entries, the VMA and the
++		 * backing file, mapping and inode. */
++		unsigned long ua = arg2 & ~3UL, *l, pa[24];
++		unsigned int r, k, np = 0;
++		struct vm_area_struct *vma;
++		struct page *pg;
++		pgd_t *pgd; p4d_t *p4d; pud_t *pud; pmd_t *pmd;
++
++		r = bp_kd_pid[0] == me->pid ? 0 : bp_kd_pid[1] == me->pid ? 1 : 2;
++		if (r == 2 || !me->mm) { error = -ENOENT; break; }
++		if (get_user_pages_fast(ua, 1, 0, &pg) != 1) { error = -EFAULT; break; }
++		pa[np++] = __pa(pg) & ~63UL;
++		pa[np++] = (__pa(pg) & ~63UL) + 64;
++		put_page(pg);
++		mmap_read_lock(me->mm);
++		pgd = pgd_offset(me->mm, ua);
++		pa[np++] = __pa(pgd) & ~63UL;
++		p4d = p4d_offset(pgd, ua); pud = pud_offset(p4d, ua);
++		if (!pud_none(*pud) && !pud_leaf(*pud)) {
++			pmd = pmd_offset(pud, ua);
++			pa[np++] = __pa(pmd) & ~63UL;
++			if (!pmd_none(*pmd) && !pmd_leaf(*pmd))
++				pa[np++] = __pa(pte_offset_kernel(pmd, ua)) & ~63UL;
++		}
++		vma = vma_lookup(me->mm, ua);
++		if (vma) {
++			for (k = 0; k < 3; k++)
++				pa[np++] = (__pa(vma) & ~63UL) + k * 64;
++			if (vma->vm_file) {
++				struct file *fl = vma->vm_file;
++
++				pa[np++] = __pa(fl) & ~63UL;
++				pa[np++] = (__pa(fl) & ~63UL) + 64;
++				if (fl->f_mapping) {
++					pa[np++] = __pa(fl->f_mapping) & ~63UL;
++					pa[np++] = (__pa(fl->f_mapping) & ~63UL) + 64;
++					if (fl->f_mapping->host)
++						for (k = 0; k < 4; k++)
++							pa[np++] = (__pa(fl->f_mapping->host) & ~63UL) + k * 64;
++				}
++			}
++		}
++		mmap_read_unlock(me->mm);
++		l = bp_kd_lines[r];
++		for (k = 0; k < np && bp_kd_n[r] < 96; k++)
++			l[bp_kd_n[r]++] = pa[k];
++		pr_info("BPFUT pid=%d page=%lx pgd=%lx vma=%lx n=%u\n", me->pid,
++			pa[0], pa[2], vma ? __pa(vma) : 0, np);
++		error = bp_kd_write(me->pid);
++		break;
++	}
+ 	case PR_BP_PHASE: {
+ 		unsigned int n = READ_ONCE(bp_phase_n), cnt;
+ 
+--- prctl.h.k50	2026-12-01 15:59:51.722162740 -0500
++++ linux-6.6/include/uapi/linux/prctl.h	2026-12-01 15:59:51.746162752 -0500
+@@ -370,6 +370,8 @@
+ /* arg2 = 0: track the caller's switch-in phases and reset the ring;
+  * arg2 = user buffer, arg3 = max records: copy and stop tracking; returns count. */
+ #define PR_BP_PHASE			0x42505071
++/* k51: arg2 = the caller's futex word; its lookup objects join the kernel-data slot. */
++#define PR_BP_FUTEX_HINT		0x42505072
+ # define PR_BP_REPLAY_FP_KERNEL		(1UL << 0)
+ /* Whole switch path: stack, task/thread, mm, page tables; n = user lines. */
+ # define PR_BP_REPLAY_FP_KSWITCH	(1UL << 1)
