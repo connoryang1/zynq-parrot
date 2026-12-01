@@ -4,13 +4,13 @@ code lines that miss in the switch path (phases wake, tosw, sw, ret) of
 replay-off windows, kept if they miss in at least --min of the windows,
 ordered by mean position in the path, capped at the table size (256).
 The session must have run the same kernel binary the table is built for.
-Usage: gen_measured_prefix.py <session-dir> <System.map> <out.h> [limit=256] [min=0.5]"""
+Usage: gen_measured_prefix.py <session-dir> <System.map> <out.h> [limit=256] [min=0.2]"""
 import sys, collections
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 import misslog_analyze as M
 sess, mapf, out = sys.argv[1:4]
 limit = int(sys.argv[4]) if len(sys.argv) > 4 else 256
-mn = float(sys.argv[5]) if len(sys.argv) > 5 else 0.5
+mn = float(sys.argv[5]) if len(sys.argv) > 5 else 0.2
 syms, keys = M.load_map(mapf)
 cnt, pos, nwin = collections.Counter(), collections.defaultdict(list), 0
 for cfg, on, ent in M.parse(sess):

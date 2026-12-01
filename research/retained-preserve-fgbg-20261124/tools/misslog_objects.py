@@ -1,7 +1,7 @@
-"""Attribute miss-log D lines (phases bgturn/wake) of each window to kernel objects printed by k47d (BPOBJ lines)."""
+"""Usage: misslog_objects.py <session> ["<fg_kib> <policy>"]. Attribute miss-log D lines (phases bgturn/wake) of each window to kernel objects printed by k47d (BPOBJ lines)."""
 import sys, re, collections
 sys.path.insert(0, 'tools'); import misslog_analyze as M
-sess=sys.argv[1]; objs={}; cur=None; pend=[]; out=collections.defaultdict(list)
+sess=sys.argv[1]; keep=True; objs={}; cur=None; pend=[]; out=collections.defaultdict(list)
 def ranges(o):
     r=[]; ts,tsz=o['ts']
     r.append(('ts_head1k',ts,ts+1024)); r.append(('ts_rest',ts+1024,ts+tsz))
@@ -14,13 +14,13 @@ for l in open(f"{sess}/console.log", errors="ignore"):
     if m:
         g=[int(x,16) for x in m.groups()[1:]]
         objs[int(m.group(1))]=dict(ts=(g[0],g[1]),stk=g[2:6],mm=g[6],sig=g[7],sh=g[8],cred=g[9],files=g[10],rq=g[11],fq=(g[12],g[13])); continue
-    m=re.search(r"REPLAYFP_CONFIG .*fg_kib=(\d+)", l)
-    if m: pend=[]; continue
+    m=re.search(r"REPLAYFP_CONFIG .*fg_kib=(\d+) .*policy=(\S+)", l)
+    if m: pend=[]; keep=(len(sys.argv)<3 or (m.group(1)+' '+m.group(2))==sys.argv[2]); continue
     m=re.search(r"MISSLOG ([0-9a-f]{5}) ([0-9a-f]{16})", l)
     if m: pend.append(int(m.group(2),16)); continue
     m=re.search(r"REPLAYFP_RESULT .*enabled=(\d)", l)
     if m:
-        if pend: out[int(m.group(1))].append((M.split(pend), dict(objs)))
+        if pend and keep: out[int(m.group(1))].append((M.split(pend), dict(objs)))
         pend=[]
 for on, ws in sorted(out.items()):
     for ph in ('bgturn','wake','tosw','ret'):
