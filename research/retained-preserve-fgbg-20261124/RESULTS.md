@@ -1,5 +1,36 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
+# Linux replay with a 1 GHz timebase (board, image r16, kernels k41–k44, 2026-12-01)
+
+**Supersedes the Linux numbers above for interpretation.** All earlier Linux board results (k31–k40) ran with timer ticks every 40k core cycles: `mtime` counts the 20 MHz core clock (CLINT `mtimesel` resets to the core clock) while the device tree declares 10 MHz. With caches thrashed a tick handler costs ~45k cycles, so ticks made up most of the measured "Linux switch path", and CFS slices were ~7.5k cycles. Kernel k41 declares a 1 GHz timebase, so tick (4M cycles) and slice spacing match a 1 GHz core; guest wall-clock time then runs ~50x slower than real time, which the cycle-based benchmark does not use.
+
+Setup: image r16 (FPGA `6ad817b3d`, BP `e75e581c1`-line RTL with 2 I-prefetch lanes and the miss log, WNS +0.015 ns), benchmark dyn29, 48 rounds × 4 repeats per cell, ABBA on/off, every turn thrashes L1 I/D and L2 (`+th256`: 256 KiB data + 64 KiB code, timed and subtracted). `sym` = both processes replay their own footprint; `ks` = the task's kernel switch lines (stack top, task_struct, thread, mm, page tables) are added to its data slot. Metrics: e2e = whole round; net = whole minus the cold background request; fg_lat = from the background's yield to the end of the foreground request.
+
+| config (12/12 KiB unless noted) | kernel / table | e2e cold → replay | net | fg_lat cold → replay | session |
+|---|---|---|---|---|---|
+| warm reference: 1/1 KiB, no thrash | k42 | 80.7k | — | 37.6k | `board-r16-k42-warm` |
+| data only, sym+ks | k41 (wakeup arm) | 360.5k → 306.4k (1.18x) | 1.20x | 177.4k → 149.0k (1.19x) | `board-r16-k41` |
+| data only, sym+ks | k42 (arm on switch-out) | 364.0k → 276.8k (1.32x) | 1.37x | 176.0k → 134.1k (1.31x) | `board-r16-k42` |
+| data only, one-sided | k42 | 372.4k → 327.9k (1.14x) | 1.16x | 180.4k → 139.2k (1.30x) | `board-r16-k42` |
+| code+data, sym+ks | k43 + 221-line static table | 367.1k → 260.0k (1.41x) | 1.49x | 179.5k → 124.7k (1.44x) | `board-r16-k43fw` |
+| **code+data, sym+ks** | **k43 + 256-line measured table** | **362.6k → 219.5k (1.65x)** | **1.81x** | **177.0k → 104.7k (1.69x)** | `board-r16-k43meas` |
+| **code+data, sym+ks, 8/8** | **k43 + measured table** | **333.3k → 218.3k (1.53x)** | **1.61x** | **161.2k → 104.9k (1.54x)** | `board-r16-k43meas` |
+| code+data, one-sided+ks | k43 + measured table | 358.2k → 287.8k (1.24x) | 1.29x | 174.0k → 133.4k (1.30x) | `board-r16-k43meas` |
+| code+data, sym+ks + own kernel lines at FUTEX_WAKE | k44 (remapped table) | 356.4k → 227.0k (1.57x) | 1.70x | 171.9k → 108.0k (1.59x) | `board-r16-k44` (not adopted) |
+
+Against the warm reference (~81k per 12/12 round with a 1 KiB working set, ~38.6k fg_lat), the best configuration closes about 51% of the cold-to-warm round gap and 52% of the fg_lat gap (data-only k42: 31%).
+
+What changed, in order: (1) the 1 GHz timebase removed tick noise; (2) k42 arms replay when a task leaves the CPU to another user address space, not only at wakeup — a foreground preempted by the partner it just woke never sleeps, so ~1/3 of its returns were not replayed; with k42 every return replays (hooks 48/48) and the foreground request is warm (2.1k cycles and 3–4 D misses; solo 986 cycles); (3) the firmware kernel code table was stale (16 lines recorded on an older kernel) since k34, so code replay had been effectively off; regenerated tables fix this, and k43 also fires the table at futex entry so the outgoing task's wake syscall runs on prefetched code.
+
+## Limitations (1 GHz-timebase results)
+
+- **Remaining gap is the cold kernel path.** Per switch-in about 235 kernel I misses (the measured table holds 256 of the ~380 code lines that miss) and ~180 D misses remain; ~118 of the D misses are kernel heap lines in the wake syscall (task structs, stack, run queue, futex hash, page tables). Replaying the task's own kernel lines at FUTEX_WAKE (k44) removed only ~16 of them and cost ~30 more I misses, so it is not adopted.
+- **The code table is per kernel build.** It is measured from miss-log windows of the same kernel binary (`tools/gen_measured_prefix.py`) and moved to a rebuilt kernel by symbol+offset (`tools/remap_prefix.py`), which loses some accuracy.
+- **One-sided replay gains less (1.24x e2e)**, because the code table fires at futex entry only for tasks in replay mode; the unconfigured partner's wake syscall stays cold.
+- **2 I-prefetch lanes.** r16 is a diagnostic image with 2 instead of 8 I lanes; the lean r17 image (8 lanes) is the measurement target.
+- **I-replay hazard.** Earlier kernels saw freezes and errant guest stores only in I-code-replay modes. None recurred in the five k41–k44 sessions (all PASS), but the cause is not identified, so the hazard is not claimed fixed.
+- **Thrash scale.** The thrash (256 KiB + 64 KiB code per turn) is sized for the FPGA's 128 KiB equal-area L2; a realistic ASIC-cost baseline would allow a smaller thrash.
+
 # Address replay under Linux on the PYNQ-Z2 (board, 2026-11-29)
 
 Two Linux processes ping-pong over futexes on the replay image: a 12 KiB foreground scan, and a 256 KiB background scan that thrashes L1 I, L1 D and the 16 KiB L2. `fg_lat` runs from the background's yield to the end of the foreground request; `fg_work` is the request body alone. Benchmark `linux-tests/scheduler_replay_footprint_benchmark.c`; kernel k33 (replay modes 10/16/17/18, kernel switch lines); per-round medians, board only.
