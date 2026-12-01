@@ -1,0 +1,59 @@
+--- a/arch/riscv/include/asm/processor.h
++++ b/arch/riscv/include/asm/processor.h
+@@ -92,6 +92,7 @@
+ 	unsigned char bp_preview_phys_mode;
+ 	unsigned char bp_preview_replay_slot;
+ 	unsigned char bp_preview_replay_state;
++	unsigned char bp_replay_kslot;	/* k44: 1 + D slot holding only this task's kernel lines, 0 = none */
+ 	/* PR_BP_REPLAY_FOOTPRINT: pinned user pages backing the slot entries. */
+ 	struct page **bp_replay_pages;
+ 	unsigned int bp_replay_npages;
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -3315,6 +3315,25 @@
+ 		status = slot | ((unsigned long)(n & 63) << 2)
+ 			 | ((unsigned long)(n >> 6) << 32) | (1UL << 63);
+ 		asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
++		/* k44: also load the kernel lines alone into slot + 2, replayed
++		 * at this task's futex entry (its own wake/wait syscall runs
++		 * on its stack, task_struct, mm and page tables). */
++		me->thread.bp_replay_kslot = 0;
++		if ((arg5 & PR_BP_REPLAY_FP_KSWITCH) && slot < 2 && nk) {
++			unsigned int ks = slot + 2;
++
++			for (i = 0; i < nk; i++) {
++				unsigned long entry = ((unsigned long)ks << 45)
++					| ((unsigned long)(i >> 5) << 48)
++					| ((unsigned long)(i & 31) << 40) | paddr[i];
++
++				asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory");
++			}
++			status = ks | ((unsigned long)(nk & 63) << 2)
++				 | ((unsigned long)(nk >> 6) << 32) | (1UL << 63);
++			asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
++			me->thread.bp_replay_kslot = ks + 1;
++		}
+ 		local_irq_restore(flags);
+ 		me->thread.bp_replay_pages = pages;
+ 		me->thread.bp_replay_npages = npages;
+--- a/kernel/futex/syscalls.c
++++ b/kernel/futex/syscalls.c
+@@ -94,8 +94,17 @@
+ 	 * wake/wait syscall after its cache-evicting turn runs on prefetched
+ 	 * code; previously the table fired only at the partner's switch-in,
+ 	 * after the wake path had already missed. */
+-	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17)
++	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17) {
++		unsigned char ks = READ_ONCE(current->thread.bp_replay_kslot);
++
+ 		asm volatile("csrw 0x5c0, zero" ::: "memory");
++		/* k44: and, on FUTEX_WAKE only (the D engine is idle then; the
++		 * wait call is followed at once by the switch-in replay), the
++		 * task's own kernel lines (data slot 2/3). */
++		if (ks && cmd == FUTEX_WAKE
++		    && READ_ONCE(current->thread.bp_preview_phys_mm) == current->mm)
++			asm volatile("csrw 0x9c3, %0" : : "r"((unsigned long)(ks - 1)) : "memory");
++	}
+ #endif
+ 
+ 	if (!(op & FUTEX_PRIVATE_FLAG))
