@@ -42,6 +42,23 @@ for d in sys.argv[1:]:
         if "lat_denied" in rs[0]:
             s += "  denied/round fg %.0f bg %.0f sticky %s" % (med("lat_denied"), med("bglat_denied"), max(int(r["sticky"]) for r in rs))
         print(s)
+    # Speedup per cell, cold (on=0) vs replay (on=1): e2e whole round, the two requests' own
+    # work, and the switch overhead = whole - fg_work - bg_work (Linux path both ways). A part
+    # that got >3% slower is flagged so a regression hidden behind a faster total is visible.
+    hdr = False
+    for (p, fk, bk, loops, on), rs in sorted(rows.items()):
+        if on != "0" or (p, fk, bk, loops, "1") not in rows: continue
+        def parts(rr):
+            m = lambda k: st.median(int(r[k]) for r in rr) / loops
+            return m("whole"), m("fg_work") + m("bg_work"), m("whole") - m("fg_work") - m("bg_work")
+        c, n = parts(rs), parts(rows[(p, fk, bk, loops, "1")])
+        if not hdr:
+            print("  speedup cold/replay: e2e=whole round, work=fg+bg requests, switch=whole-work (Linux path)"); hdr = True
+        bad = [nm for nm, a, b in zip(("e2e", "work", "switch"), c, n) if b > a * 1.03]
+        print(f"  {p:14} fg{fk:>3} bg{bk:>4}  e2e {c[0]/1e3:6.1f}k->{n[0]/1e3:6.1f}k {c[0]/n[0]:5.2f}x  "
+              f"work {c[1]/1e3:6.1f}k->{n[1]/1e3:6.1f}k {c[1]/max(n[1],1):5.2f}x  "
+              f"switch {c[2]/1e3:6.1f}k->{n[2]/1e3:6.1f}k {c[2]/n[2]:5.2f}x"
+              + (f"  REGRESSION {','.join(bad)}" if bad else ""))
     if phases:
         print("  phases (matched rounds; cycles k / I / D / L2 misses per round): wake=bg futex wake, tosw=rest of bg turn to switch, sw=switch, ret=to fg user, work")
     for (p, fk, bk, on), ph in sorted(phases.items()):
