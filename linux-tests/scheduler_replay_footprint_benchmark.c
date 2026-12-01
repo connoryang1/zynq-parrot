@@ -139,6 +139,8 @@ struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct
  * a switch: any hit after the switch comes from replay. Thrash cycles are
  * timed outside the request and reported as thrash= (whole includes them). */
 static unsigned thrash_kib;
+/* "+fp<N>": cap the registered footprint at N lines (isolation: mode on, little to replay). */
+static unsigned fp_cap;
 static void (*icode_sled)(void);
 static volatile uint64_t *thrash_buf(void)
 {
@@ -215,6 +217,7 @@ static int bg_child(void *arg)
 		/* Symmetric: the background replays its own footprint (slot 1). */
 		unsigned long bl[FP_MAX_LINES];
 		unsigned bcap = FP_MAX_LINES - (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
+		if (fp_cap && fp_cap < bcap) bcap = fp_cap;
 		unsigned bn = build_footprint(bl, bcap, s, &w);
 		unsigned btot = bn + (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
 		if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 1UL, (unsigned long)bl, (unsigned long)btot,
@@ -289,6 +292,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	volatile uint64_t *thb = thrash_kib ? thrash_buf() : NULL;
 	unsigned long lines[FP_MAX_LINES];
 	unsigned cap = FP_MAX_LINES - (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
+	if (fp_cap && fp_cap < cap) cap = fp_cap;
 	unsigned n_user = build_footprint(lines, cap, s, &w);
 	unsigned total = n_user + (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
 	if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 0UL, (unsigned long)lines, (unsigned long)total,
@@ -376,6 +380,7 @@ int main(int argc, char **argv)
 	strcpy(policy, argv[8]);
 	int kernel_lines = 0, sym = 0;
 	size_t plen = strlen(policy);
+	{ char *t = strstr(policy, "+fp"); if (t) { fp_cap = strtoul(t + 3, 0, 0); memmove(t, t + 3 + strspn(t + 3, "0123456789"), strlen(t + 3 + strspn(t + 3, "0123456789")) + 1); plen = strlen(policy); } }
 	{ char *t = strstr(policy, "+th"); if (t) { thrash_kib = strtoul(t + 3, 0, 0); *t = 0; plen = strlen(policy); icode_build(); } }
 	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; icode_build(); }
@@ -586,8 +591,8 @@ int main(int argc, char **argv)
 	else if (!strcmp(policy, "dsdrain")) mode = 20; /* as sdrain, data slot only */
 	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
-	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s thrash_kib=%u\n",
-	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", thrash_kib);
+	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s thrash_kib=%u fp_cap=%u\n",
+	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", thrash_kib, fp_cap);
 	for (unsigned rep = 0; rep < repeats; ++rep) {
 		for (unsigned order = 0; order < 2; ++order) {
 			unsigned on = (rep + order) & 1;  /* ABBA-style alternation */

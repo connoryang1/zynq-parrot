@@ -10,7 +10,9 @@ for d in sys.argv[1:]:
         m = re.search(r"REPLAYFP_CONFIG loops=(\d+).*fg_kib=(\d+) bg_kib=(\d+).*policy=(\S+)", l)
         if m:
             th = re.search(r"thrash_kib=(\d+)", l)
-            pol = m.group(4) + (f"+th{th.group(1)}" if th and th.group(1) != "0" else "")
+            fpc = re.search(r"fp_cap=(\d+)", l)
+            pol = m.group(4) + (f"+th{th.group(1)}" if th and th.group(1) != "0" else "") \
+                + (f"+fp{fpc.group(1)}" if fpc and fpc.group(1) != "0" else "")
             cur = (pol, m.group(2), m.group(3), int(m.group(1))); continue
         m = re.search(r"REPLAYFP_PHASE (.*)", l)
         if m and cur:
