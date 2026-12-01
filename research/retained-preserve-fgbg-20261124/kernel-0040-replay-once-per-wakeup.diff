@@ -1,0 +1,46 @@
+--- kernel/sched/core.c	2026-11-30 21:54:31.189062644 -0500
++++ kernel/sched/core.c	2026-11-30 21:54:31.245061126 -0500
+@@ -4376,7 +4376,9 @@
+ 		if (bp_preview_mode == 9 || bp_preview_mode == 10
+ 		    || bp_preview_mode == 12)
+ 			riscv_bp_replay_wakeup(p);
+-		if (bp_preview_mode == 11)
++		if (bp_preview_mode == 11 || bp_preview_mode == 16
++		    || bp_preview_mode == 17 || bp_preview_mode == 19
++		    || bp_preview_mode == 20)
+ 			riscv_bp_replay_arm_late(p);
+ 		asm volatile("csrr %0, 0xcc0" : "=r"(bp_preview_end)
+ 			     : : "memory");
+--- arch/riscv/include/asm/switch_to.h	2026-11-30 21:54:31.197062427 -0500
++++ arch/riscv/include/asm/switch_to.h	2026-11-30 21:54:31.241061235 -0500
+@@ -282,12 +282,17 @@
+ {
+ 	unsigned char m = READ_ONCE(next->thread.bp_preview_phys_mode);
+ 
+-	/* Modes 19/20: as 16/17 but data slot only (no kernel code prefix). */
++	/* Modes 19/20: as 16/17 but data slot only (no kernel code prefix).
++	 * Only the first switch-in after a wakeup replays (state 2, armed in
++	 * try_to_wake_up): a preempted task switched back in has not been away
++	 * long, and replaying on every switch-in fired 2.5-3.7 full replays plus
++	 * drains per handoff on the board (k39, board-k38-hooks). */
+ 	if ((m != 16 && m != 17 && m != 19 && m != 20)
+-	    || READ_ONCE(next->thread.bp_preview_replay_state) != 1
++	    || READ_ONCE(next->thread.bp_preview_replay_state) != 2
+ 	    || READ_ONCE(next->thread.bp_preview_phys_mm) != next->mm
+ 	    || !next->mm)
+ 		return;
++	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
+ 	if (m == 16 || m == 17)
+ 		asm volatile("csrw 0x5c0, zero" ::: "memory");
+ 	asm volatile("csrw 0x9c3, %0"
+@@ -302,7 +307,9 @@
+  */
+ static __always_inline void riscv_bp_replay_arm_late(struct task_struct *task)
+ {
+-	if (READ_ONCE(task->thread.bp_preview_phys_mode) != 11
++	unsigned char m = READ_ONCE(task->thread.bp_preview_phys_mode);
++
++	if ((m != 11 && m != 16 && m != 17 && m != 19 && m != 20)
+ 	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
+ 	    || !task->mm)
