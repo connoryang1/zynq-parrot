@@ -31,6 +31,19 @@ Setup: image r16 (FPGA `6ad817b3d`, BP `e75e581c1`-line RTL with 2 I-prefetch la
 
 Breadth and repeat on r17 (session `board-r17-k43meas-b`): the 12/12 sym cell repeats at 356.4k → 203.1k (1.76x e2e, 1.95x net, 1.80x fg_lat); 4/4 sym gives 301.1k → 194.7k (1.55x, net 1.59x, fg_lat 1.58x); one-sided 12/64 without thrash gives 1.12x e2e, 1.33x net, 1.52x fg_lat (114.3k → 75.2k). A no-replay control whose on and off runs are identical (4/4, no thrash) differs by 3% (0.97x), which bounds run-to-run noise.
 
+**Image r18 (FPGA `95847431d`, BP `c47d3b227`: r17 plus a 512-entry kernel code table, WNS +0.153 ns, 47,528 LUTs, 74 BRAM), k43 + 380-line measured table (`k43-fw380-ipx512.nbf`), session `board-r18-fw380`:**
+
+| config | e2e cold → replay | net | fg_lat cold → replay | switch-in I / D misses (replay) |
+|---|---|---|---|---|
+| warm reference: 1/1 KiB, no thrash | 69.5k | — | 32.5k | 83 / 14 |
+| no replay (base control), 12/12 | 358.8k → 357.2k (1.00x) | 1.01x | 0.99x | 404 / 396 |
+| data only, sym+ks, 12/12 | 357.7k → 276.7k (1.29x) | 1.35x | 175.1k → 134.1k (1.31x) | 405 / 179 |
+| code+data, one-sided+ks, 12/12 | 358.3k → 263.9k (1.36x) | 1.43x | 173.7k → 131.2k (1.32x) | 379 / 182 |
+| **code+data, sym+ks, 12/12** | **357.7k → 181.3k (1.97x)** | **2.26x** | **175.3k → 85.6k (2.05x)** | **124 / 176** |
+| **code+data, sym+ks, 8/8** | **327.6k → 175.7k (1.87x)** | **2.03x** | **159.7k → 82.6k (1.93x)** | 124 / 177 |
+
+With the in-session warm reference r18 closes ~61% of the cold-to-warm round gap and ~63% of the fg_lat gap at 12/12 (59% at 8/8), up from ~53% on r17. The larger table covers all ~380 kernel code lines that miss on the switch path, so replayed switch-in I misses fall from ~195 to ~124, close to the warm path's 83. The remaining gap is now mostly the ~176 D misses per switch-in. The 512-entry table costs +241 LUTs over r17 and no BRAM. No errant stores, freezes or oopses occurred in the session.
+
 With r17's warm reference this closes ~53% of the cold-to-warm round gap and ~54% of the fg_lat gap at 12/12 (51% at 8/8). Moving from 2 to 8 I-prefetch lanes cut the replayed switch-in I misses from ~235 to ~195.
 
 Against the warm reference (~81k per 12/12 round with a 1 KiB working set, ~38.6k fg_lat), the best configuration closes about 51% of the cold-to-warm round gap and 52% of the fg_lat gap (data-only k42: 31%).
@@ -39,10 +52,10 @@ What changed, in order: (1) the 1 GHz timebase removed tick noise; (2) k42 arms 
 
 ## Limitations (1 GHz-timebase results)
 
-- **Remaining gap is the cold kernel path.** Per switch-in about 235 kernel I misses (the measured table holds 256 of the ~380 code lines that miss) and ~180 D misses remain; ~118 of the D misses are kernel heap lines in the wake syscall (task structs, stack, run queue, futex hash, page tables). Replaying the task's own kernel lines at FUTEX_WAKE (k44) removed only ~16 of them and cost ~30 more I misses, so it is not adopted.
+- **Remaining gap is the cold kernel path.** On r18 per switch-in about 124 I misses (warm: 83) and ~176 D misses (warm: 14) remain, so data is now the main gap (on 256-entry images the table holds only 256 of the ~380 code lines that miss, leaving ~195 I misses); ~118 of the D misses are kernel heap lines in the wake syscall (task structs, stack, run queue, futex hash, page tables). Replaying the task's own kernel lines at FUTEX_WAKE (k44) removed only ~16 of them and cost ~30 more I misses, so it is not adopted.
 - **The code table is per kernel build.** It is measured from miss-log windows of the same kernel binary (`tools/gen_measured_prefix.py`) and moved to a rebuilt kernel by symbol+offset (`tools/remap_prefix.py`), which loses some accuracy.
-- **One-sided replay gains less (1.24x e2e)**, because the code table fires at futex entry only for tasks in replay mode; the unconfigured partner's wake syscall stays cold.
-- **Lanes.** r16 is a diagnostic image with 2 I lanes; r17 (8 lanes) is the measurement image and gives the best numbers (table above).
+- **One-sided replay gains less (1.24x e2e on r16, 1.36x on r18)**, because the code table fires at futex entry only for tasks in replay mode; the unconfigured partner's wake syscall stays cold.
+- **Images.** r16 is a diagnostic image with 2 I lanes; r17 has 8 lanes; r18 adds the 512-entry code table and is the measurement image (best numbers, table above).
 - **I-replay hazard.** Earlier kernels saw freezes and errant guest stores only in I-code-replay modes. None recurred in the five k41–k44 sessions (all PASS), but the cause is not identified, so the hazard is not claimed fixed.
 - **Thrash scale.** The thrash (256 KiB + 64 KiB code per turn) is sized for the FPGA's 128 KiB equal-area L2; a realistic ASIC-cost baseline would allow a smaller thrash.
 
