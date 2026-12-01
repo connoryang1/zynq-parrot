@@ -97,7 +97,7 @@ DEFINES += $(BP_REPLAY_RTL_DEFINES)
 
 # Accepted physical-demand-miss history, separate from retained payload and
 # ordinary cache geometry. Keep existing traced images as the default.
-BP_CACHE_MISS_TRACE ?= 0
+BP_CACHE_MISS_TRACE ?= 1
 ifneq ($(words $(BP_CACHE_MISS_TRACE)),1)
 $(error BP_CACHE_MISS_TRACE must be exactly 0 or 1)
 endif
