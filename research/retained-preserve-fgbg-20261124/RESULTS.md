@@ -29,6 +29,8 @@ Setup: image r16 (FPGA `6ad817b3d`, BP `e75e581c1`-line RTL with 2 I-prefetch la
 | **code+data, sym+ks, 12/12** | **357.7k → 207.2k (1.73x)** | **1.91x** | **175.2k → 99.0k (1.77x)** | 195 / 179 |
 | **code+data, sym+ks, 8/8** | **327.7k → 198.3k (1.65x)** | **1.76x** | **161.2k → 94.8k (1.70x)** | 192 / 176 |
 
+Breadth and repeat on r17 (session `board-r17-k43meas-b`): the 12/12 sym cell repeats at 356.4k → 203.1k (1.76x e2e, 1.95x net, 1.80x fg_lat); 4/4 sym gives 301.1k → 194.7k (1.55x, net 1.59x, fg_lat 1.58x); one-sided 12/64 without thrash gives 1.12x e2e, 1.33x net, 1.52x fg_lat (114.3k → 75.2k). A no-replay control whose on and off runs are identical (4/4, no thrash) differs by 3% (0.97x), which bounds run-to-run noise.
+
 With r17's warm reference this closes ~53% of the cold-to-warm round gap and ~54% of the fg_lat gap at 12/12 (51% at 8/8). Moving from 2 to 8 I-prefetch lanes cut the replayed switch-in I misses from ~235 to ~195.
 
 Against the warm reference (~81k per 12/12 round with a 1 KiB working set, ~38.6k fg_lat), the best configuration closes about 51% of the cold-to-warm round gap and 52% of the fg_lat gap (data-only k42: 31%).
