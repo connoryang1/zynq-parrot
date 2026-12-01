@@ -1,0 +1,86 @@
+--- core.c.k43	2026-12-01 09:25:32.032360173 -0500
++++ linux-6.6/kernel/sched/core.c	2026-12-01 09:25:32.056359879 -0500
+@@ -4380,6 +4380,8 @@
+ 		    || bp_preview_mode == 17 || bp_preview_mode == 19
+ 		    || bp_preview_mode == 20)
+ 			riscv_bp_replay_arm_late(p);
++		if (bp_preview_mode == 18)
++			riscv_bp_replay_wake18(p);
+ 		asm volatile("csrr %0, 0xcc0" : "=r"(bp_preview_end)
+ 			     : : "memory");
+ 		WRITE_ONCE(p->thread.bp_preview_last_hook_cycles,
+--- switch_to.h.k43	2026-12-01 09:25:32.032360173 -0500
++++ linux-6.6/arch/riscv/include/asm/switch_to.h	2026-12-01 09:25:32.060359830 -0500
+@@ -273,6 +273,29 @@
+ 		   READ_ONCE(task->thread.bp_preview_hook_count) + 1);
+ }
+ 
++/* k46, mode 18: the woken task's data slot is triggered at its wakeup, inside
++ * the waker's futex syscall, so the fill overlaps the rest of the waker's
++ * turn instead of the drain in the switch. State 3 marks "data triggered at
++ * wake"; the switch-in then fires only the kernel code table. A task that
++ * returns without a wakeup (preempted, armed to state 2 at switch-out) is
++ * triggered at the switch as in mode 17.
++ */
++static __always_inline void riscv_bp_replay_wake18(struct task_struct *task)
++{
++	unsigned long s = READ_ONCE(task->thread.bp_preview_replay_state);
++
++	if ((s != 1 && s != 2)
++	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
++	    || !task->mm)
++		return;
++	asm volatile("csrw 0x9c3, %0"
++		     : : "r"((unsigned long)READ_ONCE(task->thread.bp_preview_replay_slot))
++		     : "memory");
++	WRITE_ONCE(task->thread.bp_preview_replay_state, 3);
++	WRITE_ONCE(task->thread.bp_preview_hook_count,
++		   READ_ONCE(task->thread.bp_preview_hook_count) + 1);
++}
++
+ /* Mode sixteen launches the same tagged data slot plus the firmware code
+  * prefix as mode ten, but at the final switch to the task (end of the
+  * previous task's turn) instead of at its wakeup. It measures the trigger
+@@ -287,13 +310,19 @@
+ 	 * try_to_wake_up): a preempted task switched back in has not been away
+ 	 * long, and replaying on every switch-in fired 2.5-3.7 full replays plus
+ 	 * drains per handoff on the board (k39, board-k38-hooks). */
+-	if ((m != 16 && m != 17 && m != 19 && m != 20)
++	if (m == 18 && READ_ONCE(next->thread.bp_preview_replay_state) == 3
++	    && READ_ONCE(next->thread.bp_preview_phys_mm) == next->mm && next->mm) {
++		WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
++		asm volatile("csrw 0x5c0, zero" ::: "memory");
++		return;
++	}
++	if ((m != 16 && m != 17 && m != 18 && m != 19 && m != 20)
+ 	    || READ_ONCE(next->thread.bp_preview_replay_state) != 2
+ 	    || READ_ONCE(next->thread.bp_preview_phys_mm) != next->mm
+ 	    || !next->mm)
+ 		return;
+ 	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
+-	if (m == 16 || m == 17)
++	if (m == 16 || m == 17 || m == 18)
+ 		asm volatile("csrw 0x5c0, zero" ::: "memory");
+ 	asm volatile("csrw 0x9c3, %0"
+ 		     : : "r"((unsigned long)READ_ONCE(next->thread.bp_preview_replay_slot))
+@@ -309,7 +338,7 @@
+ {
+ 	unsigned char m = READ_ONCE(task->thread.bp_preview_phys_mode);
+ 
+-	if ((m != 11 && m != 16 && m != 17 && m != 19 && m != 20)
++	if ((m != 11 && m != 16 && m != 17 && m != 18 && m != 19 && m != 20)
+ 	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
+ 	    || !task->mm)
+--- syscalls.c.k43b	2026-12-01 09:25:32.036360124 -0500
++++ linux-6.6/kernel/futex/syscalls.c	2026-12-01 09:25:32.064359782 -0500
+@@ -94,7 +94,8 @@
+ 	 * wake/wait syscall after its cache-evicting turn runs on prefetched
+ 	 * code; previously the table fired only at the partner's switch-in,
+ 	 * after the wake path had already missed. */
+-	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17)
++	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17
++	    || READ_ONCE(current->thread.bp_preview_phys_mode) == 18)
+ 		asm volatile("csrw 0x5c0, zero" ::: "memory");
+ #endif
+ 
