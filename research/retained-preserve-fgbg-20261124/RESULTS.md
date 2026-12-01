@@ -537,3 +537,5 @@ k39 and earlier fired the switch-mode replay (modes 16/17/19/20) on every switch
 | base 12/12 +th256 (noise) | — | 362k → 368k | — | 1.00x |
 
 No cell regresses end to end any more. Remaining gap: the background's pre-switch path (tosw) still grows 21-78k with replay on (D misses roughly double), and the fg request is 12-42k instead of 0.7-1k at 12 KiB with `+ks`. These are the next targets (miss log r15 on k40).
+
+**Correctness limitation (board):** every recorded freeze (switch_mm+6) and guest errant store (0x1739b8, 0x173d38, 0x1fffd8) happened in a mode with I-cache code replay (switch, sdrain, joint). None happened in the data-only modes (dswitch, dsdrain), which have run in every session since k36. The headline numbers above use data-only replay; I-cache code replay has an open hazard and is not part of the result.
