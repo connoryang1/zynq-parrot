@@ -141,6 +141,9 @@ struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct
 static unsigned thrash_kib;
 /* "+fp<N>": cap the registered footprint at N lines (isolation: mode on, little to replay). */
 static unsigned fp_cap;
+/* "+fpx": the fg registers the footprint of a decoy workload it never runs
+ * (replayed lines are never hit: isolates replay-protect pinning). */
+static int fp_decoy;
 static void (*icode_sled)(void);
 static volatile uint64_t *thrash_buf(void)
 {
@@ -300,7 +303,9 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	unsigned long lines[FP_MAX_LINES];
 	unsigned cap = FP_MAX_LINES - (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
 	if (fp_cap && fp_cap < cap) cap = fp_cap;
-	unsigned n_user = build_footprint(lines, cap, s, &w);
+	static struct resume_workload decoy;
+	if (fp_decoy && resume_workload_init(&decoy, fg_kind, fg_kib, 0x99)) fail("decoy alloc");
+	unsigned n_user = build_footprint(lines, cap, s, fp_decoy ? &decoy : &w);
 	unsigned total = n_user + (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
 	if (RPRCTL(PR_BP_REPLAY_FOOTPRINT, 0UL, (unsigned long)lines, (unsigned long)total,
 		  (kernel_lines == 1 ? PR_BP_REPLAY_FP_KERNEL : kernel_lines == 2 ? PR_BP_REPLAY_FP_KSWITCH : 0UL)))
@@ -387,6 +392,7 @@ int main(int argc, char **argv)
 	strcpy(policy, argv[8]);
 	int kernel_lines = 0, sym = 0;
 	size_t plen = strlen(policy);
+	{ char *t = strstr(policy, "+fpx"); if (t) { fp_decoy = 1; memmove(t, t + 4, strlen(t + 4) + 1); plen = strlen(policy); } }
 	{ char *t = strstr(policy, "+fp"); if (t) { fp_cap = strtoul(t + 3, 0, 0); memmove(t, t + 3 + strspn(t + 3, "0123456789"), strlen(t + 3 + strspn(t + 3, "0123456789")) + 1); plen = strlen(policy); } }
 	{ char *t = strstr(policy, "+th"); if (t) { thrash_kib = strtoul(t + 3, 0, 0); *t = 0; plen = strlen(policy); icode_build(); } }
 	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
@@ -598,8 +604,8 @@ int main(int argc, char **argv)
 	else if (!strcmp(policy, "dsdrain")) mode = 20; /* as sdrain, data slot only */
 	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
-	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s thrash_kib=%u fp_cap=%u\n",
-	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", thrash_kib, fp_cap);
+	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s thrash_kib=%u fp_cap=%u decoy=%d\n",
+	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", thrash_kib, fp_cap, fp_decoy);
 	for (unsigned rep = 0; rep < repeats; ++rep) {
 		for (unsigned order = 0; order < 2; ++order) {
 			unsigned on = (rep + order) & 1;  /* ABBA-style alternation */

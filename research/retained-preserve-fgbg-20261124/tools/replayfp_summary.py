@@ -12,7 +12,8 @@ for d in sys.argv[1:]:
             th = re.search(r"thrash_kib=(\d+)", l)
             fpc = re.search(r"fp_cap=(\d+)", l)
             pol = m.group(4) + (f"+th{th.group(1)}" if th and th.group(1) != "0" else "") \
-                + (f"+fp{fpc.group(1)}" if fpc and fpc.group(1) != "0" else "")
+                + (f"+fp{fpc.group(1)}" if fpc and fpc.group(1) != "0" else "") \
+                + ("+fpx" if "decoy=1" in l else "")
             cur = (pol, m.group(2), m.group(3), int(m.group(1))); continue
         m = re.search(r"REPLAYFP_PHASE (.*)", l)
         if m and cur:
