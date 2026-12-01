@@ -52,14 +52,9 @@ Breadth and repeat on r17 (session `board-r17-k43meas-b`): the 12/12 sym cell re
 
 A second session with a code table re-measured from this kernel's replay-off windows (`board-r18-k47f`; only 295 lines passed the 50% threshold over 12 windows, so I misses rose to 160) repeats the gain: +kd 1.89x vs +ks 1.82x at 12/12, switch-in D misses 133 vs 179. The kernel data slot removes ~50 D misses per switch-in and adds 4–7% end to end; with it the 12/12 cell closes ~63% of the cold-to-warm round gap (warm 69.5k) and ~65% of the fg_lat gap.
 
-Repeat with two warm references (`board-r18-k47r2`, same image and NBF, benchmark dyn31): +kd 12/12 sym gives 359.5k → 174.8k (2.06x e2e, 2.40x net, 176.9k → 81.9k = 2.16x fg_lat); 4/4 sym 1.90x (fg_lat 1.99x); no oops or errant store. Two references bound "warm":
+Repeat (`board-r18-k47r2`, same image and NBF, benchmark dyn31): +kd 12/12 sym gives 359.5k → 174.8k (2.06x e2e, 2.40x net, 176.9k → 81.9k = 2.16x fg_lat); 4/4 sym 1.90x (fg_lat 1.99x); no oops or errant store.
 
-| reference (no thrash, no replay) | round | fg_lat | fg request | 12/12 +kd gap closed (round / fg_lat) |
-|---|---|---|---|---|
-| tiny working set, 1/1 KiB (ideal switch) | 68.5k | 31.7k | 0.8k | 64% / 65% |
-| same 12/12 KiB working set, nothing evicted between turns | 155.2k | 75.4k | 29.1k | 90% / 94% |
-
-The 12/12 no-thrash cell is not fully warm: both footprints plus the kernel exceed L1, so each request still takes ~29k cycles with ~128 D misses. With every cache thrashed on every turn, replay is within 13% of that undisturbed round (174.8k vs 155.2k) and within 9% of its fg_lat, while its requests run at 2.2k cycles. The remaining distance to the 1/1 ideal is the kernel path after the thrash (the waker's wake syscall and the switch) plus the DRAM time to refill a 12 KiB footprint.
+**Warm target.** The ideal is a fully warm switch at the same footprint: the warm switch path (1/1 KiB round, 68.5k, of which ~1.4k is the two tiny requests) plus two warm 12 KiB requests (~1k each, solo), about 69k per round and ~32k fg_lat. Against it, k47 closes ~64% of the round gap (2.06x of a possible ~5.2x) and ~65% of the fg_lat gap. Replayed requests are already near warm (2.2k vs ~1k); the remaining ~106k per round is the switch path (see Limitations). A 12/12 no-thrash, no-replay cell (155.2k round) is not a meaningful target: how much of it stays warm depends on L1 capacity (two 12 KiB footprints plus the kernel do not fit, so each request still takes ~29k cycles); it only shows that L1 conflicts alone already cost ~29k per request without replay.
 
 With the in-session warm reference r18 closes ~61% of the cold-to-warm round gap and ~63% of the fg_lat gap at 12/12 (59% at 8/8), up from ~53% on r17. The larger table covers all ~380 kernel code lines that miss on the switch path, so replayed switch-in I misses fall from ~195 to ~124, close to the warm path's 83. The remaining gap is now mostly the ~176 D misses per switch-in. The 512-entry table costs +241 LUTs over r17 and no BRAM. No errant stores, freezes or oopses occurred in the session.
 
