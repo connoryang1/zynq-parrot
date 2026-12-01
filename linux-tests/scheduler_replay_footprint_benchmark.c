@@ -35,6 +35,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
+#include <sys/resource.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -129,7 +130,10 @@ static unsigned build_footprint(unsigned long *lines, unsigned cap, const struct
 #define NPH 4
 struct bp_phase_rec { unsigned long c[3], m[3], st[2]; };  /* st: replay status after drain, at fg leave (k37) */
 #define RP_BUSY(st) (((st) & (0xfUL | (7UL << 60))) != 0)
-struct result { uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat;
+#ifndef PR_BP_PREVIEW_GET_COUNT
+#define PR_BP_PREVIEW_GET_COUNT 0x42505057
+#endif
+struct result { uint64_t hooks, vcsw, ivcsw; uint64_t whole, fg_work, fg_latency, bg_work, bg_latency; struct mc work, lat, bg_lat;
 		uint64_t ph_c[NPH], ph_n, ph_recs, busy_drain, busy_leave; struct mc ph_m[NPH];
 		uint64_t thrash; };
 
@@ -320,8 +324,9 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	int phase_ok = prctl(PR_BP_PHASE, 0UL, 0UL, 0UL, 0UL) == 0;
 	s->bg_yield_miss = misses();
 	s->bg_yield = cycle();
+	long hk0 = 0; struct rusage ru0 = {0}, ru1;
 	for (unsigned n = 0; n < warmup + loops; ++n) {
-		if (n == warmup) begin = cycle();
+		if (n == warmup) { begin = cycle(); hk0 = RPRCTL(PR_BP_PREVIEW_GET_COUNT, 0UL, 0UL, 0UL, 0UL); getrusage(RUSAGE_SELF, &ru0); }
 		uint64_t woke = s->bg_yield, woke_m = s->bg_yield_miss;
 		ML_HINT(0x7f5);
 		uint64_t m0 = misses();
@@ -343,6 +348,11 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 		wait_turn(s, 0);
 	}
 	r.whole = cycle() - begin;
+	/* Replay triggers and context switches of the fg over the measured rounds:
+	 * one trigger and one voluntary switch per round is the intended handoff. */
+	r.hooks = (uint64_t)(RPRCTL(PR_BP_PREVIEW_GET_COUNT, 0UL, 0UL, 0UL, 0UL) - hk0);
+	getrusage(RUSAGE_SELF, &ru1);
+	r.vcsw = (uint64_t)(ru1.ru_nvcsw - ru0.ru_nvcsw); r.ivcsw = (uint64_t)(ru1.ru_nivcsw - ru0.ru_nivcsw);
 	if (phase_ok) {
 		static struct bp_phase_rec rec[512];
 		long nr = prctl(PR_BP_PHASE, (unsigned long)rec, 512UL, 0UL, 0UL);
@@ -617,10 +627,10 @@ int main(int argc, char **argv)
 			       " loops=%u sym=%d work_imiss=%" PRIu64 " work_dmiss=%" PRIu64 " work_l2miss=%" PRIu64
 			       " lat_imiss=%" PRIu64 " lat_dmiss=%" PRIu64 " lat_l2miss=%" PRIu64
 			       " bglat_imiss=%" PRIu64 " bglat_dmiss=%" PRIu64 " bglat_l2miss=%" PRIu64
-			       " lat_denied=%" PRIu64 " bglat_denied=%" PRIu64 " sticky=%" PRIu64 " thrash=%" PRIu64 "\n",
+			       " lat_denied=%" PRIu64 " bglat_denied=%" PRIu64 " sticky=%" PRIu64 " thrash=%" PRIu64 " hooks=%" PRIu64 " vcsw=%" PRIu64 " ivcsw=%" PRIu64 "\n",
 			       rep, order, on, on ? mode : 0, fp, r.whole, r.fg_work, r.fg_latency, r.bg_work,
 			       r.bg_latency, loops, sym, r.work.i, r.work.d, r.work.l2, r.lat.i, r.lat.d, r.lat.l2,
-			       r.bg_lat.i, r.bg_lat.d, r.bg_lat.l2, r.lat.dn, r.bg_lat.dn, (misses() >> 1) & 0x7f, r.thrash);
+			       r.bg_lat.i, r.bg_lat.d, r.bg_lat.l2, r.lat.dn, r.bg_lat.dn, (misses() >> 1) & 0x7f, r.thrash, r.hooks, r.vcsw, r.ivcsw);
 			if (r.ph_n) {
 				printf("REPLAYFP_PHASE repeat=%u order=%u enabled=%u matched=%" PRIu64 "/%u recs=%" PRIu64,
 				       rep, order, on, r.ph_n, loops, r.ph_recs);
