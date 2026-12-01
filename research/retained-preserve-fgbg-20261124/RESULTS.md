@@ -18,6 +18,19 @@ Setup: image r16 (FPGA `6ad817b3d`, BP `e75e581c1`-line RTL with 2 I-prefetch la
 | code+data, one-sided+ks | k43 + measured table | 358.2k → 287.8k (1.24x) | 1.29x | 174.0k → 133.4k (1.30x) | `board-r16-k43meas` |
 | code+data, sym+ks + own kernel lines at FUTEX_WAKE | k44 (remapped table) | 356.4k → 227.0k (1.57x) | 1.70x | 171.9k → 108.0k (1.59x) | `board-r16-k44` (not adopted) |
 
+**Lean image r17 (FPGA `cef3b4d6c`, 8 I-prefetch lanes, WNS +0.244 ns, 47,287 LUTs), k43 + measured table, session `board-r17-k43meas`:**
+
+| config | e2e cold → replay | net | fg_lat cold → replay | switch-in I / D misses (replay) |
+|---|---|---|---|---|
+| warm reference: 1/1 KiB, no thrash | 73.6k | — | 32.9k | 84 / 13 |
+| no replay (base control), 12/12 | 357.9k → 356.9k (1.00x) | 1.00x | 1.01x | 403 / 394 |
+| data only, sym+ks, 12/12 | 357.9k → 275.4k (1.30x) | 1.35x | 173.7k → 132.4k (1.31x) | 400 / 176 |
+| code+data, one-sided+ks, 12/12 | 356.9k → 276.6k (1.29x) | 1.34x | 173.8k → 133.1k (1.31x) | 388 / 182 |
+| **code+data, sym+ks, 12/12** | **357.7k → 207.2k (1.73x)** | **1.91x** | **175.2k → 99.0k (1.77x)** | 195 / 179 |
+| **code+data, sym+ks, 8/8** | **327.7k → 198.3k (1.65x)** | **1.76x** | **161.2k → 94.8k (1.70x)** | 192 / 176 |
+
+With r17's warm reference this closes ~53% of the cold-to-warm round gap and ~54% of the fg_lat gap at 12/12 (51% at 8/8). Moving from 2 to 8 I-prefetch lanes cut the replayed switch-in I misses from ~235 to ~195.
+
 Against the warm reference (~81k per 12/12 round with a 1 KiB working set, ~38.6k fg_lat), the best configuration closes about 51% of the cold-to-warm round gap and 52% of the fg_lat gap (data-only k42: 31%).
 
 What changed, in order: (1) the 1 GHz timebase removed tick noise; (2) k42 arms replay when a task leaves the CPU to another user address space, not only at wakeup — a foreground preempted by the partner it just woke never sleeps, so ~1/3 of its returns were not replayed; with k42 every return replays (hooks 48/48) and the foreground request is warm (2.1k cycles and 3–4 D misses; solo 986 cycles); (3) the firmware kernel code table was stale (16 lines recorded on an older kernel) since k34, so code replay had been effectively off; regenerated tables fix this, and k43 also fires the table at futex entry so the outgoing task's wake syscall runs on prefetched code.
@@ -27,7 +40,7 @@ What changed, in order: (1) the 1 GHz timebase removed tick noise; (2) k42 arms 
 - **Remaining gap is the cold kernel path.** Per switch-in about 235 kernel I misses (the measured table holds 256 of the ~380 code lines that miss) and ~180 D misses remain; ~118 of the D misses are kernel heap lines in the wake syscall (task structs, stack, run queue, futex hash, page tables). Replaying the task's own kernel lines at FUTEX_WAKE (k44) removed only ~16 of them and cost ~30 more I misses, so it is not adopted.
 - **The code table is per kernel build.** It is measured from miss-log windows of the same kernel binary (`tools/gen_measured_prefix.py`) and moved to a rebuilt kernel by symbol+offset (`tools/remap_prefix.py`), which loses some accuracy.
 - **One-sided replay gains less (1.24x e2e)**, because the code table fires at futex entry only for tasks in replay mode; the unconfigured partner's wake syscall stays cold.
-- **2 I-prefetch lanes.** r16 is a diagnostic image with 2 instead of 8 I lanes; the lean r17 image (8 lanes) is the measurement target.
+- **Lanes.** r16 is a diagnostic image with 2 I lanes; r17 (8 lanes) is the measurement image and gives the best numbers (table above).
 - **I-replay hazard.** Earlier kernels saw freezes and errant guest stores only in I-code-replay modes. None recurred in the five k41–k44 sessions (all PASS), but the cause is not identified, so the hazard is not claimed fixed.
 - **Thrash scale.** The thrash (256 KiB + 64 KiB code per turn) is sized for the FPGA's 128 KiB equal-area L2; a realistic ASIC-cost baseline would allow a smaller thrash.
 
