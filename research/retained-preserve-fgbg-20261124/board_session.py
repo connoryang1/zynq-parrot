@@ -136,6 +136,10 @@ def main():
         nbf_sha = ssh(f'sha256sum /dev/shm/{SESSION_NBF}', out, 'nbf-sha').split()[0]; rec['nbf_sha256'] = nbf_sha
         # Controller: keep the original as control-program.orig-2dd and install 6caf.
         sh(['scp', '-q', str(CTRL_NEW), f'{HOST}:/dev/shm/control-program.6caf'], out, 'ctrl-upload')
+        # An interrupted earlier session can leave the 6caf controller installed;
+        # put the verified original back from its backup before installing.
+        ssh(f'cd {ZDIR} && {{ sha256sum control-program | grep -q ^{CTRL_ORIG} || {{ sha256sum control-program.orig-2dd | grep -q ^{CTRL_ORIG} '
+            f'&& cp -p control-program.orig-2dd control-program; }}; }}', out, 'ctrl-precheck')
         ssh(f'cd {ZDIR} && sha256sum control-program | grep -q ^{CTRL_ORIG} && cp -p control-program control-program.orig-2dd '
             f'&& cp /dev/shm/control-program.6caf control-program.new && chmod 755 control-program.new && mv control-program.new control-program', out, 'ctrl-install')
         ctrl_installed = True

@@ -52,6 +52,15 @@ Breadth and repeat on r17 (session `board-r17-k43meas-b`): the 12/12 sym cell re
 
 A second session with a code table re-measured from this kernel's replay-off windows (`board-r18-k47f`; only 295 lines passed the 50% threshold over 12 windows, so I misses rose to 160) repeats the gain: +kd 1.89x vs +ks 1.82x at 12/12, switch-in D misses 133 vs 179. The kernel data slot removes ~50 D misses per switch-in and adds 4–7% end to end; with it the 12/12 cell closes ~63% of the cold-to-warm round gap (warm 69.5k) and ~65% of the fg_lat gap.
 
+Repeat with two warm references (`board-r18-k47r2`, same image and NBF, benchmark dyn31): +kd 12/12 sym gives 359.5k → 174.8k (2.06x e2e, 2.40x net, 176.9k → 81.9k = 2.16x fg_lat); 4/4 sym 1.90x (fg_lat 1.99x); no oops or errant store. Two references bound "warm":
+
+| reference (no thrash, no replay) | round | fg_lat | fg request | 12/12 +kd gap closed (round / fg_lat) |
+|---|---|---|---|---|
+| tiny working set, 1/1 KiB (ideal switch) | 68.5k | 31.7k | 0.8k | 64% / 65% |
+| same 12/12 KiB working set, nothing evicted between turns | 155.2k | 75.4k | 29.1k | 90% / 94% |
+
+The 12/12 no-thrash cell is not fully warm: both footprints plus the kernel exceed L1, so each request still takes ~29k cycles with ~128 D misses. With every cache thrashed on every turn, replay is within 13% of that undisturbed round (174.8k vs 155.2k) and within 9% of its fg_lat, while its requests run at 2.2k cycles. The remaining distance to the 1/1 ideal is the kernel path after the thrash (the waker's wake syscall and the switch) plus the DRAM time to refill a 12 KiB footprint.
+
 With the in-session warm reference r18 closes ~61% of the cold-to-warm round gap and ~63% of the fg_lat gap at 12/12 (59% at 8/8), up from ~53% on r17. The larger table covers all ~380 kernel code lines that miss on the switch path, so replayed switch-in I misses fall from ~195 to ~124, close to the warm path's 83. The remaining gap is now mostly the ~176 D misses per switch-in. The 512-entry table costs +241 LUTs over r17 and no BRAM. No errant stores, freezes or oopses occurred in the session.
 
 Breadth and repeat on r18 (session `board-r18-fw380-b`): the 12/12 sym cell repeats at 358.3k → 185.0k (1.94x e2e, 2.21x net, 176.6k → 88.0k = 2.01x fg_lat); 4/4 sym gives 302.3k → 167.5k (1.80x, net 1.88x, fg_lat 1.84x); one-sided 12/64 without thrash gives 1.12x e2e, 1.32x net, 1.57x fg_lat (117.2k → 74.7k). The no-replay 4/4 control (on and off identical) reads 0.95x this session, so run-to-run noise is up to ~5%.
