@@ -1,0 +1,18 @@
+--- timer-riscv.c.k47	2026-12-01 15:29:47.748981621 -0500
++++ linux-6.6/drivers/clocksource/timer-riscv.c	2026-12-01 15:29:47.764980936 -0500
+@@ -70,7 +70,14 @@
+ 
+ static u64 notrace riscv_sched_clock(void)
+ {
+-	return get_cycles64();
++	/* k50: BlackParrot has no time CSR; reading it traps to OpenSBI for
++	 * emulation on every scheduler clock update (inside __schedule).
++	 * The core cycle CSR 0xcc0 counts the same clock as mtime (CLINT
++	 * mtimesel selects the core clock) and is readable in S-mode. */
++	u64 v;
++
++	asm volatile("csrr %0, 0xcc0" : "=r"(v));
++	return v;
+ }
+ 
+ static struct clocksource riscv_clocksource = {

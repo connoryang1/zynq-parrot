@@ -54,6 +54,16 @@ A second session with a code table re-measured from this kernel's replay-off win
 
 Repeat (`board-r18-k47r2`, same image and NBF, benchmark dyn31): +kd 12/12 sym gives 359.5k → 174.8k (2.06x e2e, 2.40x net, 176.9k → 81.9k = 2.16x fg_lat); 4/4 sym 1.90x (fg_lat 1.99x); no oops or errant store.
 
+**Current best: k50, no M-mode trap in the switch path (`board-r18-k50`, `-f`).** k50 (`kernel-0050-sched-clock-cycle-csr.diff`, on top of k47) makes `sched_clock()` read the core cycle CSR 0xcc0 (same clock as `mtime`, readable in S-mode) instead of the `time` CSR that BlackParrot lacks, so `__schedule` no longer traps to OpenSBI. This platform fix speeds up every configuration, warm included; the code table (measured fresh, 375 lines incl. firmware) is `k50-schedclk-fresh.nbf`.
+
+| 12/12 sym +kd (two sessions) | cold | replay | e2e | fg_lat cold → replay | net |
+|---|---|---|---|---|---|
+| `board-r18-k50` (remapped table) | 330.7k | 142.6k | 2.32x | 161.3k → 66.3k (2.43x) | 2.85x |
+| `board-r18-k50-f` (fresh table) | 339.5k | 140.6k | 2.41x | 165.4k → 65.2k (2.54x) | 3.00x |
+| warm target: 1/1 KiB, no thrash (replay-off runs) | 55.5–56.0k | | | fg_lat 25.1–25.4k | |
+
+Against the warm switch this closes 68–70% of the round gap and ~72% of the fg_lat gap (4/4: 2.09–2.10x). Per round (phase counters, replay vs warm): waker's wake syscall 34–38k vs 10–12k (I 37–42 vs 15–21, D 67–82 vs 1–7 misses), switch with drain 12.1–12.4k vs 1.5k, rest of the waker's turn 4–5k vs 4.5–9k, return 4–5k vs 2–3k, request 2.0k vs 0.4k. The no-replay 1/1 control's on-run read 0.90–0.93x of its off-run in these sessions (0.89x in `board-r18-k47fw`): the replay-off runs are used as the warm target.
+
 **Firmware code in the code table (`board-r18-k47fw`, k47, 408-line table incl. 38 OpenSBI lines, `k47-fwtab.nbf`).** BlackParrot has no `time` CSR, so `sched_clock()` in `__schedule` traps to OpenSBI for emulation on every switch; with caches thrashed that firmware path ran cold (~38 I misses per switch side) and was never replayed. With its lines in the table, +kd 12/12 sym replay rounds take 157.1k (fg_lat 73.9k; switch-in I misses 83, warm 80) vs ~175k before; against the usual ~359k cold round that is ~2.29x e2e and ~70% of the gap to the warm target closed (this session's cold run was 376.5k: 2.40x / 2.50x fg_lat / 2.92x net). 4/4 sym: 301.6k → 140.5k (2.15x). The no-replay 1/1 control read 0.89x this session (69.1k vs 77.4k), the largest run-to-run spread seen so far.
 
 **Warm target.** The ideal is a fully warm switch at the same footprint: the warm switch path (1/1 KiB round, 68.5k, of which ~1.4k is the two tiny requests) plus two warm 12 KiB requests (~1k each, solo), about 69k per round and ~32k fg_lat. Against it, k47 closes ~64% of the round gap (2.06x of a possible ~5.2x) and ~65% of the fg_lat gap. Replayed requests are already near warm (2.2k vs ~1k); the remaining ~106k per round is the switch path (see Limitations). A 12/12 no-thrash, no-replay cell (155.2k round) is not a meaningful target: how much of it stays warm depends on L1 capacity (two 12 KiB footprints plus the kernel do not fit, so each request still takes ~29k cycles); it only shows that L1 conflicts alone already cost ~29k per request without replay.
