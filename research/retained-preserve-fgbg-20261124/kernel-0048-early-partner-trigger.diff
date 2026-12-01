@@ -1,0 +1,172 @@
+--- sys.c.k47	2026-12-01 12:20:41.215605725 -0500
++++ linux-6.6/kernel/sys.c	2026-12-01 12:21:01.967605153 -0500
+@@ -2567,6 +2567,9 @@
+  * PR_BP_REPLAY_FP_KDATA (offsets measured from miss-log windows,
+  * board-r18-k47d); it is replayed at FUTEX_WAKE entry by those tasks only. */
+ pid_t bp_kd_pid[2];
++/* k48: early-trigger state (see riscv_bp_note_wakee in switch_to.h). */
++pid_t bp_ke_pid[2], bp_wakee_pid, bp_early_pid;
++unsigned long bp_wakee_slot;
+ static unsigned long bp_kd_lines[2][96];
+ static unsigned int bp_kd_n[2];
+ 
+@@ -2577,7 +2580,7 @@
+ 		: __pa(va)) & ~63UL;
+ }
+ 
+-static int bp_kd_build(struct task_struct *me)
++static int bp_kd_build(struct task_struct *me, int early)
+ {
+ 	unsigned long st = (unsigned long)task_stack_page(me), *l, rq, entry, status, flags;
+ 	unsigned int n = 0, k, s, i, tot = 0;
+@@ -2588,7 +2591,7 @@
+ 	if (bp_kd_pid[0] != me->pid && bp_kd_pid[1] != me->pid) {
+ 		/* oldest out: shift record 1 into 0, new goes to 1 */
+ 		memcpy(bp_kd_lines[0], bp_kd_lines[1], sizeof(bp_kd_lines[0]));
+-		bp_kd_n[0] = bp_kd_n[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
++		bp_kd_n[0] = bp_kd_n[1]; bp_kd_pid[0] = bp_kd_pid[1]; bp_ke_pid[0] = bp_ke_pid[1]; s = 1;
+ 	}
+ 	l = bp_kd_lines[s];
+ 	l[n++] = bp_kd_va2pa(st);
+@@ -2600,6 +2603,9 @@
+ 		l[n++] = __pa(((unsigned long)me->mm & ~63UL) + k * 64);
+ 	bp_kd_n[s] = n;
+ 	bp_kd_pid[s] = me->pid;
++	bp_ke_pid[s] = early ? me->pid : 0;
++	bp_wakee_pid = 0;
++	bp_early_pid = 0;
+ 
+ 	local_irq_save(flags);
+ 	asm volatile("csrr %0, 0x9c3" : "=r"(status) : : "memory");
+@@ -3230,7 +3236,7 @@
+ 			error = -EOPNOTSUPP;
+ 			break;
+ 		}
+-		if (slot >= 2 || (arg5 & ~(PR_BP_REPLAY_FP_KERNEL | PR_BP_REPLAY_FP_KSWITCH | PR_BP_REPLAY_FP_KDATA))) {
++		if (slot >= 2 || (arg5 & ~(PR_BP_REPLAY_FP_KERNEL | PR_BP_REPLAY_FP_KSWITCH | PR_BP_REPLAY_FP_KDATA | PR_BP_REPLAY_FP_EARLY))) {
+ 			error = -EINVAL;
+ 			break;
+ 		}
+@@ -3389,9 +3395,9 @@
+ 		me->thread.bp_replay_pages = pages;
+ 		me->thread.bp_replay_npages = npages;
+ 		if (arg5 & PR_BP_REPLAY_FP_KDATA)
+-			bp_kd_build(me);
++			bp_kd_build(me, !!(arg5 & PR_BP_REPLAY_FP_EARLY));
+ 		else if (bp_kd_pid[0] == me->pid || bp_kd_pid[1] == me->pid)
+-			bp_kd_pid[bp_kd_pid[0] == me->pid ? 0 : 1] = 0;
++			bp_kd_pid[bp_kd_pid[0] == me->pid ? 0 : 1] = 0, bp_ke_pid[0] = bp_ke_pid[1] = 0;
+ 		{
+ 			/* k47 diagnostic: physical placement of the kernel objects on
+ 			 * the futex/switch path, to attribute miss-log D lines. */
+--- syscalls.c.k47	2026-12-01 12:20:41.219605725 -0500
++++ linux-6.6/kernel/futex/syscalls.c	2026-12-01 14:06:08.893670000 -0500
+@@ -82,7 +82,8 @@
+ 	return ret;
+ }
+ 
+-extern pid_t bp_kd_pid[2];
++extern pid_t bp_kd_pid[2], bp_wakee_pid, bp_early_pid;
++extern unsigned long bp_wakee_slot;
+ 
+ long do_futex(u32 __user *uaddr, int op, u32 val, ktime_t *timeout,
+ 		u32 __user *uaddr2, u32 val2, u32 val3)
+@@ -97,12 +98,31 @@
+ 	 * code; previously the table fired only at the partner's switch-in,
+ 	 * after the wake path had already missed. */
+ 	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17) {
+-		asm volatile("csrw 0x5c0, zero" ::: "memory");
++		int early = 0;
++
+ 		/* k47: and the shared kernel-data slot (both tasks' stacks,
+ 		 * task_structs, run queue) on FUTEX_WAKE. */
+ 		if (cmd == FUTEX_WAKE && current->pid
+ 		    && (current->pid == READ_ONCE(bp_kd_pid[0]) || current->pid == READ_ONCE(bp_kd_pid[1])))
+ 			asm volatile("csrw 0x9c3, %0" : : "r"(2UL) : "memory");
++		/* k48: the partner woken by the last wake: trigger its data slot
++		 * now, at this task's FUTEX_WAIT entry, if the engine is idle. */
++		if (cmd == FUTEX_WAIT && READ_ONCE(bp_wakee_pid)
++		    && current->pid != READ_ONCE(bp_wakee_pid)) {
++			unsigned long st;
++
++			asm volatile("csrr %0, 0x9c3" : "=r"(st) : : "memory");
++			if (!(st & (0xfUL | (7UL << 60)))) {
++				asm volatile("csrw 0x9c3, %0" : : "r"(READ_ONCE(bp_wakee_slot)) : "memory");
++				WRITE_ONCE(bp_early_pid, bp_wakee_pid);
++				early = 1;
++			}
++			WRITE_ONCE(bp_wakee_pid, 0);
++		}
++		/* k48b: the code table is not started together with an early data
++		 * trigger (board-r18-k48 took an I-fetch oops right after both). */
++		if (!early)
++			asm volatile("csrw 0x5c0, zero" ::: "memory");
+ 	}
+ #endif
+ 
+--- prctl.h.k47	2026-12-01 12:20:41.223605726 -0500
++++ linux-6.6/include/uapi/linux/prctl.h	2026-12-01 12:21:01.955605155 -0500
+@@ -375,6 +375,8 @@
+ # define PR_BP_REPLAY_FP_KSWITCH	(1UL << 1)
+ /* k47: also build the shared kernel-data slot (2) replayed at FUTEX_WAKE. */
+ # define PR_BP_REPLAY_FP_KDATA		(1UL << 2)
++/* k48: with KDATA, trigger the woken partner's data slot early, at the waker's FUTEX_WAIT entry. */
++# define PR_BP_REPLAY_FP_EARLY		(1UL << 3)
+ 
+ 
+ #endif /* _LINUX_PRCTL_H */
+--- core.c.k43	2026-12-01 09:25:32.032360173 -0500
++++ linux-6.6/kernel/sched/core.c	2026-12-01 12:21:01.971605152 -0500
+@@ -4380,6 +4380,8 @@
+ 		    || bp_preview_mode == 17 || bp_preview_mode == 19
+ 		    || bp_preview_mode == 20)
+ 			riscv_bp_replay_arm_late(p);
++		if (bp_preview_mode == 17)
++			riscv_bp_note_wakee(p);
+ 		asm volatile("csrr %0, 0xcc0" : "=r"(bp_preview_end)
+ 			     : : "memory");
+ 		WRITE_ONCE(p->thread.bp_preview_last_hook_cycles,
+--- switch_to.h.k43	2026-12-01 09:25:32.032360173 -0500
++++ linux-6.6/arch/riscv/include/asm/switch_to.h	2026-12-01 12:21:01.971605152 -0500
+@@ -278,9 +278,33 @@
+  * previous task's turn) instead of at its wakeup. It measures the trigger
+  * point alone: the footprint and the hardware path are identical.
+  */
++extern pid_t bp_ke_pid[2], bp_wakee_pid, bp_early_pid;
++extern unsigned long bp_wakee_slot;
++
++/* k48: a mode-17 task woken by try_to_wake_up is noted; its waker's next
++ * FUTEX_WAIT entry (after the wake syscall, whose misses would starve the
++ * fill) triggers its data slot early, and the switch-in then skips it. */
++static __always_inline void riscv_bp_note_wakee(struct task_struct *p)
++{
++	if (p->pid && (p->pid == READ_ONCE(bp_ke_pid[0]) || p->pid == READ_ONCE(bp_ke_pid[1]))
++	    && READ_ONCE(p->thread.bp_preview_replay_state) == 2
++	    && READ_ONCE(p->thread.bp_preview_phys_mm) == p->mm && p->mm) {
++		WRITE_ONCE(bp_wakee_slot, (unsigned long)READ_ONCE(p->thread.bp_preview_replay_slot));
++		WRITE_ONCE(bp_wakee_pid, p->pid);
++	}
++}
++
+ static __always_inline void riscv_bp_replay_switch(struct task_struct *next)
+ {
+ 	unsigned char m = READ_ONCE(next->thread.bp_preview_phys_mode);
++	int early = 0;
++
++	if (next->pid && next->pid == READ_ONCE(bp_wakee_pid))
++		WRITE_ONCE(bp_wakee_pid, 0);	/* switched in before the early trigger */
++	if (next->pid && next->pid == READ_ONCE(bp_early_pid)) {
++		WRITE_ONCE(bp_early_pid, 0);
++		early = 1;
++	}
+ 
+ 	/* Modes 19/20: as 16/17 but data slot only (no kernel code prefix).
+ 	 * Only the first switch-in after a wakeup replays (state 2, armed in
+@@ -295,6 +319,7 @@
+ 	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
+ 	if (m == 16 || m == 17)
+ 		asm volatile("csrw 0x5c0, zero" ::: "memory");
++	if (!early)
+ 	asm volatile("csrw 0x9c3, %0"
+ 		     : : "r"((unsigned long)READ_ONCE(next->thread.bp_preview_replay_slot))
+ 		     : "memory");
