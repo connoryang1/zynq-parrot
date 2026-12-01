@@ -523,3 +523,17 @@ Every process, after its request, reads 256 KiB of private data and runs a 64 Ki
 | ping-pong dsdrain+ks+sym 12/12 | 132.2k → 43.5k | 67% | 352k → 331k (220k) | 16% | 1.05x |
 
 Phases (cold → replay): the background's pre-switch path (tosw) grows 98k → 135k at 8/8 and 109k → 152k (dsdrain) / 104k → 200k (+ks) at 12/12, even though both runs start from fully thrashed caches. At 8/8 that growth (+36k) is essentially the whole remaining fg_lat gap. Since cache contents before the switch are identical in both runs, the growth is not replay evicting useful lines; it is something replay does during or around that window, to be localized with the miss log (r14).
+
+## Board: kernel k40, replay once per wakeup (session board-k40, r10 image, dyn29)
+
+k39 and earlier fired the switch-mode replay (modes 16/17/19/20) on every switch-in of the task, including the ~2.5 involuntary switch-ins per round from preemption: the kernel's trigger count was 3.5-3.7 per round (board-k38-hooks). k40 (`kernel-0040-replay-once-per-wakeup.diff`) arms the task in try_to_wake_up and replays only on the next switch-in: exactly 48 triggers per 48 rounds in every cell. `+th256` thrashes all caches each turn; ideal fg_lat = cold fg_lat - (cold request - solo request); solo is 666 (8 KiB) / 986 (12 KiB) cycles.
+
+| cell (fg/bg KiB) | e2e k38 → **k40** | fg_lat cold → replay (ideal) | fg_lat gap closed | net (whole - cold bg request) |
+|---|---|---|---|---|
+| ping-pong dsdrain+ks+sym 8/8 +th256 | 1.21x → **1.28x** | 346k → 259k (238k) | 80% | 1.36x |
+| ping-pong dsdrain+ks+sym 12/12 +th256 | 1.05x → **1.21x** | 372k → 294k (237k) | 58% | 1.28x |
+| one-sided dsdrain 12/12 +th256 | 0.94x → **1.07x** | 363k → 313k (227k) | 36% | 1.09x |
+| one-sided dsdrain 12/64 (no thrash) | 0.92x → **1.03x** | 295k → 247k (181k) | 42% | 1.05x |
+| base 12/12 +th256 (noise) | — | 362k → 368k | — | 1.00x |
+
+No cell regresses end to end any more. Remaining gap: the background's pre-switch path (tosw) still grows 21-78k with replay on (D misses roughly double), and the fg request is 12-42k instead of 0.7-1k at 12 KiB with `+ks`. These are the next targets (miss log r15 on k40).
