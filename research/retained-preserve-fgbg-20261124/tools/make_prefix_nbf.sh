@@ -17,5 +17,6 @@ make -C $O/src O=$W/fw CROSS_COMPILE=$X PLATFORM=generic/blackparrot PLATFORM_FD
   PLATFORM_ADDITIONAL_CFLAGS="-std=gnu17 -DPLATFORM_HART_COUNT=1" FW_PAYLOAD=y PAYLOAD_PATH=$W/vml.bin -j8 > $W/build.log 2>&1 \
   || { tail -20 $W/build.log; exit 1; }
 truncate -s $BASE $W/vml.bin
+cp $W/fw/platform/generic/blackparrot/firmware/fw_payload.elf "${OUT%.nbf}.fw.elf"
 python3 -B $T/make_fw_nbf.py $W/fw/platform/generic/blackparrot/firmware/fw_payload.elf $W/vml.bin "$OUT" | tail -1
 sha256sum "$OUT"

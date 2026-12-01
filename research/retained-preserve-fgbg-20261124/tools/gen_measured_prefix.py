@@ -11,13 +11,17 @@ import misslog_analyze as M
 sess, mapf, out = sys.argv[1:4]
 limit = int(sys.argv[4]) if len(sys.argv) > 4 else 256
 mn = float(sys.argv[5]) if len(sys.argv) > 5 else 0.2
+# Also keep OpenSBI firmware code (M-mode CSR emulation runs inside __schedule:
+# BlackParrot has no time CSR, so sched_clock traps). Set BP_PREFIX_FW=0 to drop.
+FW = __import__('os').environ.get('BP_PREFIX_FW', '1') != '0'
+FW_LO, FW_HI = 0x80000000, 0x80040000
 syms, keys = M.load_map(mapf)
 cnt, pos, nwin = collections.Counter(), collections.defaultdict(list), 0
 for cfg, on, ent in M.parse(sess):
     if on or not ent: continue
     w = M.split(ent); seq = []
     for ph in ("wake", "tosw", "sw", "ret"):
-        seq += [a for t, a in w.get(ph, []) if t == 1 and M.sym(syms, keys, a)]
+        seq += [a for t, a in w.get(ph, []) if t == 1 and (M.sym(syms, keys, a) or (FW and FW_LO <= a < FW_HI))]
     if not seq: continue
     nwin += 1
     seen = {}
