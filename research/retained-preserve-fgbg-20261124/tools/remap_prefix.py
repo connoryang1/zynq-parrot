@@ -12,6 +12,11 @@ for l in open(mapf):
     if len(p) >= 3 and p[1] in "tT": addr.setdefault(p[2], int(p[0], 16))
 ents, miss = [], 0
 for l in open(src):
+    f = re.search(r"0x([0-9a-f]+)UL, /\* None \*/", l)
+    if f and 0x80000000 <= int(f.group(1), 16) < 0x80040000:
+        a = int(f.group(1), 16)  # OpenSBI firmware line: fixed address, kept as is
+        if a not in [e for e, _ in ents]: ents.append((a, "None"))
+        continue
     m = re.search(r"0x[0-9a-f]+UL, /\* (\S+)\+(0x[0-9a-f]+) \*/", l)
     if not m: continue
     s, off = m.group(1), int(m.group(2), 16)
