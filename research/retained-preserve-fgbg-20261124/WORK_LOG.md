@@ -48,3 +48,5 @@
 **Workflow mistake (sim model reuse)**: the first trimmed miss-log sim reused a stale model because a model directory with the wrong name was deleted (the real name carries `-i0-d0-b0-pf1-...` from matrix.sh), so it still logged replay entries. Guardrail: delete `$MODEL_ROOT/*` (or check the model's mtime is after the RTL edit) before trusting a TOPV rebuild. The fresh model passed; r14 (`4116c78e3`) launched.
 
 **Board equal-size comparison**: one switch-in gains 1.2-1.5x for both one-sided and ping-pong at 8/8 and 12/12 (board-k38-1v2); the earlier one-sided e2e losses came from the 64 KiB outgoing process. The switch path grows with the replayed footprint (0.71x at 12/12 ping-pong). An identical-code base cell shows 5-7% run-to-run noise.
+
+**Board full-thrash result**: with `+th256` on every turn (board-k38-th256), replay closes 85-87% of the request gap (8 and 12 KiB) but only 16-70% of the switch-in gap, because the background's pre-switch kernel path grows 36-96k cycles with replay on even from identical fully-thrashed caches. Eviction of useful lines is therefore ruled out as the cause; the r14 miss log targets this window.

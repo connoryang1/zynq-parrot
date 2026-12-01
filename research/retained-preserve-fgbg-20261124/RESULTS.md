@@ -510,3 +510,16 @@ No thrash (the previous benchmark build). Per-round medians, cold → replay. `b
 | noise: base+sym 12/1 | 0.95x | 0.98x | 1.03x | 0.93x |
 
 At equal sizes, one switch-in improves 1.2-1.5x whether one or both sides replay. The earlier one-sided losses come from the 64 KiB outgoing process, not from being one-sided. The Linux switch path grows with the replayed footprint (12/12 ping-pong: +127k per round), absorbing most of the request savings; at 8/8 it does not. Without thrash these cells are not fully cold (8/8 fits in L1), so later cells use `+th256`.
+
+## Board: full thrash on every turn (`+th256`, k38, r10 image, dyn25, session board-k38-th256)
+
+Every process, after its request, reads 256 KiB of private data and runs a 64 KiB code sled, so L1 I, L1 D and the 16 KiB L2 hold nothing useful at any switch; thrash time is excluded from all numbers. Ideal request time is `solo` (the same request back to back): 665 cycles at 8 KiB, 990 at 12 KiB. Ideal `fg_lat` = cold fg_lat - (cold request - solo).
+
+| cell (fg/bg KiB) | request cold → replay | request gap closed | fg_lat cold → replay (ideal) | fg_lat gap closed | e2e |
+|---|---|---|---|---|---|
+| ping-pong dsdrain+ks+sym 8/8 | 111.5k → 14.7k | 87% | 332k → 259k (222k) | 66% | 1.21x |
+| one-sided dsdrain+ks 8/8 | 107.3k → 15.1k | 86% | 332k → 257k (225k) | 70% | 1.05x |
+| one-sided dsdrain 12/12 | 142.1k → 21.5k | 85% | 362k → 324k (221k) | 27% | 0.94x |
+| ping-pong dsdrain+ks+sym 12/12 | 132.2k → 43.5k | 67% | 352k → 331k (220k) | 16% | 1.05x |
+
+Phases (cold → replay): the background's pre-switch path (tosw) grows 98k → 135k at 8/8 and 109k → 152k (dsdrain) / 104k → 200k (+ks) at 12/12, even though both runs start from fully thrashed caches. At 8/8 that growth (+36k) is essentially the whole remaining fg_lat gap. Since cache contents before the switch are identical in both runs, the growth is not replay evicting useful lines; it is something replay does during or around that window, to be localized with the miss log (r14).
