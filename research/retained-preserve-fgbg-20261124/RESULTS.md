@@ -15,6 +15,19 @@ Two Linux processes ping-pong over a shared futex on the PYNQ-Z2 BlackParrot ima
 
 **Gap to warm.** Against the warm switch at the same footprint (~57k round: the warm switch path, as warm 12 KiB requests cost about the same as 1 KiB ones), replay closes ~70% of the round gap (taking the lower 330.8k cold) and ~72% of the fg_lat gap; replayed requests run at ~2k cycles (warm ~1k). Across the k50 sessions the 12/12 replay round is 139.5–142.6k. **What remains** (per-round phase counters): the waker's own futex-wake syscall, which runs right after its cache-thrashing turn (34–38k vs 10–12k warm, ~70 D misses left), and the switch-time drain that refills the incoming 12 KiB footprint from DRAM (~12k vs 1.5k). See Limitations below for these and for the open I-replay hazard (one oops in a rejected variant, k48), the per-build code table, the weaker one-sided case, and the run-to-run spread (the no-replay 1/1 control's on-run reads 0.83–0.96x of its off-run in recent sessions, so off-runs are used as the warm target).
 
+## Learned kernel-data lines (image r19b, kernels k52/k53, board, 2026-12-01)
+
+Image r19b = r18 + the core cache-miss trace (FPGA `6be682ce5`, WNS +0.447 ns, 47,775 LUTs, 76 BRAM tiles). k52 arms the D-miss trace around each task's first 8 FUTEX_WAKE calls and adds lines that miss in at least half of them to that task's kernel-data record (`+kl`, benchmark dyn33). k53 writes these learned lines first in the slot and skips run-queue duplicates. In k52 they were appended last, and the 256-line slot limit cut off the second task's lines. Same session, fresh code table (`board-r19-k53-f`), 12/12 KiB, both sides replay, `+th256`:
+
+| policy | round cold → replay | e2e | fg_lat | net | wake syscall (cycles / D misses) |
+|---|---|---|---|---|---|
+| `+kd` (k47 objects) | 330.6k → 137.3k | 2.41x | 160.0k → 62.8k (2.55x) | 3.00x | ~35k / ~70 |
+| `+kl` (k53 learned, first) | 326.8k → 128.2k | **2.55x** | 159.0k → 66.1k (2.41x) | **3.27x** | ~30k / ~42 |
+| `+kl` 8/8 | 303.7k → 127.5k | 2.38x | 148.1k → 62.9k (2.35x) | 2.76x | |
+| warm 1/1 (off-run) | 45.9k | | 20.4k | | |
+
+k52 (learned lines last) gave 131.0k vs 136.3k in its own session (`board-r19-k52-f`). Learned lines save ~9k per round (~70% of the gap to warm closed at 12/12, taking this session's 45.9k warm 1/1). They cost ~3–4k of fg_lat in both k52 and k53, because the larger slot (232 vs 196 lines) still drains while the foreground switches in. **Wake-syscall limit:** ~42 D misses remain, even though the learned lines are now in the slot. The slot fires at FUTEX_WAKE entry, so these lines arrive while the syscall already demands them. An earlier trigger (k48) is the only way past this, and it reproduced the open I-replay hazard.
+
 # Linux replay with a 1 GHz timebase (board, image r16, kernels k41–k44, 2026-12-01)
 
 **Supersedes the Linux numbers above for interpretation.** All earlier Linux board results (k31–k40) ran with timer ticks every 40k core cycles: `mtime` counts the 20 MHz core clock (CLINT `mtimesel` resets to the core clock) while the device tree declares 10 MHz. With caches thrashed a tick handler costs ~45k cycles, so ticks made up most of the measured "Linux switch path", and CFS slices were ~7.5k cycles. Kernel k41 declares a 1 GHz timebase, so tick (4M cycles) and slice spacing match a 1 GHz core; guest wall-clock time then runs ~50x slower than real time, which the cycle-based benchmark does not use.
