@@ -1,0 +1,146 @@
+--- kernel/sys.c.k55	2026-12-02 11:16:15.555175938 -0500
++++ kernel/sys.c	2026-12-02 11:16:36.122172161 -0500
+@@ -2567,7 +2567,7 @@
+  * PR_BP_REPLAY_FP_KDATA (offsets measured from miss-log windows,
+  * board-r18-k47d); it is replayed at FUTEX_WAKE entry by those tasks only. */
+ pid_t bp_kd_pid[2];
+-static unsigned long bp_kd_lines[2][128];
++static unsigned long bp_kd_lines[2][192];
+ static unsigned int bp_kd_n[2], bp_kd_nb[2];
+ 
+ static unsigned long bp_kd_va2pa(unsigned long va)
+@@ -2584,7 +2584,7 @@
+  * rewritten. This captures the wake path's kernel data that no static list
+  * names (slab objects, page tables, firmware data). */
+ #define BP_KL_ROUNDS 8
+-#define BP_KL_CAND 160
++#define BP_KL_CAND 256
+ static unsigned long bp_kl_cand[2][BP_KL_CAND];
+ static unsigned char bp_kl_cnt[2][BP_KL_CAND];
+ static unsigned int bp_kl_nc[2], bp_kl_rounds[2], bp_kl_on[2], bp_kl_pending[2];
+@@ -2601,12 +2601,33 @@
+ 	return bp_kl_rounds[r] < BP_KL_ROUNDS ? r : -1;
+ }
+ 
++/* k57: the waker's FUTEX_WAIT path (futex_wait_setup, the futex hash
++ * bucket, GUP/page tables, __schedule data) misses as cold as its wake path
++ * but was never learned. The trace is also armed from FUTEX_WAIT entry to
++ * just before schedule(); those samples feed the same candidate counts
++ * without advancing the round count, so the learned lines are fetched by the
++ * FUTEX_WAKE slot fire, well before the wait that needs them. */
++static void bp_kl_sample(int r);
++static void bp_kl_finish(int r);
++void bp_kl_collect_wait(int r)
++{
++	asm volatile("csrw 0x805, %0" : : "r"(0UL) : "memory");
++	if (r >= 0 && r < 2 && bp_kl_rounds[r] < BP_KL_ROUNDS)
++		bp_kl_sample(r);
++}
++
+ void bp_kl_collect(int r)
+ {
++	asm volatile("csrw 0x805, %0" : : "r"(0UL) : "memory");
++	bp_kl_sample(r);
++	bp_kl_finish(r);
++}
++
++static void bp_kl_sample(int r)
++{
+ 	unsigned long st, e, line;
+-	unsigned int nd, i, c, k, added = 0;
++	unsigned int nd, i, c;
+ 
+-	asm volatile("csrw 0x805, %0" : : "r"(0UL) : "memory");
+ 	asm volatile("csrr %0, 0x805" : "=r"(st) : : "memory");
+ 	nd = (st >> 9) & 0x1ff;
+ 	if (nd > 256)
+@@ -2627,9 +2648,15 @@
+ 			bp_kl_cnt[r][bp_kl_nc[r]++] = 1;
+ 		}
+ 	}
++}
++
++static void bp_kl_finish(int r)
++{
++	unsigned int c, k, added = 0;
++
+ 	if (++bp_kl_rounds[r] < BP_KL_ROUNDS)
+ 		return;
+-	for (c = 0; c < bp_kl_nc[r] && bp_kd_n[r] < 128; c++) {
++	for (c = 0; c < bp_kl_nc[r] && bp_kd_n[r] < 192; c++) {
+ 		if (bp_kl_cnt[r][c] < BP_KL_ROUNDS / 2)
+ 			continue;
+ 		for (k = 0; k < bp_kd_n[r]; k++)
+--- kernel/futex/syscalls.c.k55b	2026-12-02 11:16:15.559176570 -0500
++++ kernel/futex/syscalls.c	2026-12-02 11:16:36.122172161 -0500
+@@ -85,6 +85,7 @@
+ extern pid_t bp_kd_pid[2];
+ int bp_kl_learning(pid_t pid);
+ void bp_kl_collect(int r);
++DECLARE_PER_CPU(int, bp_kl_wait_r);
+ 
+ long do_futex(u32 __user *uaddr, int op, u32 val, ktime_t *timeout,
+ 		u32 __user *uaddr2, u32 val2, u32 val3)
+@@ -123,6 +124,26 @@
+ 		val3 = FUTEX_BITSET_MATCH_ANY;
+ 		fallthrough;
+ 	case FUTEX_WAIT_BITSET:
++#ifdef CONFIG_RISCV
++		/* k57: learn the wait path's data misses up to schedule(). */
++		if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17) {
++			int r = bp_kl_learning(current->pid);
++
++			if (r >= 0) {
++				long ret;
++
++				this_cpu_write(bp_kl_wait_r, r);
++				asm volatile("csrw 0x805, %0" : : "r"(3UL) : "memory");
++				ret = futex_wait(uaddr, flags, val, timeout, val3);
++				if (this_cpu_read(bp_kl_wait_r) >= 0) {
++					/* returned without sleeping: drop the sample */
++					this_cpu_write(bp_kl_wait_r, -1);
++					asm volatile("csrw 0x805, %0" : : "r"(0UL) : "memory");
++				}
++				return ret;
++			}
++		}
++#endif
+ 		return futex_wait(uaddr, flags, val, timeout, val3);
+ 	case FUTEX_WAKE:
+ 		val3 = FUTEX_BITSET_MATCH_ANY;
+--- kernel/futex/waitwake.c.k55	2026-12-02 11:16:15.559176570 -0500
++++ kernel/futex/waitwake.c	2026-12-02 11:16:36.122172161 -0500
+@@ -6,6 +6,12 @@
+ 
+ #include "futex.h"
+ 
++#ifdef CONFIG_RISCV
++/* k57: record index whose FUTEX_WAIT data misses are being learned, or -1 */
++DEFINE_PER_CPU(int, bp_kl_wait_r) = -1;
++void bp_kl_collect_wait(int r);
++#endif
++
+ /*
+  * READ this before attempting to hack on futexes!
+  *
+@@ -351,8 +357,19 @@
+ 		 * flagged for rescheduling. Only call schedule if there
+ 		 * is no timeout, or if it has yet to expire.
+ 		 */
+-		if (!timeout || timeout->task)
++		if (!timeout || timeout->task) {
++#ifdef CONFIG_RISCV
++			{
++				int r = this_cpu_read(bp_kl_wait_r);
++
++				if (r >= 0) {
++					this_cpu_write(bp_kl_wait_r, -1);
++					bp_kl_collect_wait(r);
++				}
++			}
++#endif
+ 			schedule();
++		}
+ 	}
+ 	__set_current_state(TASK_RUNNING);
+ }
