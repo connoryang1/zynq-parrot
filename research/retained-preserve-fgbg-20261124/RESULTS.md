@@ -6,7 +6,25 @@ Image r24 = 12 D and 12 I replay lanes with 12 outstanding replay reads (FPGA `d
 
 **What made 12 lanes stable.** The earlier 12-lane images (r20, r21) froze in all three sessions. The freeze word showed the I-cache UCE stuck in `e_read_wait` with a replay reply at the head of its return queue that matched no valid, issued prefetch slot. Such an orphan reply was never dequeued, so it blocked every later fill (head-of-line deadlock). BP `d45e3a9da` dequeues and drops orphan replies. Where the orphans come from is still unknown; the drain removes the deadlock, not the cause. Simulation never produced one (0 `UCE_ORPHAN` events across the gate).
 
-**Gap to warm.** This session's warm 1/1 round is 52.5k / 53.4k. Against the lowest warm round measured on these kernels (~46k, k53), r24 closes **75%** of the cold-to-warm round gap; against its own sessions' warm round it closes 77%. Replay throughput is 29.7 cycles/line in sim at 12 lanes (8 lanes: 37–38); a warm switch consumes its ~840 lines at ~24 cycles/line. One-cycle wide install reaches 24.5 cycles/line in sim but does not fit beside 12 lanes on the xc7z020 (r23: placement short by 94 slices); r25 (10 lanes + wide install, 27.7 cycles/line in sim) is being routed.
+**Gap to warm.** This session's warm 1/1 round is 52.5k / 53.4k. Against the lowest warm round measured on these kernels (~46k, k53), r24 closes **75%** of the cold-to-warm round gap; against its own sessions' warm round it closes 77%. Replay throughput is 29.7 cycles/line in sim at 12 lanes (8 lanes: 37–38); a warm switch consumes its ~840 lines at ~24 cycles/line. One-cycle wide install reaches 24.5 cycles/line in sim but does not fit beside 12 lanes on the xc7z020 (r23: placement short by 94 slices); r25 (10 lanes + wide install, 27.7 cycles/line in sim; FPGA `928f40d5e`, 50,439 LUTs, WNS +0.006 ns) ran two sessions without a freeze at 118.5k / 115.7k (2.78–2.84x): no gain over r24, and its per-phase switch drain is unchanged (10.1–10.6k), so install speed does not bound the board drain. r24 is kept for its timing margin.
+
+**Memory-latency sensitivity (sim, `replay_latency`, 208 lines; cycles per replayed line).** Replay throughput is lanes divided by round-trip, so it scales with DRAM latency. A warm switch consumes its lines at ~24 cycles/line.
+
+| fake DRAM latency (cycles) | 8 lanes | 12 lanes | cold read of 208 lines | warm read |
+|---|---|---|---|---|
+| 80 | 26.9 | 22.8 | 23.3k | 1.46k |
+| 160 (board-equivalent, used for all results) | 36.9 | 29.7 | 40.0k | 1.46k |
+| 240 | 46.9 | 36.7 | 56.6k | 1.46k |
+
+At 80 cycles, 12 lanes outrun a warm switch's consumption rate. At 160 and 240 they fall behind it, and the switch drain then waits on DRAM.
+
+**Limitations of the current result.**
+- *The waker's syscall starts cold.* The benchmark thrashes all caches right before FUTEX_WAKE, and the earliest kernel trigger is trap entry. The wake phase therefore costs ~26–27k per half-round vs 9.2k warm. Of its I misses, 21–30 are table lines at median positions 44–82 that are fetched but arrive late. The table (380 lines) fits the 512-line L1 I, so this is latency, not self-eviction. Starting replay earlier would need a trigger before the syscall (e.g. user space), which the kernel cannot know about in general.
+- *Lane count is capped by the device.* 12 lanes use 94% of the xc7z020's LUTs; 12 lanes plus wide install do not place. On the board, the switch drain (9–10k vs 1.3k warm) stays bounded by the lane round-trip.
+- *Orphan replay replies.* The drain makes 12 lanes stable, but the source of replies matching no issued slot is not yet identified.
+- *Per-build code table.* The kernel code table is measured on the exact kernel build. A remapped table from a different layout lost 20k per round (k55 with the k53 table).
+- *Warm reference varies* from 46k to 55k with kernel layout, because the 1/1 case still takes I misses. Gap closure is quoted against the lowest (46k).
+- *Session spread.* The tosw phase is bimodal across sessions of the same image and kernel (7k vs 21–23k), which moves the round by ~1–3k.
 
 # Previous best (board, image r19b, kernel k55 `+kl`, 2026-12-02)
 
