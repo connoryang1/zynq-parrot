@@ -1,0 +1,63 @@
+--- switch_to.h.k55	2026-12-02 11:47:16.124066581 -0500
++++ arch/riscv/include/asm/switch_to.h	2026-12-02 11:47:16.148067491 -0500
+@@ -288,16 +288,19 @@
+ 	 * long, and replaying on every switch-in fired 2.5-3.7 full replays plus
+ 	 * drains per handoff on the board (k39, board-k38-hooks). */
+ 	if ((m != 16 && m != 17 && m != 19 && m != 20)
+-	    || READ_ONCE(next->thread.bp_preview_replay_state) != 2
++	    || (READ_ONCE(next->thread.bp_preview_replay_state) != 2
++		&& READ_ONCE(next->thread.bp_preview_replay_state) != 3)
+ 	    || READ_ONCE(next->thread.bp_preview_phys_mm) != next->mm
+ 	    || !next->mm)
+ 		return;
+-	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
+ 	if (m == 16 || m == 17)
+ 		asm volatile("csrw 0x5c0, zero" ::: "memory");
+-	asm volatile("csrw 0x9c3, %0"
+-		     : : "r"((unsigned long)READ_ONCE(next->thread.bp_preview_replay_slot))
+-		     : "memory");
++	/* k58: state 3 = data slot already fired at wakeup */
++	if (READ_ONCE(next->thread.bp_preview_replay_state) == 2)
++		asm volatile("csrw 0x9c3, %0"
++			     : : "r"((unsigned long)READ_ONCE(next->thread.bp_preview_replay_slot))
++			     : "memory");
++	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
+ 	WRITE_ONCE(next->thread.bp_preview_hook_count,
+ 		   READ_ONCE(next->thread.bp_preview_hook_count) + 1);
+ }
+@@ -317,6 +320,24 @@
+ 	WRITE_ONCE(task->thread.bp_preview_replay_state, 2);
+ }
+ 
++/* k58: a mode-17 task's data slot (its user footprint) fires when it is
++ * woken, not at its switch-in. The waker still runs its own FUTEX_WAKE
++ * return and FUTEX_WAIT before the switch (~20-30k cycles), so the replay
++ * overlaps them instead of being drained at the switch. The slot queues
++ * behind the kernel-data slot fired at FUTEX_WAKE (2-entry command queue). */
++static __always_inline void riscv_bp_replay_wake_early(struct task_struct *task)
++{
++	if (READ_ONCE(task->thread.bp_preview_phys_mode) != 17
++	    || READ_ONCE(task->thread.bp_preview_replay_state) != 2
++	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
++	    || !task->mm)
++		return;
++	asm volatile("csrw 0x9c3, %0"
++		     : : "r"((unsigned long)READ_ONCE(task->thread.bp_preview_replay_slot))
++		     : "memory");
++	WRITE_ONCE(task->thread.bp_preview_replay_state, 3);
++}
++
+ /* Consume one successful-wakeup arm at the final architecture hook. Returning
+  * the state to configured prevents later reschedules from replaying again.
+  */
+--- core.c.k55	2026-12-02 11:47:16.128066733 -0500
++++ kernel/sched/core.c	2026-12-02 11:47:16.148067491 -0500
+@@ -4380,6 +4380,8 @@
+ 		    || bp_preview_mode == 17 || bp_preview_mode == 19
+ 		    || bp_preview_mode == 20)
+ 			riscv_bp_replay_arm_late(p);
++		if (bp_preview_mode == 17)
++			riscv_bp_replay_wake_early(p);
+ 		asm volatile("csrr %0, 0xcc0" : "=r"(bp_preview_end)
+ 			     : : "memory");
+ 		WRITE_ONCE(p->thread.bp_preview_last_hook_cycles,
