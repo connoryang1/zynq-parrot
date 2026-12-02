@@ -704,7 +704,13 @@ module top_zynq
      assign csr_data_li[13] = {drops_r, wr_r};
      assign csr_data_li[14] = rd_data_r[31:0];
      assign csr_data_li[15] = rd_data_r[63:32];
-     assign csr_data_li[16] = {8'b0, `ML_U.icache_uce.state_r, `ML_U.dcache_uce.state_r,
+     // [31:24]: I-cache UCE fill handshake, to localize a fill stuck in
+     // e_read_wait with no HP0 read in flight (I-replay hazard).
+     assign csr_data_li[16] = {`ML_U.icache_uce.mem_rev_v_i, `ML_U.icache_uce.mem_rev_ready_and_o,
+                               `ML_U.icache_uce.fsm_rev_v_li, `ML_U.icache_uce.fsm_rev_header_li.payload.prefetch,
+                               `ML_U.icache_uce.data_mem_pkt_v_o, `ML_U.icache_uce.data_mem_pkt_yumi_i,
+                               `ML_U.icache_uce.tag_mem_pkt_v_o, `ML_U.icache_uce.tag_mem_pkt_yumi_i,
+                               `ML_U.icache_uce.state_r, `ML_U.dcache_uce.state_r,
                                `ML_U.core_minimal.fe.controller.state_r,
                                `ML_U.core_minimal.fe.icache.state_r,
                                `ML_U.core_minimal.be.calculator.pipe_mem.dcache.state_r,
