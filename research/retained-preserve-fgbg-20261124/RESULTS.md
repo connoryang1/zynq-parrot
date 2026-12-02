@@ -1,6 +1,10 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
-# Headline: Linux context-switch replay on the board (image r18, kernel k50, 2026-12-01)
+# Current best (board, image r19b, kernel k53 `+kl`, 2026-12-02)
+
+At 12/12 KiB ping-pong with every turn thrashing L1 I, L1 D and L2, the replayed round is 125.8k / 128.2k / 130.6k in three sessions (`board-r19-k54-f`, `board-r19-k53-f`, `board-r19-k53rep`), against ~327–331k cold. That is 2.51–2.63x e2e and 3.21–3.44x net, closing 70–72% of the gap to the warm 1/1 switch (45.9–47.7k). The foreground switch-in latency is 64–68k (2.36–2.50x), against 20–21k warm. The remaining gap is bounded by refill bandwidth (see "Refill-bandwidth floor" in the k52/k53 section below). The k50 section that follows is the previous headline; `+kd` there is still the fg_lat-optimal choice (62.8–64.2k).
+
+# Previous headline: Linux context-switch replay on the board (image r18, kernel k50, 2026-12-01)
 
 Two Linux processes ping-pong over a shared futex on the PYNQ-Z2 BlackParrot image r18 (512-entry kernel code table, 8 I-prefetch lanes; WNS +0.153 ns, 47,528 LUTs). Every turn thrashes L1 I, L1 D and L2 (`+th256`), so every post-switch hit comes from replay. Kernel k50 = k43 (code table fired at futex entry) + k47 (each task's kernel stack, task_struct, mm and the run queue replayed at FUTEX_WAKE) + k50 (`sched_clock` reads the cycle CSR instead of the trapping `time` CSR); code table measured from the same kernel, 375 lines including the OpenSBI lines (`k50-schedclk-fresh.nbf`); benchmark dyn32 (`sdrain+kd+sym+th256`). Session `board-r18-k50final` (repeat of `board-r18-k50`/`-f`):
 
