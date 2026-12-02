@@ -1,8 +1,14 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
-# Current best (board, image r19b, kernel k53 `+kl`, 2026-12-02)
+# Current best (board, image r19b, kernel k55 `+kl`, 2026-12-02)
 
-At 12/12 KiB ping-pong with every turn thrashing L1 I, L1 D and L2, the replayed round is 125.8k / 128.2k / 130.6k in three sessions (`board-r19-k54-f`, `board-r19-k53-f`, `board-r19-k53rep`), against ~327–331k cold. That is 2.51–2.63x e2e and 3.21–3.44x net, closing 70–72% of the gap to the warm 1/1 switch (45.9–47.7k). The foreground switch-in latency is 64–68k (2.36–2.50x), against 20–21k warm. The remaining gap is bounded by refill bandwidth (see "Refill-bandwidth floor" in the k52/k53 section below). The k50 section that follows is the previous headline; `+kd` there is still the fg_lat-optimal choice (62.8–64.2k).
+At 12/12 KiB ping-pong with every turn thrashing L1 I, L1 D and L2, the replayed round is 124.5k / 124.3k in two sessions (`board-r19-k55-f`, `board-r19-k55rep`), against ~331k cold: 2.66–2.67x e2e and 3.48x net, fg_lat 64.1–65.1k (2.48–2.55x). 8/8: 2.58x; 4/4: 2.34x; `+kd` 12/12: 132.9k (2.49x, fg_lat 60.5k). No freeze or oops in either session.
+
+k55 = k53 plus one change: the shared kernel code table fires at trap entry (`entry.S`, right after `_save_context` saves t0; the replay mode is mirrored into `thread_info`, whose line the entry path already loads) instead of in `do_futex`. Before, the trap/syscall entry path (`_save_context` .. `do_futex`) ran ahead of the trigger and missed serially; wake-phase in-table I misses fall from 34–41 to 20.5 per window. The table must be re-measured on the new kernel: the k53 table remapped by symbol gave 144.6k because the changed entry code fell out of it.
+
+**Gap to warm.** Against the k53 sessions' warm 1/1 round (45.9–47.7k), k55 closes 72–73% of the round gap (k53: 70–72%). k55's own warm 1/1 round is slower, 51.5k / 55.3k (its warm wait path takes ~22 I misses vs 8 under k53, a code-layout effect in the uninstrumented warm path); against that in-session reference the closure would read 74–75%, but we quote the lower figure. The remaining gap: the waker's FUTEX_WAKE starts fully cold (the thrash runs right before it), so its first lines miss before any trigger can fetch them; the switch drain is bounded by replay throughput (37–38 cycles/line at 8 lanes). The 12-lane image r20 brings the round to 119.6–123.2k with k53 but froze in both of its sessions (open I-replay hazard, below), so it is not part of this result.
+
+**Previous best (k53, same image):** 125.8k / 128.2k / 130.6k in three sessions (`board-r19-k54-f`, `board-r19-k53-f`, `board-r19-k53rep`), 2.51–2.63x e2e, 3.21–3.44x net, fg_lat 64–68k.
 
 # Previous headline: Linux context-switch replay on the board (image r18, kernel k50, 2026-12-01)
 
