@@ -1,0 +1,96 @@
+--- a/arch/riscv/kernel/entry.S
++++ b/arch/riscv/kernel/entry.S
+@@ -44,6 +44,16 @@
+ 	REG_S x5,  PT_T0(sp)
+ 	save_from_x6_to_x31
+ 
++	/* k55: a mode-17 (code+data replay) task fires the shared kernel code
++	 * table at trap entry instead of at do_futex, so the trap/syscall entry
++	 * path (_save_context .. do_futex, ~20 serial misses after a thrashing
++	 * turn) streams in on the replay lanes. t0 is reloaded below. */
++	lbu t0, TASK_TI_BP_MODE(tp)
++	addi t0, t0, -17
++	bnez t0, 1f
++	csrw 0x5c0, zero
++1:
++
+ 	/*
+ 	 * Disable user-mode memory access as it should only be set in the
+ 	 * actual user copy routines.
+--- a/arch/riscv/kernel/asm-offsets.c
++++ b/arch/riscv/kernel/asm-offsets.c
+@@ -21,6 +21,7 @@
+ void asm_offsets(void)
+ {
+ 	OFFSET(TASK_THREAD_RA, task_struct, thread.ra);
++	OFFSET(TASK_TI_BP_MODE, task_struct, thread_info.bp_mode);
+ 	OFFSET(TASK_THREAD_SP, task_struct, thread.sp);
+ 	OFFSET(TASK_THREAD_S0, task_struct, thread.s[0]);
+ 	OFFSET(TASK_THREAD_S1, task_struct, thread.s[1]);
+--- a/arch/riscv/include/asm/thread_info.h
++++ b/arch/riscv/include/asm/thread_info.h
+@@ -60,6 +60,9 @@
+ 	long			user_sp;	/* User stack pointer */
+ 	int			cpu;
+ 	unsigned long		syscall_work;	/* SYSCALL_WORK_ flags */
++	/* k55: copy of thread.bp_preview_phys_mode, in the line the trap
++	 * entry already loads (kernel_sp), for the entry-time replay fire. */
++	unsigned char		bp_mode;
+ };
+ 
+ /*
+--- a/arch/riscv/kernel/process.c
++++ b/arch/riscv/kernel/process.c
+@@ -100,6 +100,7 @@
+ 		pinned |= !!task->thread.bp_preview_pin[i];
+ 	pinned |= !!task->thread.bp_replay_npages;
+ 	WRITE_ONCE(task->thread.bp_preview_phys_mode, 0);
++	WRITE_ONCE(task->thread_info.bp_mode, 0);
+ 	WRITE_ONCE(task->thread.bp_preview_replay_state, 0);
+ 	WRITE_ONCE(task->thread.bp_preview_phys_mm, NULL);
+ 	for (i = 0; i < BP_PREVIEW_ADDRS; i++)
+@@ -175,6 +176,7 @@
+ 	}
+ 	WRITE_ONCE(task->thread.bp_preview_phys_mm, any ? task->mm : NULL);
+ 	WRITE_ONCE(task->thread.bp_preview_phys_mode, 0);
++	WRITE_ONCE(task->thread_info.bp_mode, 0);
+ 	WRITE_ONCE(task->thread.bp_preview_replay_state, 0);
+ 	return 0;
+ }
+@@ -286,6 +288,7 @@
+ 	       sizeof(dst->thread.bp_preview_paddr));
+ 	dst->thread.bp_preview_phys_mm = NULL;
+ 	dst->thread.bp_preview_phys_mode = 0;
++	dst->thread_info.bp_mode = 0;
+ 	dst->thread.bp_preview_replay_slot = 0;
+ 	dst->thread.bp_preview_replay_state = 0;
+ 	dst->thread.bp_replay_pages = NULL;
+@@ -312,6 +315,7 @@
+ 	       sizeof(p->thread.bp_preview_paddr));
+ 	p->thread.bp_preview_phys_mm = NULL;
+ 	p->thread.bp_preview_phys_mode = 0;
++	p->thread_info.bp_mode = 0;
+ 	p->thread.bp_preview_replay_slot = 0;
+ 	p->thread.bp_preview_replay_state = 0;
+ 	p->thread.bp_replay_pages = NULL;
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -3208,6 +3208,7 @@
+ 			break;
+ 		}
+ 		WRITE_ONCE(me->thread.bp_preview_phys_mode, (unsigned char)arg2);
++		WRITE_ONCE(me->thread_info.bp_mode, (unsigned char)arg2);
+ 		error = 0;
+ 		break;
+ 	case PR_BP_PREVIEW_REPLAY_CONFIG: {
+--- a/kernel/futex/syscalls.c
++++ b/kernel/futex/syscalls.c
+@@ -99,7 +99,7 @@
+ 	 * code; previously the table fired only at the partner's switch-in,
+ 	 * after the wake path had already missed. */
+ 	if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17) {
+-		asm volatile("csrw 0x5c0, zero" ::: "memory");
++		/* k55: the code table now fires at trap entry (entry.S). */
+ 		/* k47: and the shared kernel-data slot (both tasks' stacks,
+ 		 * task_structs, run queue) on FUTEX_WAKE. */
+ 		if (cmd == FUTEX_WAKE && current->pid
