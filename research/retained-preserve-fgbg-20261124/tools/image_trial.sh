@@ -4,7 +4,7 @@
 # Board A/B of one routed image: wait for the farm build under <farm-log-root>
 # (and, if given, a sim gate's .done file: any non-PASS line cancels the build),
 # print status/LUTs/WNS, then run two independent board sessions
-# (<prefix>, <prefix>b) of the standard cells with $NBF, printing the e2e and
+# (<prefix>, <prefix>b; override with SESS) of the standard cells with $NBF, printing the e2e and
 # phase summaries and any real freeze/oops lines.
 R=$(cd "$(dirname "$0")/.." && pwd); cd $R
 LR=$1 SP=$2 GATE=$3
@@ -21,7 +21,7 @@ until J=$(ls -d $LR/2026*/ 2>/dev/null | head -1) && grep -qE 'PASS|FAIL|CANCEL'
 J=${J%/}; echo "== route $(cat $J/status)"; grep -E 'Slice LUTs  ' $J/summary.txt | head -1
 grep -A2 'WNS(ns)' $J/summary.txt | sed -n 3p | awk '{print "WNS", $1}'
 grep -q PASS $J/status || { grep -a -E 'Place 30-487|^ERROR' $J/console.log | head -3 | cut -c1-250; exit 1; }
-for O in $SP ${SP}b; do
+for O in ${SESS:-$SP ${SP}b}; do
   BP_CTRL_NEW=$CTRL tools/board_session_retry.sh --package $J/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64 \
     --nbf $NBF --elf $ELF --runtime-ms 4200000 --out $O \
     --case '48 4 8 12 12 scan scan sdrain+kl+sym+th256' --case '48 4 8 12 12 scan scan sdrain+kd+sym+th256' \
