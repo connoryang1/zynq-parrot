@@ -12,6 +12,9 @@
 #include <stdint.h>
 #include "bp_utils.h"
 
+#ifndef ILEARN
+#define ILEARN 2   /* skipped I triggers before learning: the model's BP_REPLAY_HWREC_ILEARN */
+#endif
 #define A_LINES 128
 #define B_KIB 256
 #define FG_CODE_KIB 8
@@ -61,7 +64,7 @@ int main(void) {
   uint64_t cold = touch(&sink), warm = touch(&sink);
   dtrig(0); dtrig(1); dtrig(0); dtrig(1);      /* two skipped triggers each */
   sink += evict();
-  CSRW(0x9c3, 0);                              /* third: learn window opens */
+  CSRW(0x9c3, 0);                              /* learn window opens */
   sink += touch(&sink);
   CSRW(0x9c3, 1);                              /* closes slot 0's window */
   uint64_t rd = 0;
@@ -78,9 +81,9 @@ int main(void) {
   /* ---- I ---- */
   uint64_t x = 0;
   x += evict_code(1);
-  CSRW(0x5c0, 0); spin(2000); CSRW(0x5c0, 0); spin(2000);
+  for (unsigned k = 0; k < ILEARN; ++k) { CSRW(0x5c0, 0); spin(2000); }  /* skipped triggers */
   x += evict_code(2);
-  CSRW(0x5c0, 0);                              /* third: learn window opens */
+  CSRW(0x5c0, 0);                              /* learn window opens */
   x += fg_code(3);
   CSRW(0x9c3, 2); CSRW(0x9c3, 3);              /* two D triggers */
   CSRW(0x5c0, 0);                              /* closes the code window */

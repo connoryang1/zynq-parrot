@@ -16,6 +16,9 @@
 #include <stdint.h>
 #include "bp_utils.h"
 
+#ifndef ILEARN
+#define ILEARN 2   /* skipped I triggers before learning: the model's BP_REPLAY_HWREC_ILEARN */
+#endif
 #define A_LINES 128
 #define B_KIB 256
 #define FG_CODE_KIB 8
@@ -64,9 +67,9 @@ int main(void) {
   /* ---- I ---- */
   uint64_t x = 0;
   x += evict_code(1);
-  CSRW(0x5c0, 0); spin(2000); CSRW(0x5c0, 0); spin(2000);
+  for (unsigned k = 0; k < ILEARN; ++k) { CSRW(0x5c0, 0); spin(2000); }  /* skipped triggers */
   x += evict_code(2);
-  CSRW(0x5c0, 0);                              /* third: learn window opens */
+  CSRW(0x5c0, 0);                              /* learn window opens */
   x += evict_code(9);                          /* 768 lines: overflows the table */
   uint64_t st0 = CSRR(0x5c0);
   unsigned ovf = (st0 >> 4) & 0x3ff;           /* must be discarded (0) */
