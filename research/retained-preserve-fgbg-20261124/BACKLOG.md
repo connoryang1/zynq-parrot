@@ -19,8 +19,8 @@ Goal: 12/12 thrashed ping-pong round as close to warm (~69k) as possible, robust
 
 | id | kind | item | status |
 |---|---|---|---|
-| S-lx | sim | Linux-proxy ping-pong: does bandwidth limit the gap? | ~450 lines: no (12 lanes 94.9%, 16 lanes 94.8%, wide 96.4%); ~706-line proxy running (lb12/lb16/lb12w) |
-| S-pipe | sim+RTL | pipeline the UCE prefetch installer (overlap read_tag/check/invalidate of line N+1 with line N's fill) to cut cycles/line without the 512-bit datapath | on hold: only if S-lx at Linux size shows a bandwidth gap |
+| S-lx | sim | Linux-proxy ping-pong: does bandwidth limit the gap? | ~450 lines: no (12 lanes 94.9%, 16 lanes 94.8%, wide 96.4%); ~706 lines: no either (12 lanes 99.3%, 16 lanes 99.8%, wide 100.6%) — done |
+| S-pipe | sim+RTL | pipeline the UCE prefetch installer (overlap read_tag/check/invalidate of line N+1 with line N's fill) to cut cycles/line without the 512-bit datapath | dropped for now: S-lx shows no bandwidth gap at Linux size |
 | S-half | sim+RTL | 2-beat (256-bit) install instead of 8×64 or 1×512: most of wide fill's gain at about half its area/timing cost | on hold (as S-pipe) |
 | S-l16 | sim | 16 lanes without wide fill | done: 25.3 c/l (12 lanes 29.8; wide@12 24.5; both@16 20.3) |
 | A-hier | fpga | per-module LUT breakdown of r34 (`tools/hier_util.sh`) to find area to recover for lanes or wider install; run only when bp1 is idle | after r36 route |
