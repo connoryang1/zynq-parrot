@@ -55,7 +55,7 @@ int main(void) {
   x += code_a(7); x += code_b(7);        /* races the replay of code_a */
   close_window();
   unsigned c2 = count();
-  for (unsigned k = 0; k < 4; ++k) {     /* remaining append windows, then none */
+  for (unsigned k = 0; k < 4; ++k) {     /* 2nd append window records code_b; then stable */
     x += evict_code(20 + k);
     CSRW(0x5c0, 0);
     x += code_a(30 + k); x += code_b(30 + k);
@@ -70,9 +70,9 @@ int main(void) {
   bp_print_string("IAPP "); kv("first=", c1); kv("appended=", c2); kv("later=", c3); kv("cold=", cold);
   kv("replayed=", rep); kv("warm=", warm); bp_print_string("\n");
   if (c1 < BLK_KIB * 16 || c1 > BLK_KIB * 16 + 24) fail |= 1;          /* code_a only */
-  if (c2 < c1 + BLK_KIB * 16 || c2 > c1 + BLK_KIB * 16 + 24) fail |= 2; /* + code_b only */
+  if (c2 > c1 + 8) fail |= 2;                       /* two-hit: first sighting only marks */
   if (!(rep * 2 < cold)) fail |= 4;
-  if (c3 > c2 + 8) fail |= 8;                                          /* stable */
+  if (c3 < c1 + BLK_KIB * 16 || c3 > c1 + BLK_KIB * 16 + 24) fail |= 8; /* + code_b on 2nd hit, then stable */
   bp_print_string(x == 0x1234 ? "x\n" : "");
   if (fail) { kv("IAPP fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_iapp\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_iapp\n");
