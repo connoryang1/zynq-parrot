@@ -3,8 +3,11 @@
  * The first learning window runs only code_a, so the table misses code_b.
  * The next eligible 0x5c0 trigger replays code_a and opens an append window
  * that runs code_a + code_b: only the residual misses (code_b) are appended.
- * A later replay must then make code_a + code_b near warm, and the table
- * count must cover both blocks without re-recording code_a.
+ * The append window starts running code right after the trigger, so demand
+ * misses race the replay of code_a: they must not be appended again (presence
+ * filter). Further windows must leave the count unchanged (no relearn loop,
+ * board-r33). A later replay must then make code_a + code_b near warm, and
+ * the table count must cover both blocks without re-recording code_a.
  */
 #include <stdint.h>
 #include "bp_utils.h"
@@ -49,20 +52,27 @@ int main(void) {
   uint64_t t0 = cycles(); x += code_a(5); x += code_b(5); uint64_t cold = cycles() - t0;
   x += evict_code(6);
   CSRW(0x5c0, 0);                        /* replays code_a; append window opens */
-  spin(60000);
-  x += code_a(7); x += code_b(7);
+  x += code_a(7); x += code_b(7);        /* races the replay of code_a */
   close_window();
   unsigned c2 = count();
+  for (unsigned k = 0; k < 4; ++k) {     /* remaining append windows, then none */
+    x += evict_code(20 + k);
+    CSRW(0x5c0, 0);
+    x += code_a(30 + k); x += code_b(30 + k);
+    close_window();
+  }
+  unsigned c3 = count();
   x += evict_code(8);
   CSRW(0x5c0, 0);                        /* replay (second append window, left open) */
   spin(150000);
   t0 = cycles(); x += code_a(9); x += code_b(9); uint64_t rep = cycles() - t0;
   t0 = cycles(); x += code_a(10); x += code_b(10); uint64_t warm = cycles() - t0;
-  bp_print_string("IAPP "); kv("first=", c1); kv("appended=", c2); kv("cold=", cold);
+  bp_print_string("IAPP "); kv("first=", c1); kv("appended=", c2); kv("later=", c3); kv("cold=", cold);
   kv("replayed=", rep); kv("warm=", warm); bp_print_string("\n");
   if (c1 < BLK_KIB * 16 || c1 > BLK_KIB * 16 + 24) fail |= 1;          /* code_a only */
   if (c2 < c1 + BLK_KIB * 16 || c2 > c1 + BLK_KIB * 16 + 24) fail |= 2; /* + code_b only */
   if (!(rep * 2 < cold)) fail |= 4;
+  if (c3 > c2 + 8) fail |= 8;                                          /* stable */
   bp_print_string(x == 0x1234 ? "x\n" : "");
   if (fail) { kv("IAPP fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_iapp\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_iapp\n");
