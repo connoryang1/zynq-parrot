@@ -120,17 +120,28 @@ static void print_kv(char *k, uint64_t v) {
   bp_print_string(k); bp_hprint_uint64(v); bp_print_string(" ");
 }
 
-/* Address lists. */
+/* Address lists. The code table holds IPX_ENTRIES in total and must match the
+ * model's BP_IPREFIX_ENTRIES: the CSR field widths follow it (0x7c1 index in
+ * the top log2(N) bits; 0x5c0 start in bits log2(N)-1:0, count above it). A
+ * mismatch silently scatters the table (sim lx12, 2026-12-04: wild loads).
+ * A data slot holds DSLOT_MAX (model DRE, <= 1024). */
+#ifndef IPX_ENTRIES
+#define IPX_ENTRIES 256
+#endif
+#define IPX_IDX_W (IPX_ENTRIES == 512 ? 9 : 8)
+#ifndef DSLOT_MAX
+#define DSLOT_MAX 256
+#endif
 static unsigned i_start[2], i_count[2], d_count[2];
 static unsigned n_i;
 static void rec_i(const void *p, unsigned bytes) {
   uintptr_t a = (uintptr_t)p & ~63UL, e = (uintptr_t)p + bytes;
-  for (; a < e && n_i < 256; a += 64, ++n_i)
-    CSRW(0x7c1, ((uint64_t)n_i << 56) | a);
+  for (; a < e && n_i < IPX_ENTRIES; a += 64, ++n_i)
+    CSRW(0x7c1, ((uint64_t)n_i << (64 - IPX_IDX_W)) | a);
 }
 static void rec_d(unsigned slot, const volatile void *p, unsigned bytes) {
   uintptr_t a = (uintptr_t)p & ~63UL, e = (uintptr_t)p + bytes;
-  for (; a < e && d_count[slot] < 256; a += 64, ++d_count[slot]) {
+  for (; a < e && d_count[slot] < DSLOT_MAX; a += 64, ++d_count[slot]) {
     unsigned n = d_count[slot];
     CSRW(0x9c1, ((uint64_t)slot << 45) | ((uint64_t)((n >> 5) & 0x1f) << 48)
                 | ((uint64_t)(n & 0x1f) << 40) | a);
@@ -138,7 +149,7 @@ static void rec_d(unsigned slot, const volatile void *p, unsigned bytes) {
 }
 static void replay(unsigned p) {
   CSRW(0x9c3, p);                                              /* data slot p */
-  CSRW(0x5c0, (1ULL << 63) | ((uint64_t)i_count[p] << 8) | i_start[p]);  /* code */
+  CSRW(0x5c0, (1ULL << 63) | ((uint64_t)i_count[p] << IPX_IDX_W) | i_start[p]);  /* code */
 }
 
 #define STREAM_HEAD_WORDS W(STREAM_KIB - TAIL_KIB)
