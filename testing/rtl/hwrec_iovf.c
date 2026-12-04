@@ -1,7 +1,7 @@
 /* Overflow handling of the hardware-recorded I footprint (BP_REPLAY_HWREC).
- * Derived from hwrec_test.c: the first learning window runs 768 code lines,
- * overflows the 512-entry table and must be discarded (count 0); the next
- * 0x5c0 trigger must reopen learning at once and record only fg_code.
+ * Derived from hwrec_test.c: learning windows that run 768 code lines
+ * overflow the 512-entry table and must be discarded (count 0); learning then
+ * restarts and records only fg_code (BP r37: IWIN windows, >=2 sightings).
  *
  * Bare metal, M mode; build the model with BP_REPLAY_HWREC_URUN=0 so I
  * triggers are eligible without a user-mode run.
@@ -57,6 +57,16 @@ static uint64_t touch(uint64_t *sum) {
 }
 static void dtrig(unsigned slot) { CSRW(0x9c3, slot); spin(20000); }
 
+/* BP r37 learns the I table over IWIN windows (1 + hwrec_i_append_lp) with
+ * the table unpublished, keeping lines that miss in at least two of them. A
+ * window opens on an eligible 0x5c0 and closes on the first 0x5c0 after two
+ * D triggers. */
+#ifndef IWIN
+#define IWIN 4
+#endif
+#define LEARN_I(body) do { for (unsigned w_ = 0; w_ < IWIN; ++w_) {             \
+    x += evict_code(60 + w_); CSRW(0x5c0, 0); body;                            \
+    CSRW(0x9c3, 2); CSRW(0x9c3, 3); CSRW(0x5c0, 0); } } while (0)
 int main(void) {
   uint64_t sink = 0;
   (void)touch; (void)dtrig;
@@ -68,15 +78,11 @@ int main(void) {
   uint64_t x = 0;
   x += evict_code(1);
   for (unsigned k = 0; k < ILEARN; ++k) { CSRW(0x5c0, 0); spin(2000); }  /* skipped triggers */
-  x += evict_code(2);
-  CSRW(0x5c0, 0);                              /* learn window opens */
-  x += evict_code(9);                          /* 768 lines: overflows the table */
-  uint64_t st0 = CSRR(0x5c0);
-  unsigned ovf = (st0 >> 4) & 0x3ff;           /* must be discarded (0) */
-  CSRW(0x5c0, 0);                              /* relearn window opens at once */
-  x += fg_code(3);
-  CSRW(0x9c3, 2); CSRW(0x9c3, 3);              /* two D triggers */
-  CSRW(0x5c0, 0);                              /* closes the code window */
+  /* 768 lines in every window: the second window's repeats fill the table,
+   * which must be discarded (count 0); the next IWIN windows relearn. */
+  LEARN_I(x += evict_code(9));
+  unsigned ovf = (CSRR(0x5c0) >> 4) & 0x3ff;
+  LEARN_I(x += fg_code(3));
   uint64_t st = CSRR(0x5c0);
   unsigned cnt = (st >> 4) & 0x3ff;
   x += evict_code(4);

@@ -53,6 +53,16 @@ static uint64_t touch(uint64_t *sum) {
 }
 static void dtrig(unsigned slot) { CSRW(0x9c3, slot); spin(20000); }
 
+/* BP r37 learns the I table over IWIN windows (1 + hwrec_i_append_lp) with
+ * the table unpublished, keeping lines that miss in at least two of them. A
+ * window opens on an eligible 0x5c0 and closes on the first 0x5c0 after two
+ * D triggers. */
+#ifndef IWIN
+#define IWIN 4
+#endif
+#define LEARN_I(body) do { for (unsigned w_ = 0; w_ < IWIN; ++w_) {             \
+    x += evict_code(60 + w_); CSRW(0x5c0, 0); body;                            \
+    CSRW(0x9c3, 2); CSRW(0x9c3, 3); CSRW(0x5c0, 0); } } while (0)
 int main(void) {
   uint64_t sink = 0;
   unsigned fail = 0;
@@ -82,11 +92,7 @@ int main(void) {
   uint64_t x = 0;
   x += evict_code(1);
   for (unsigned k = 0; k < ILEARN; ++k) { CSRW(0x5c0, 0); spin(2000); }  /* skipped triggers */
-  x += evict_code(2);
-  CSRW(0x5c0, 0);                              /* learn window opens */
-  x += fg_code(3);
-  CSRW(0x9c3, 2); CSRW(0x9c3, 3);              /* two D triggers */
-  CSRW(0x5c0, 0);                              /* closes the code window */
+  LEARN_I(x += fg_code(3));
   uint64_t st = CSRR(0x5c0);
   unsigned cnt = (st >> 4) & 0x3ff;
   x += evict_code(4);

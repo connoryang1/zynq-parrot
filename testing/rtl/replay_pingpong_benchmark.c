@@ -128,6 +128,12 @@ static void print_kv(char *k, uint64_t v) {
 #ifndef IPX_ENTRIES
 #define IPX_ENTRIES 256
 #endif
+#ifndef JUNK_I
+#define JUNK_I 0
+#endif
+#ifndef JUNK_FIRST
+#define JUNK_FIRST 0
+#endif
 #define IPX_IDX_W (IPX_ENTRIES == 512 ? 9 : 8)
 #ifndef DSLOT_MAX
 #define DSLOT_MAX 256
@@ -168,8 +174,13 @@ int main(void) {
   }
   for (unsigned p = 0; p < 2; ++p) {
     i_start[p] = n_i;
+    /* JUNK_I > 0 pads the code list with lines that never execute (the
+     * partner's stream data), before (JUNK_FIRST) or after the real ones:
+     * the sensitivity of replay to a noisy learned table. */
+    if (JUNK_I && JUNK_FIRST) rec_i((const void *)stream[p ^ 1], JUNK_I * 64);
     rec_i((const void *)sw_code, SW_CODE_KIB * 1024 + 64);
     rec_i((const void *)hot_code[p], HOT_CODE_KIB * 1024 + 64);
+    if (JUNK_I && !JUNK_FIRST) rec_i((const void *)stream[p ^ 1], JUNK_I * 64);
     i_count[p] = n_i - i_start[p];
     rec_d(p, sw, sizeof(sw));
     rec_d(p, hot[p], sizeof(hot[p]));
