@@ -6,7 +6,7 @@
 set -euo pipefail
 label=$1; delay=$2; sets=$3; shift 3
 TOP=/home/coyang/zynq-parrot-retained-preserve-20261124
-BP=/home/coyang/bp-retained-preserve-20261124
+BP=${BP_SRC:-/home/coyang/bp-retained-preserve-20261124}   # BP_SRC: alternate BP tree (simq RTL variants)
 INSTALL=/home/coyang/zynq-parrot-linux-research/install
 IMPORT=/home/coyang/zynq-parrot-linux-research/import
 HERE=$TOP/research/retained-preserve-fgbg-20261124

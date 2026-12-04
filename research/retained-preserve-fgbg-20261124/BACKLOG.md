@@ -1,0 +1,38 @@
+# Replay experiment backlog
+
+This is the prioritized queue of experiments for the Linux context-switch replay work. Sim items run continuously through `tools/simq.sh`, including while FPGA routes and board sessions are in flight. Board items are serialized and run one image at a time. Results go to `WORK_LOG.md`; an item leaves this list once it is done or explicitly dropped.
+
+Goal: 12/12 thrashed ping-pong round as close to warm (~69k) as possible, robust across boots. Best board: r31c 117.2k (one boot in three). Software headline: 114–117k.
+
+## P0: robust hardware-recorded footprints (HWREC)
+
+| id | kind | item | status |
+|---|---|---|---|
+| B-r36 | board | r36 = r34 + two-hit I append rule; 3 boots, pass if all reach ≤ ~117k | routing |
+| S-noise | sim | directed test `hwrec_inoise`: one-off code blocks must not grow the I table | done: r36 PASS (65→65→131→133), r34 control FAIL (→329) |
+| S-dvar | sim | D-side: repeat the cap/rot tests with noisy windows to confirm the D table is as stable as the board suggests | backlog |
+| C-swdel | code | after a robust HWREC board result: delete software prctl/footprint learning paths (kernel, benchmark, RTL config path) | blocked on B-r36 |
+
+## Gap to warm: refill bandwidth (~840 lines/switch at ~30 cycles/line on the board)
+
+| id | kind | item | status |
+|---|---|---|---|
+| S-pipe | sim+RTL | pipeline the UCE prefetch installer (overlap read_tag/check/invalidate of line N+1 with line N's fill) to cut cycles/line without the 512-bit datapath | next |
+| S-half | sim+RTL | 2-beat (256-bit) install instead of 8×64 or 1×512: most of wide fill's gain at about half its area/timing cost | backlog |
+| S-l16 | sim | 16 lanes without wide fill | done: 25.3 c/l (12 lanes 29.8; wide@12 24.5; both@16 20.3) |
+| A-hier | fpga | per-module LUT breakdown of r34 (`tools/hier_util.sh`) to find area to recover for lanes or wider install; run only when bp1 is idle | after r36 route |
+| S-useful | sim | fraction of replayed lines actually touched before eviction in the pp benchmark (over-replay = wasted bandwidth) | backlog |
+
+## P1–P3 (from the agreed plan)
+
+| id | kind | item | status |
+|---|---|---|---|
+| P1-slots | sim+kernel | slot assignment for >2 tasks (today parent = 0/2, child = 1/3 are fixed); sim: 3–4 contexts rotating through 4 D slots | backlog |
+| P2-ctx | sim | multi-context CSR ctxtsw integration in an isolated worktree | backlog |
+| P3-tlb | board | sparse-page TLB workload | backlog |
+
+## Dropped (with reason)
+
+- Full 512-bit wide fill on PYNQ-Z2: r35 failed placement and r35b missed timing (WNS −1.86 ns). Sim-only: 24.5 vs 29.8 cycles/line at 12 lanes.
+- Wider dcache fill (128/512): the core hangs before the first instruction.
+- I append without a filter (r34): fills the table with one-off lines; 155–161k.
