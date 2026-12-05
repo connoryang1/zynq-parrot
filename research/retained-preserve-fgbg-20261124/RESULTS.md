@@ -1,6 +1,37 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
-# Current best (board, image r24, kernel k55 `+kl`, 2026-12-02)
+# Current best (board, image r38c, hardware-recorded footprints, kernel k63, 2026-12-05)
+
+Image r38c records the replay tables in hardware (HWREC); software no longer measures or installs any footprint. It is FPGA `fpga/replay-lane12-dsilent-20261205` with BP `5a6313c9d` (`replay/hwrec-dsilent-20261205`): 12 D and 12 I replay lanes, 50,223 LUTs (94.4%), 77 BRAM tiles, WNS +0.097 ns. The kernel (k63, `k63-hwcap.nbf`) only fires triggers. The core learns the 512-entry code table and four data slots on its own, then replays them at each trigger. Benchmark: 12/12 KiB ping-pong, `sdrain` policy, every turn thrashing L1 I, L1 D and L2.
+
+| session | `+kl` 12/12 | `+kd` 12/12 | `+kl` 8/8 | `+kl` 4/4 | code table |
+|---|---|---|---|---|---|
+| board-r38c-k63 | 112.5k (2.99x) | 113.4k (2.94x) | 110.7k | 110.4k | 381 lines |
+| board-r38c-k63b | 113.1k (2.94x) | 114.8k (2.90x) | 110.6k | 103.8k | 381 lines |
+| board-r38c-k63c | 114.6k (2.89x) | 113.5k (2.94x) | 108.6k | 108.7k | 378 lines |
+
+All six 12/12 rounds fall in 112.5–114.8k, against a cold round of 332–337k. That is 2.89–2.99x e2e, 3.95–4.15x net, and fg_lat 50.9–53.1k (3.05–3.20x). The request work phase is 3.4–3.6k against 82–83k cold (23–24x). This is the best and tightest board result so far: r24, with software-measured tables, gave 116–117k, and the most recent software headline was 114–117k.
+
+**How the tables are learned (r37b + r38c).** A slot learns over four of its own windows while it is not yet replaying. It records a line only on its second sighting. The first window only marks lines; one-off lines never get in. Recording stops at the slot's cap. A code window that would fill the table is discarded and learning restarts. Single-window learning was unreliable:
+- r36 filled the code table to 512 on every boot (151–162k).
+- r37b fixed the code side; the code table was 383–384 lines on 5 of 5 boots. One boot's data slot still learned a bad window (work phase 19.0k, 136.6k round).
+- r38c adds the same rule for the data slots. Its first-sighting filters are block RAM, 16K entries per slot. r38's shared 16K×4 LUT-RAM filters did not place on the xc7z020. r38b's 4K versions let one slot's eviction stream erase another's marks in sim.
+
+**Gap to warm.** The warm 1/1 round in these sessions is 60.9–62.1k. r38c's 12/12 round closes **81–82%** of the cold-to-warm gap. Per half-round, the phases (warm → r38c) are:
+- wake: 11.2–12.6k → 20.6–22.3k
+- tosw: 10.6–13.2k → 5.3–13.2k (bimodal across sessions)
+- sw: 1.4–1.5k → 8.1–9.0k
+- ret: 2.5–2.7k → 4.5–4.8k
+- work: at warm
+
+**Limitations.**
+- *The waker's path before its first trigger starts cold.* The benchmark thrashes all caches right before FUTEX_WAKE, and the earliest trigger is trap entry. The wake phase still takes ~21–27 I and 11–14 D misses and costs ~+9.5k per half-round over warm. Trigger-driven replay cannot cover code that runs before the trigger. This gap is structural under an always-thrash workload.
+- *The `sdrain` switch wait (+6.7k per half-round).* The scheduler waits for the replay to drain at the switch, with ~1–3 misses left. Draining only the code prefix and letting data finish under demand is untested (K-cdrain).
+- *Device limits.* 12 lanes use 94% of LUTs. In sim, bandwidth is not the limit at Linux footprint sizes (12 lanes: 94.9–99.3% of a 16-lane or wide-fill model).
+- *Slot assignment is fixed for two tasks* (parent 0/2, child 1/3). More than two tasks per core need a slot policy (P1-slots).
+- *Hash filters are approximate.* A collision can drop a line or admit one early. The sim gate (hw14) bounds this for the directed tests, and the board showed no outlier in 3 boots.
+
+# Previous best (board, image r24, software-measured tables, kernel k55 `+kl`, 2026-12-02)
 
 Image r24 = 12 D and 12 I replay lanes with 12 outstanding replay reads (FPGA `d664cac31`, BP `d45e3a9da`; 50,162 LUTs = 94.3%, WNS +0.024 ns). Same kernel and code table as below (`k55-entry-fresh.nbf`). At 12/12 KiB ping-pong with every turn thrashing L1 I, L1 D and L2, the replayed round is **117.2k / 116.0k** in two independent sessions (`board-r24-k55`, `board-r24-k55b`), against ~330k cold: **2.82–2.84x e2e, 3.79–3.84x net**, fg_lat 59.6–59.9k (2.69–2.71x). 8/8: 2.54–2.57x; 4/4: 2.35–2.44x; `+kd` 12/12: 126.1–126.4k (2.62–2.66x, fg_lat 57.0–59.2k). No-replay thrash control: 1.00x. All six cases ran in both sessions with no freeze or oops.
 
@@ -26,7 +57,7 @@ At 80 cycles, 12 lanes outrun a warm switch's consumption rate. At 160 and 240 t
 - *Warm reference varies* from 46k to 55k with kernel layout, because the 1/1 case still takes I misses. Gap closure is quoted against the lowest (46k).
 - *Session spread.* The tosw phase is bimodal across sessions of the same image and kernel (7k vs 21–23k), which moves the round by ~1–3k.
 
-# Previous best (board, image r19b, kernel k55 `+kl`, 2026-12-02)
+# Earlier best (board, image r19b, kernel k55 `+kl`, 2026-12-02)
 
 At 12/12 KiB ping-pong with every turn thrashing L1 I, L1 D and L2, the replayed round is 124.5k / 124.3k in two sessions (`board-r19-k55-f`, `board-r19-k55rep`), against ~331k cold: 2.66–2.67x e2e and 3.48x net, fg_lat 64.1–65.1k (2.48–2.55x). 8/8: 2.58x; 4/4: 2.34x; `+kd` 12/12: 132.9k (2.49x, fg_lat 60.5k). No freeze or oops in either session.
 
