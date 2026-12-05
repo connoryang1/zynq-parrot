@@ -52,6 +52,8 @@
 #define PR_BP_PREVIEW_REPLAY_STATUS 0x4250505d
 #define PR_BP_PREVIEW_REPLAY_TRIGGER 0x42505060
 #define PR_BP_PHASE 0x42505071  /* kernel switch-in phase stamps (k34) */
+#define PR_BP_DRAIN_LIMIT 0x42505074  /* k64: cap the sdrain/wdrain wait (cycles; 0 = until drained) */
+static unsigned long drain_limit;
 /* BP_MISS_LOG window control (committed HINT andi x0,x0,imm; a no-op on
  * images without the log): 0x7f0 arm, 0x7f1 disarm, 0x7f5 fg resume,
  * 0x7f7 bg yield. One window per cell run: armed when the foreground yields
@@ -410,6 +412,11 @@ int main(int argc, char **argv)
 	size_t plen = strlen(policy);
 	{ char *t = strstr(policy, "+fpx"); if (t) { fp_decoy = 1; memmove(t, t + 4, strlen(t + 4) + 1); plen = strlen(policy); } }
 	{ char *t = strstr(policy, "+fp"); if (t) { fp_cap = strtoul(t + 3, 0, 0); memmove(t, t + 3 + strspn(t + 3, "0123456789"), strlen(t + 3 + strspn(t + 3, "0123456789")) + 1); plen = strlen(policy); } }
+	/* +dl<N> (k64): bound the kernel's sdrain/wdrain wait to N cycles; set
+	 * for every case, so a case without it restores the unbounded wait. */
+	{ unsigned long dl = 0; char *t = strstr(policy, "+dl"); if (t) { dl = strtoul(t + 3, 0, 0); memmove(t, t + 3 + strspn(t + 3, "0123456789"), strlen(t + 3 + strspn(t + 3, "0123456789")) + 1); plen = strlen(policy); }
+	  drain_limit = dl;
+	  if (prctl(PR_BP_DRAIN_LIMIT, dl, 0UL, 0UL, 0UL) == 0 && dl) printf("REPLAYFP_DRAIN_LIMIT %lu\n", dl); }
 	{ char *t = strstr(policy, "+th"); if (t) { thrash_kib = strtoul(t + 3, 0, 0); *t = 0; plen = strlen(policy); icode_build(); } }
 	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; icode_build(); }
@@ -625,8 +632,10 @@ int main(int argc, char **argv)
 	else if (!strcmp(policy, "dsdrain")) mode = 20; /* as sdrain, data slot only */
 	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
-	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s thrash_kib=%u fp_cap=%u decoy=%d\n",
-	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 7 ? "+kx" : kernel_lines == 6 ? "+kl" : kernel_lines == 5 ? "+kf" : kernel_lines == 4 ? "+ke" : kernel_lines == 3 ? "+kd" : kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", thrash_kib, fp_cap, fp_decoy);
+	char dl_tag[24] = "";
+	if (drain_limit) snprintf(dl_tag, sizeof dl_tag, "+dl%lu", drain_limit);
+	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s%s thrash_kib=%u fp_cap=%u decoy=%d\n",
+	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 7 ? "+kx" : kernel_lines == 6 ? "+kl" : kernel_lines == 5 ? "+kf" : kernel_lines == 4 ? "+ke" : kernel_lines == 3 ? "+kd" : kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", dl_tag, thrash_kib, fp_cap, fp_decoy);
 	for (unsigned rep = 0; rep < repeats; ++rep) {
 		for (unsigned order = 0; order < 2; ++order) {
 			unsigned on = (rep + order) & 1;  /* ABBA-style alternation */
