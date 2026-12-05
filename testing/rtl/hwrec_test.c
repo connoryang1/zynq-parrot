@@ -74,9 +74,12 @@ int main(void) {
   uint64_t cold = touch(&sink), warm = touch(&sink);
   dtrig(0); dtrig(1); dtrig(0); dtrig(1);      /* two skipped triggers each */
   sink += evict();
-  CSRW(0x9c3, 0);                              /* learn window opens */
-  sink += touch(&sink);
-  CSRW(0x9c3, 1);                              /* closes slot 0's window */
+  for (unsigned w = 0; w < 4; ++w) {           /* BP r38: four learning windows */
+    if (w) sink += evict();
+    CSRW(0x9c3, 0);                            /* slot 0's window opens */
+    sink += touch(&sink);
+    CSRW(0x9c3, 1);                            /* and closes */
+  }
   uint64_t rd = 0;
   for (unsigned r = 0; r < 2; ++r) {
     sink += evict();

@@ -10,6 +10,9 @@
 
 #define N 64
 #define B_KIB 256
+#ifndef DWIN
+#define DWIN 4
+#endif
 static volatile uint64_t W[2][N * 8] __attribute__((aligned(4096)));
 static volatile uint64_t B[B_KIB * 128] __attribute__((aligned(4096)));
 
@@ -34,7 +37,9 @@ int main(void) {
   /* cap: slot 0 -> 64 lines (count field bits 7:2 and 36:32) */
   CSRW(0x9c2, (1ULL << 62) | ((uint64_t)(N & 63) << 2) | ((uint64_t)(N >> 6) << 32) | 0);
   evict();
-  for (unsigned r = 0; r < 3; ++r)          /* third trigger of each slot learns */
+  /* the third trigger of each slot opens learning; BP r38 learns over DWIN
+   * of the slot's windows before publishing */
+  for (unsigned r = 0; r < 2 + DWIN; ++r)
     for (unsigned s = 0; s < 2; ++s) {
       CSRW(0x9c3, s); spin(20000);
       uint64_t t = touch(s);

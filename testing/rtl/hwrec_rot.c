@@ -11,7 +11,7 @@
 
 #define N 64
 #define B_KIB 256
-#define ROUNDS 5
+#define ROUNDS 8   /* BP r38: slots learn over rounds 2..5 (DWIN = 4 windows) */
 static volatile uint64_t W[4][N * 8] __attribute__((aligned(4096)));
 static volatile uint64_t B[B_KIB * 128] __attribute__((aligned(4096)));
 
