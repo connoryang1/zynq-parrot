@@ -55,7 +55,7 @@ int main(void) {
   for (unsigned s = 0; s < 4; ++s)
     if (!(t[ROUNDS - 1][s] * 2 < t[0][s])) fail |= 1u << s;
   kv("status=", CSRR(0x9c3)); bp_print_string("\n");
-  bp_print_string((sink == 0x1234) ? "x\n" : "");
+  if (sink == 0x1234) bp_print_string("x\n");
   if (fail) { kv("ROT fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_rot\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_rot\n");
   bp_finish(0);

@@ -67,7 +67,7 @@ int main(void) {
   if (c[0] | c[1] | c[2]) fail |= 1;                                        /* unpublished while learning */
   if (c[3] < 2 * BLK_KIB * 16 || c[3] > 2 * BLK_KIB * 16 + 24) fail |= 2;   /* code_a + code_b only */
   if (!(rep * 2 < cold)) fail |= 4;
-  bp_print_string(x == 0x1234 ? "x\n" : "");
+  if (x == 0x1234) bp_print_string("x\n");
   if (fail) { kv("IMULTI fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_imulti\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_imulti\n");
   bp_finish(0);

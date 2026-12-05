@@ -43,6 +43,6 @@ wait
 for c in "${cells[@]}"; do
   f=$prefix-$c/run.log
   # Debug displays (EV/REPLAYSTATS/DTRACE) interleave mid-line with program output.
-  st=$(python3 -c "import re,sys;t=re.sub(r'(EV |REPLAYSTATS|DTRACE)[^\n]*\n','',open(sys.argv[1],errors='replace').read());print('PASS' if '[BSG-PASS]' in t else 'FAIL '+(re.findall(r'\[BSG-FAIL\][^\n]*',t)+[''])[0])" $f 2>/dev/null || echo FAIL)
+  st=$(python3 -c "import re,sys;t=re.sub(r'(EV |REPLAYSTATS|DTRACE)[^\n]*\n','',open(sys.argv[1],errors='replace').read());print('PASS' if '[BSG-PASS]' in t and '[BSG-FAIL]' not in t else 'FAIL '+(re.findall(r'\[BSG-FAIL\][^\n]*',t)+[''])[0])" $f 2>/dev/null || echo FAIL)
   if [ "$st" = PASS ]; then echo "PASS $prefix-$c"; else echo "FAIL $prefix-$c ${st#FAIL}"; fi
 done > $prefix.done

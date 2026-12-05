@@ -64,7 +64,7 @@ int main(void) {
   if (c[0] > c1 + 8) fail |= 2;                                                     /* first sighting marks only */
   if (c[1] < c1 + BLK_KIB * 16 || c[1] > c1 + BLK_KIB * 16 + 24) fail |= 4;         /* + code_b, no noise_1 */
   if (c[2] > c[1] + 8) fail |= 8;                                                   /* noise_2 not added */
-  bp_print_string(x == 0x1234 ? "x\n" : "");
+  if (x == 0x1234) bp_print_string("x\n");
   if (fail) { kv("INOISE fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_inoise\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_inoise\n");
   bp_finish(0);

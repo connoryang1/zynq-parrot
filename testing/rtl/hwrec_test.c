@@ -110,7 +110,7 @@ int main(void) {
   if (cnt < FG_CODE_KIB * 16) fail |= 2;
   if (!(irep * 2 < icold)) fail |= 4;
 
-  bp_print_string((sink ^ x) == 0x1234 ? "x\n" : "");
+  if ((sink ^ x) == 0x1234) bp_print_string("x\n");
   if (fail) { kv("HWREC fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec\n");
   bp_finish(0);

@@ -56,7 +56,7 @@ int main(void) {
   unsigned fail = 0;
   if (!(adm >= 2 * N - 8 && adm <= 2 * N + 8)) fail |= 1;   /* both pages */
   if (!(rep * 2 < cold)) fail |= 2;
-  bp_print_string((sink == 0x1234) ? "x\n" : "");
+  if (sink == 0x1234) bp_print_string("x\n");
   if (fail) { kv("DALIAS fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_dalias\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_dalias\n");
   bp_finish(0);

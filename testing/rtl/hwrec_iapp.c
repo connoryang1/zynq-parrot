@@ -73,7 +73,7 @@ int main(void) {
   if (c2 > c1 + 8) fail |= 2;                       /* two-hit: first sighting only marks */
   if (!(rep * 2 < cold)) fail |= 4;
   if (c3 < c1 + BLK_KIB * 16 || c3 > c1 + BLK_KIB * 16 + 24) fail |= 8; /* + code_b on 2nd hit, then stable */
-  bp_print_string(x == 0x1234 ? "x\n" : "");
+  if (x == 0x1234) bp_print_string("x\n");
   if (fail) { kv("IAPP fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_iapp\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_iapp\n");
   bp_finish(0);

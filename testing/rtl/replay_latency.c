@@ -85,7 +85,7 @@ int main(void) {
     kv("status=", CSRR(0x9c3));
     bp_print_string("\n");
   }
-  bp_print_string(sink == 0x1234 ? "x\n" : "");
+  if (sink == 0x1234) bp_print_string("x\n");
   bp_print_string("[BSG-PASS] replay latency\n");
   bp_finish(0);
   return 0;

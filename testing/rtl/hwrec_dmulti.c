@@ -57,7 +57,7 @@ int main(void) {
   if (!(adm >= 2 * N - 8 && adm <= 2 * N + 8)) fail |= 1;   /* W[0] + W[1] only */
   if (!(rep * 2 < cold)) fail |= 2;
   if (!(c2 * 4 > cold)) fail |= 4;                         /* W[2] (one window) not replayed */
-  bp_print_string((sink == 0x1234) ? "x\n" : "");
+  if (sink == 0x1234) bp_print_string("x\n");
   if (fail) { kv("DMULTI fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_dmulti\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_dmulti\n");
   bp_finish(0);

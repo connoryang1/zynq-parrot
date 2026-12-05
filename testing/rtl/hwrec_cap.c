@@ -62,7 +62,7 @@ int main(void) {
   if (!(adm[0] >= N - 8 && adm[0] <= N + 8)) fail |= 1;
   if (!(adm[1] > 200)) fail |= 2;
   for (unsigned s = 0; s < 2; ++s) if (!(rep[s] * 2 < cold[s])) fail |= 4 << s;
-  bp_print_string((sink == 0x1234) ? "x\n" : "");
+  if (sink == 0x1234) bp_print_string("x\n");
   if (fail) { kv("CAP fail=", fail); bp_print_string("\n[BSG-FAIL] hwrec_cap\n"); bp_finish(1); }
   bp_print_string("[BSG-PASS] hwrec_cap\n");
   bp_finish(0);

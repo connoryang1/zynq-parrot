@@ -174,7 +174,7 @@ int main(void) {
     kv("status=", CSRR(0x9c3)); kv("replay_l2miss=", l2d);
     bp_print_string("\n");
   }
-  bp_print_string(sink == 0x1234 ? "x\n" : "");
+  if (sink == 0x1234) bp_print_string("x\n");
   /* L2 dirty-filter status (BP_L2_FILTER_STATUS): [0] overflow, [7:1] sticky rows,
    * [20:8] D replay reads sent through the L2. */
   bp_print_string("FILTER "); kv("status=", CSRR(0x805) & 0x1fffff); bp_print_string("\n");
