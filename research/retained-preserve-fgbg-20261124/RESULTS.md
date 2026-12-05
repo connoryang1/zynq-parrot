@@ -10,7 +10,7 @@ Image r38c records the replay tables in hardware (HWREC); software no longer mea
 | board-r38c-k63b | 113.1k (2.94x) | 114.8k (2.90x) | 110.6k | 103.8k | 381 lines |
 | board-r38c-k63c | 114.6k (2.89x) | 113.5k (2.94x) | 108.6k | 108.7k | 378 lines |
 
-All six 12/12 rounds fall in 112.5–114.8k, against a cold round of 332–337k. That is 2.89–2.99x e2e, 3.95–4.15x net, and fg_lat 50.9–53.1k (3.05–3.20x). The request work phase is 3.4–3.6k against 82–83k cold (23–24x). This is the best and tightest board result so far: r24, with software-measured tables, gave 116–117k, and the most recent software headline was 114–117k.
+All six 12/12 rounds fall in 112.5–114.8k, against a cold round of 332–337k. That is 2.89–2.99x e2e, 3.95–4.15x net, and fg_lat 50.9–53.1k (3.05–3.20x). The request work phase is 3.4–3.6k against 82–83k cold (23–24x). This is the best and tightest board result so far: r24, with software-measured tables, gave 116–117k, and the most recent software headline was 114–117k. Each row is an average of four repeats. Each repeat forks fresh tasks that learn from scratch, and per-repeat data shows some of them learned a bad table (see Limitations).
 
 **How the tables are learned (r37b + r38c).** A slot learns over four of its own windows while it is not yet replaying. It records a line only on its second sighting. The first window only marks lines; one-off lines never get in. Recording stops at the slot's cap. A code window that would fill the table is discarded and learning restarts. Single-window learning was unreliable:
 - r36 filled the code table to 512 on every boot (151–162k).
@@ -29,7 +29,7 @@ All six 12/12 rounds fall in 112.5–114.8k, against a cold round of 332–337k.
 - *The `sdrain` switch wait (+6.7k per half-round).* The scheduler waits for the replay to drain at the switch, with ~1–3 misses left. Draining only the code prefix and letting data finish under demand is untested (K-cdrain).
 - *Device limits.* 12 lanes use 94% of LUTs. In sim, bandwidth is not the limit at Linux footprint sizes (12 lanes: 94.9–99.3% of a 16-lane or wide-fill model).
 - *Slot assignment is fixed for two tasks* (parent 0/2, child 1/3). More than two tasks per core need a slot policy (P1-slots).
-- *Hash filters are approximate.* A collision can drop a line or admit one early. The sim gate (hw14) bounds this for the directed tests, and the board showed no outlier in 3 boots.
+- *About 10% of fresh data-slot learns lose one page.* In the later sessions `board-r38c-k64-dl` and `-rep`, 3 of 28 per-repeat 12/12 measurements, and every repeat of one case, had a data table missing 54–66 lines (one 4 KiB page). Their work phase was 6.6–18.4k instead of ~1.9k, which raises that round by up to ~33k. The likely cause is page-level aliasing in the hashed learning filter: the second of two pages that hash alike looks already recorded. r38d adds a tag to each filter entry; its sim gate and board run are pending. A table, once published, is never relearned.
 
 # Previous best (board, image r24, software-measured tables, kernel k55 `+kl`, 2026-12-02)
 
