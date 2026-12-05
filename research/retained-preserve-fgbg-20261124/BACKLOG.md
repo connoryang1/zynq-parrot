@@ -9,10 +9,10 @@ Goal: 12/12 thrashed ping-pong round as close to warm (~69k) as possible, robust
 | id | kind | item | status |
 |---|---|---|---|
 | B-r36 | board | r36 = r34 + two-hit I append rule | rejected: 151.5/152.6/162.4k, table fills to 512 on every boot |
-| S-r37 | sim | r37 = silent multi-window I learning (no replay while learning, ≥2-of-4 windows); gate hw11 + `hwrec_imulti` | running |
-| B-r37 | board | route + 3 boots of r37 | after S-r37 |
+| B-r37b | board | r37b = silent multi-window I learning | done: I table 383/384/384 on all boots; 12/12 113.6–116.7k in 5 of 6 runs; one D-side outlier (136.6k, work phase) |
+| S-r38 | sim+RTL | multi-window two-hit learning for the D slots (per-slot epochs) | next |
 | S-noise | sim | directed test `hwrec_inoise`: one-off code blocks must not grow the I table | done: r36 PASS (65→65→131→133), r34 control FAIL (→329) |
-| S-dvar | sim | D-side: repeat the cap/rot tests with noisy windows to confirm the D table is as stable as the board suggests | backlog |
+| S-dvar | sim | D-side noise test (folded into S-r38) | superseded by S-r38 |
 | C-swdel | code | after a robust HWREC board result: delete software prctl/footprint learning paths (kernel, benchmark, RTL config path) | blocked on B-r36 |
 
 ## Gap to warm: refill bandwidth (~840 lines/switch at ~30 cycles/line on the board)
