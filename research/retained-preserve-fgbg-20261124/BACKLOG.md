@@ -26,6 +26,12 @@ Goal: 12/12 thrashed ping-pong round as close to warm (~69k) as possible, robust
 | A-hier | fpga | per-module LUT breakdown of r34 (`tools/hier_util.sh`) to find area to recover for lanes or wider install; run only when bp1 is idle | after r36 route |
 | S-useful | sim | fraction of replayed lines actually touched before eviction in the pp benchmark (over-replay = wasted bandwidth) | backlog |
 
+## Remaining gap after r37b (board: wake-path misses before the first trigger; sdrain wait)
+
+| id | kind | item | status |
+|---|---|---|---|
+| K-cdrain | kernel+board | drain only the code prefix at the switch and let the data replay finish under demand (sdrain's +6.8k sw-phase wait, ~2 misses) | backlog, after r38 |
+
 ## P1–P3 (from the agreed plan)
 
 | id | kind | item | status |
