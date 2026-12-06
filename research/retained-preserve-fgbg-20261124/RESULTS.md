@@ -21,7 +21,7 @@ The cause was the learning filters' 2-bit epoch. It advanced on every learn of a
 - wake: ~12k → 20.6–21.3k
 - sw: ~1.5k → 8.1–8.4k (the `sdrain` wait)
 - ret: ~2.6k → 3.8–4.7k
-- tosw: ~11k → 5.2–12.5k. This phase is bimodal across sessions and cases, and it is now the main source of round-to-round variance; the repeat session's 116.2k average has no learning outlier.
+- tosw: ~11k → 5.2–12.5k. The spread is a sampling artifact: phases are averaged only over rounds whose kernel stamps line up ("matched", usually 14–17 of 48). Cells where more rounds match (24–41) add slower rounds and report ~20k, and the no-replay base case shows the same split (13.6k vs 22–25k). The whole-round times, which do not depend on matching, spread only 111.7–116.2k.
 - work: at warm
 
 **Limitations.**

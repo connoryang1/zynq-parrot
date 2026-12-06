@@ -17,7 +17,7 @@ Goal: 12/12 thrashed ping-pong round as close to warm as possible, robust across
 | S-iwrap | sim+RTL | I filter has the same 2-bit epoch wrap as the D filters (fixed in r38f by a relearn scrub); code lines are re-touched every learn so the risk is lower; add an I variant of hwrec_dwrap and scrub if it fails | backlog |
 | C-swdel | code | delete software prctl/footprint learning paths (kernel, benchmark, RTL config path) now that HWREC is robust | next |
 | B-r38f | board | r38f (D filter scrub on relearn): pass if 0 learning outliers across 3 sessions + 7-case repeat session | done: 0/28 in the repeat session, 1/100 overall (mild); 12/12 111.7–116.2k |
-| A-tosw | board analysis | tosw phase is bimodal (5.2k vs 10–12.5k per half-round) and is now the main round-to-round variance; find what separates the modes (per-repeat phase lines, miss counts) | next |
+| A-tosw | board analysis | tosw phase looked bimodal (5.2k vs 10–12.5k) | done: sampling artifact of phase matching (cells with more matched rounds include slow rounds; base shows the same split); whole-round spread is 111.7–116.2k |
 
 ## Gap to warm: refill bandwidth (~840 lines/switch at ~30 cycles/line on the board)
 
