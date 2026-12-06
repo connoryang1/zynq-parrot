@@ -10,7 +10,12 @@ L=$1 BR=$2 BPB=$4
 export BP_SYNTH_DECISION="$3" BP_SYNTH_PASS_ACTION="${PASS_ACTION:-Board sessions}" BP_SYNTH_FAIL_ACTION="Inspect timing/placement; keep prior image" BP_SYNTH_CHEAPER_GATES="Verilator sim gate run in parallel; route cancelled on sim failure"
 F=/home/coyang/zynq-parrot/codex-skills/bp-synthesis-farm/scripts/farm_synthesis.sh
 cd /home/coyang/zynq-parrot
-A=$(df --output=avail -BG / | tail -1 | tr -dc 0-9); [ "$A" -ge 5 ] || { echo "only ${A}G free on /; prune before routing" >&2; exit 1; }
+A=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+if [ "$A" -lt 5 ]; then  # prune farm staging copies (~900 MB each) of finished jobs
+  for d in /tmp/zynq-parrot-fpga-2026*; do [ -d "$d" ] || continue; j=${d#/tmp/zynq-parrot-fpga-}
+    grep -qE 'PASS|FAIL|CANCEL' /home/coyang/fpga-logs-*/$j/status 2>/dev/null && rm -rf "$d"; done
+  A=$(df --output=avail -BG / | tail -1 | tr -dc 0-9); fi
+[ "$A" -ge 5 ] || { echo "only ${A}G free on /; prune before routing" >&2; exit 1; }
 $F admit bp1 $L $BR $BPB 2 e_bp_unicore_zynqparrot_prefetch16k_cfg 2>&1 | tail -1
 G=$(git -C $ZP_FPGA ls-tree origin/$BR import/black-parrot | awk '{print $3}')
 B=$(git -C $BP_REPO rev-parse $BPB)
