@@ -26,7 +26,7 @@ The cause was the learning filters' 2-bit epoch. It advanced on every learn of a
 
 **Limitations.**
 - *The waker's path before its first trigger starts cold* (~+9k per half-round). The benchmark thrashes all caches right before FUTEX_WAKE, and the earliest trigger is trap entry. Trigger-driven replay cannot cover code that runs before the trigger, so this gap is structural under an always-thrash workload.
-- *The `sdrain` switch wait* (~+6.7k per half-round). Without it, data replay is starved (work phase ~14.8k with 66 D misses). A drain cutoff (k64 `+dl`, 1.5k–6k cycles) gave no gain.
+- *The `sdrain` switch wait* (~+6.7k per half-round) is the cost of refilling the ~225 data lines at the board's replay bandwidth (~30 cycles per line), and moving it does not remove it. A drain cutoff (k64 `+dl`, 1.5k–6k cycles) moves the misses into the work phase. Triggering the data replay at the partner's wake for lead time (k68: wake trigger plus a switch-time retrigger) cuts the switch phase from 8.2k to 3.1k, but the waker's tosw grows from 7.1k to 12.6k as the replay competes with it, and the round ties (111.9k vs 112.7k, `board-r38f-k68`). Closing this part of the gap needs more refill bandwidth (more lanes or a wider install), which the xc7z020 cannot fit next to 12 lanes.
 - *Device limits.* 12 lanes use 94.7% of LUTs and 75% of BRAM. In sim, bandwidth is not the limit at Linux footprint sizes.
 - *Slot assignment is fixed for two tasks* (parent 0/2, child 1/3). More than two tasks per core need a slot policy (P1-slots).
 - *A published table is never relearned* within a task's lifetime. A phase change in a long-lived task keeps the old footprint.
