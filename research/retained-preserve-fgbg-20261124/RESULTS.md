@@ -17,13 +17,13 @@ fg_lat (one switch-in plus the request) is 44.2–44.4k. Against k68 in the same
 **Remaining gap to warm (k69, per round, ~51k).** These pieces are estimated from the phase stamps and fg/bg latencies of `board-r38f-k69`:
 - Wake path, ~23k (+11.6k per direction). Trap entry, `futex_wake` and `try_to_wake_up` run right after the thrash. The trigger fires at trap entry, so replay has no lead time over the core.
 - `sdrain` data wait at the switch, ~14k (+6.9k per direction). This is refill bandwidth, as before.
-- The A′ handoff, ~7k. After the FUTEX_WAIT trigger, wait-path and scheduler lines (`futex_wait_setup`, `get_futex_key`, `rcu_qs`, `__pick_eevdf`, `update_load_avg`) still miss one at a time over ~11k cycles. That is the time to stream the single shared code table, whose FUTEX_WAKE-path lines replay first. Separate per-path code tables should recover most of this, but that has not been tried.
+- The A′ handoff, ~7k. After the FUTEX_WAIT trigger, wait-path and scheduler lines (`futex_wait_setup`, `get_futex_key`, `rcu_qs`, `__pick_eevdf`, `update_load_avg`) still miss one at a time over ~11k cycles. That is the time to stream the single shared code table, whose FUTEX_WAKE-path lines replay first. Splitting the table into two 256-entry per-path halves (image r39 with kernel k71, 2026-12-06) made things worse on the board: 122–131k per round, because a half no longer holds the whole wake path (25–34k wake, 53–91 I misses, against 20.6k and 26 on k69). Recovering this ~7k would need a larger table.
 - User code outside both latencies, ~7k. This is the code after each side's sled and before its yield stamp. It is a benchmark cost rather than a switch cost.
 - tosw, ret and work net ~1k.
 
 **Limitations (in addition to those below).**
 - *Code triggers are futex-specific.* `entry.S` fires the code table only on FUTEX_WAKE and FUTEX_WAIT. Switches through other syscalls (pipes, sockets, `epoll_wait`, `nanosleep`) or through timer preemption get data replay at the switch but cold kernel code. They have not been measured.
-- *One shared code table.* Every trigger replays it in learned order, so a path learned later waits behind the others.
+- *One shared code table.* Every trigger replays it in learned order, so a path learned later waits behind the others. Two 256-entry partitions are too small (see above), and a 1024-entry table would need a CSR-width change, with the LUTs already at ~95%.
 
 # Previous best (board, image r38f, hardware-recorded footprints, kernel k63, 2026-12-05)
 
