@@ -1,6 +1,31 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
-# Current best (board, image r38f, hardware-recorded footprints, kernel k63, 2026-12-05)
+# Current best (board, image r38f, kernel k69 with a FUTEX_WAIT code trigger, 2026-12-06)
+
+k69 is k68 plus one change in `arch/riscv/kernel/entry.S` (`kernel/k69-vs-k68.patch`): a replay-mode task's FUTEX_WAIT syscall entry also fires the hardware-recorded code table (`csrw 0x5c0`). Before k69, only FUTEX_WAKE fired it. The data slot still fires on FUTEX_WAKE and at the switch. The image (r38f) and benchmark are unchanged from the section below.
+
+| session | `+kl` 12/12 replay | cold | warm 1/1 (same boot) | gap closed | per-repeat outliers |
+|---|---|---|---|---|---|
+| board-r38f-k69 | 99.7k (3.29x, net 4.88x) | 327.8k | 48.9k | 82% | 0/8 |
+| board-r38f-k69b | 99.4k (3.31x) | 329.0k | 52.3k | 83% | 0/8 |
+| board-r38f-k69-mlog (r38f + `BP_MISS_LOG`) | 98.6k (3.39x) | 333.8k | 48.7k | 83% | 0/8 |
+
+fg_lat (one switch-in plus the request) is 44.2–44.4k. Against k68 in the same kernel family (112.7k, warm 50.8k, 78% closed), k69 removes ~13k per round, 18% of what was left to warm. The warm reference depends on the kernel build: 48.7–52.3k on k67–k69 against 58.5–62.3k on k63/k64. Gap-closed figures therefore use the warm round from the same boot.
+
+**Why it helps (miss log, `board-r38f-mlog` vs `board-r38f-k69-mlog`).** The handoff takes one of three shapes. (A) The wake preempts the waker inside FUTEX_WAKE. (A′) The partner is woken, but the waker continues and blocks in FUTEX_WAIT. (B) The partner was already runnable, so the switch happens at the waker's FUTEX_WAIT. Under k63/k64 the FUTEX_WAIT path was never learned or replayed: A took 39–40k from the background yield to the foreground request, A′ ~57k and B 50–52k. Under k69, B matches A (38k against 38–42k) and A′ drops to 47–48.5k.
+
+**Remaining gap to warm (k69, per round, ~51k).** These pieces are estimated from the phase stamps and fg/bg latencies of `board-r38f-k69`:
+- Wake path, ~23k (+11.6k per direction). Trap entry, `futex_wake` and `try_to_wake_up` run right after the thrash. The trigger fires at trap entry, so replay has no lead time over the core.
+- `sdrain` data wait at the switch, ~14k (+6.9k per direction). This is refill bandwidth, as before.
+- The A′ handoff, ~7k. After the FUTEX_WAIT trigger, wait-path and scheduler lines (`futex_wait_setup`, `get_futex_key`, `rcu_qs`, `__pick_eevdf`, `update_load_avg`) still miss one at a time over ~11k cycles. That is the time to stream the single shared code table, whose FUTEX_WAKE-path lines replay first. Separate per-path code tables should recover most of this, but that has not been tried.
+- User code outside both latencies, ~7k. This is the code after each side's sled and before its yield stamp. It is a benchmark cost rather than a switch cost.
+- tosw, ret and work net ~1k.
+
+**Limitations (in addition to those below).**
+- *Code triggers are futex-specific.* `entry.S` fires the code table only on FUTEX_WAKE and FUTEX_WAIT. Switches through other syscalls (pipes, sockets, `epoll_wait`, `nanosleep`) or through timer preemption get data replay at the switch but cold kernel code. They have not been measured.
+- *One shared code table.* Every trigger replays it in learned order, so a path learned later waits behind the others.
+
+# Previous best (board, image r38f, hardware-recorded footprints, kernel k63, 2026-12-05)
 
 Image r38f is r38c with the learning-filter fixes below. It is FPGA `fpga/replay-lane12-dsilent-20261205` at `28f3016ea` with BP `c9310453d` (`replay/hwrec-dsilent-20261205`): 12 D and 12 I replay lanes, 50,391 LUTs (94.7%), 105 BRAM tiles (75%), WNS +0.077 ns. The kernel (k63) only fires triggers. Benchmark: 12/12 KiB ping-pong, `sdrain` policy, every turn thrashing L1 I, L1 D and L2. Route log: `/home/coyang/fpga-logs-replay-lane12-dsilent-r38f-20261205/20261205T201409Z-28f3016ea/`.
 
