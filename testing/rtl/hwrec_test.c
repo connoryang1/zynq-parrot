@@ -12,6 +12,9 @@
 #include <stdint.h>
 #include "bp_utils.h"
 
+#ifndef IPX_ENTRIES
+#define IPX_ENTRIES 512   /* the model's BP_IPREFIX_ENTRIES */
+#endif
 #ifndef ILEARN
 #define ILEARN 2   /* skipped I triggers before learning: the model's BP_REPLAY_HWREC_ILEARN */
 #endif
@@ -97,7 +100,8 @@ int main(void) {
   for (unsigned k = 0; k < ILEARN; ++k) { CSRW(0x5c0, 0); spin(2000); }  /* skipped triggers */
   LEARN_I(x += fg_code(3));
   uint64_t st = CSRR(0x5c0);
-  unsigned cnt = (st >> 4) & 0x3ff;
+  /* configured-count field: log2(IPX_ENTRIES)+1 bits from bit 4 (11 bits for 1024 entries) */
+  unsigned cnt = (st >> 4) & (2 * IPX_ENTRIES - 1);
   x += evict_code(4);
   uint64_t t0 = cycles(); x += fg_code(5); uint64_t icold = cycles() - t0;
   x += evict_code(6);
