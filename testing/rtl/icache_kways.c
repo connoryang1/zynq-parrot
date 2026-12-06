@@ -1,7 +1,7 @@
 /* Kernel-way I-cache partition (BP_ICACHE_KWAYS). Bare metal, M mode; build
  * the model with BP_ICACHE_KWAYS=4 BP_ICACHE_KLO_MB=2048 BP_ICACHE_KHI_MB=2049,
  * so this program's own text (first MiB of DRAM) is the "kernel" range and
- * code copied into a buffer at MiB 2049 is "user". Then:
+ * code copied into a 1 MiB-aligned buffer above it is "user". Then:
  *  1. user code larger than the cache must not evict kernel-range code_a;
  *  2. kernel-range code larger than the cache must not evict user code ublk;
  *  3. kernel-range code larger than the cache does evict code_a (sanity).
@@ -41,7 +41,7 @@ static uint64_t t(fn_t f) { uint64_t t0 = cycles(); x += f(7); return cycles() -
 
 int main(void) {
   unsigned fail = 0;
-  if (((uintptr_t)ubuf >> 20) != 2049) { kv("ubuf=", (uintptr_t)ubuf); fail |= 64; }
+  if (((uintptr_t)ubuf >> 20) < 2049) { kv("ubuf=", (uintptr_t)ubuf); fail |= 64; }   /* outside the sim kernel range */
   fn_t ublk = copy_fn(ubuf, code_u, BLK_KIB);
   fn_t uevict = copy_fn(ubuf + (BLK_KIB + 4) * 256, evict_code, EVICT_CODE_KIB);
   x += evict_code(1);
