@@ -1,0 +1,17 @@
+--- arch/riscv/kernel/entry.S	2026-12-06 00:41:13.367902757 -0500
++++ arch/riscv/kernel/entry.S	2026-12-06 00:41:13.387902812 -0500
+@@ -66,6 +66,14 @@
+ 	addi t0, a7, -__NR_futex
+ 	bnez t0, 1f
+ 	andi t0, a1, 0x7f
++	/* k69: FUTEX_WAIT (0) fires the code table too, so a handoff whose
++	 * switch happens in the waker's later FUTEX_WAIT (the wake did not
++	 * preempt it) also streams in the wait/schedule path. Data slot stays
++	 * FUTEX_WAKE-only. */
++	bnez t0, 7f
++	csrw 0x5c0, zero
++	j 1f
++7:
+ 	addi t0, t0, -1
+ 	bnez t0, 1f
+ 	csrw 0x5c0, zero
