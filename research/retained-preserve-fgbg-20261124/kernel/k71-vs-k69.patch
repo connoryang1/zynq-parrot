@@ -1,0 +1,29 @@
+--- arch/riscv/kernel/entry.S	2026-12-06 01:52:01.255033649 -0500
++++ arch/riscv/kernel/entry.S	2026-12-06 02:11:59.562630818 -0500
+@@ -71,7 +71,11 @@
+ 	 * preempt it) also streams in the wait/schedule path. Data slot stays
+ 	 * FUTEX_WAKE-only. */
+ 	bnez t0, 7f
+-	csrw 0x5c0, zero
++	/* k71: with the partitioned code table (BP_REPLAY_HWREC_IPART),
++	 * FUTEX_WAIT learns and replays partition 1, preempting a running
++	 * FUTEX_WAKE (partition 0) replay. */
++	li t0, 1
++	csrw 0x5c0, t0
+ 	j 1f
+ 7:
+ 	addi t0, t0, -1
+--- arch/riscv/include/asm/switch_to.h	2026-12-06 02:11:59.538630939 -0500
++++ arch/riscv/include/asm/switch_to.h	2026-12-06 02:11:59.562630818 -0500
+@@ -295,8 +295,10 @@
+ 	    || !next->mm)
+ 		return;
+ 	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
++	/* k71: value 6 = the last triggered code partition, only if no replay
++	 * is running (IPART); a shared-table image reads it as a plain trigger. */
+ 	if (m == 16 || m == 17 || m == 18)
+-		asm volatile("csrw 0x5c0, zero" ::: "memory");
++		asm volatile("csrw 0x5c0, %0" : : "r"(6UL) : "memory");
+ 	/* k68: mode 18 also fires at the wakeup once learned (core.c); this
+ 	 * second trigger refetches only what is gone by the switch (a replay
+ 	 * skips lines already present), so the drain below is short. */
