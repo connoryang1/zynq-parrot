@@ -27,7 +27,7 @@ Goal: 12/12 thrashed ping-pong round as close to warm as possible, robust across
 | S-pipe | sim+RTL | pipeline the UCE prefetch installer (overlap read_tag/check/invalidate of line N+1 with line N's fill) to cut cycles/line without the 512-bit datapath | dropped for now: S-lx shows no bandwidth gap at Linux size |
 | S-half | sim+RTL | 2-beat (256-bit) install instead of 8×64 or 1×512: most of wide fill's gain at about half its area/timing cost | on hold (as S-pipe) |
 | S-l16 | sim | 16 lanes without wide fill | done: 25.3 c/l (12 lanes 29.8; wide@12 24.5; both@16 20.3) |
-| A-hier | fpga | per-module LUT breakdown of r34 (`tools/hier_util.sh`) to find area to recover for lanes or wider install; run only when bp1 is idle | after r36 route |
+| A-hier | fpga | per-module LUT breakdown to find area for more lanes | done (r38f): HWREC + software config path < ~1k LUTs; no room for 16 lanes on the xc7z020 |
 | S-useful | sim | fraction of replayed lines actually touched before eviction in the pp benchmark (over-replay = wasted bandwidth) | backlog |
 
 ## Remaining gap after r37b (board: wake-path misses before the first trigger; sdrain wait)
