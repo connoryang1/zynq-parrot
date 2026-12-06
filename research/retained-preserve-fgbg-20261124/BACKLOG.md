@@ -2,7 +2,7 @@
 
 This is the prioritized queue of experiments for the Linux context-switch replay work. Sim items run continuously through `tools/simq.sh`, including while FPGA routes and board sessions are in flight. Board items are serialized and run one image at a time. Results go to `WORK_LOG.md`; an item leaves this list once it is done or explicitly dropped.
 
-Goal: 12/12 thrashed ping-pong round as close to warm as possible, robust across boots. Best board: r38c (hardware-recorded) 112.5–114.8k in all 6 runs over 3 boots; warm 1/1 ~61k on k63.
+Goal: 12/12 thrashed ping-pong round as close to warm as possible, robust across boots. Best board: r38f (hardware-recorded, filter scrub on relearn) 111.7–116.2k in all 7 runs over 4 boots, 0/28 per-repeat learning outliers; warm 1/1 ~61–62k.
 
 ## P0: robust hardware-recorded footprints (HWREC)
 
@@ -14,7 +14,10 @@ Goal: 12/12 thrashed ping-pong round as close to warm as possible, robust across
 | B-r38 | board | route + 3 boots of r38; pass if all 12/12 runs ≤ ~121k with no work-phase outlier | done (r38c): 12/12 112.5–114.8k in all 6 runs, no work-phase outlier |
 | S-noise | sim | directed test `hwrec_inoise`: one-off code blocks must not grow the I table | done: r36 PASS (65→65→131→133), r34 control FAIL (→329) |
 | S-dvar | sim | D-side noise test (folded into S-r38) | superseded by S-r38 |
+| S-iwrap | sim+RTL | I filter has the same 2-bit epoch wrap as the D filters (fixed in r38f by a relearn scrub); code lines are re-touched every learn so the risk is lower; add an I variant of hwrec_dwrap and scrub if it fails | backlog |
 | C-swdel | code | delete software prctl/footprint learning paths (kernel, benchmark, RTL config path) now that HWREC is robust | next |
+| B-r38f | board | r38f (D filter scrub on relearn): pass if 0 learning outliers across 3 sessions + 7-case repeat session | done: 0/28 in the repeat session, 1/100 overall (mild); 12/12 111.7–116.2k |
+| A-tosw | board analysis | tosw phase is bimodal (5.2k vs 10–12.5k per half-round) and is now the main round-to-round variance; find what separates the modes (per-repeat phase lines, miss counts) | next |
 
 ## Gap to warm: refill bandwidth (~840 lines/switch at ~30 cycles/line on the board)
 

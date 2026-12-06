@@ -1,6 +1,38 @@
 This file summarizes the measured results of the per-task retained-line experiment: native RTL simulation of the mechanism, and FPGA/Linux application measurements on the routed candidate. It separates mechanism evidence (simulation) from complete-application evidence (board) and records exact identities, so each number can be traced to its raw log.
 
-# Current best (board, image r38c, hardware-recorded footprints, kernel k63, 2026-12-05)
+# Current best (board, image r38f, hardware-recorded footprints, kernel k63, 2026-12-05)
+
+Image r38f is r38c with the learning-filter fixes below. It is FPGA `fpga/replay-lane12-dsilent-20261205` at `28f3016ea` with BP `c9310453d` (`replay/hwrec-dsilent-20261205`): 12 D and 12 I replay lanes, 50,391 LUTs (94.7%), 105 BRAM tiles (75%), WNS +0.077 ns. The kernel (k63) only fires triggers. Benchmark: 12/12 KiB ping-pong, `sdrain` policy, every turn thrashing L1 I, L1 D and L2. Route log: `/home/coyang/fpga-logs-replay-lane12-dsilent-r38f-20261205/20261205T201409Z-28f3016ea/`.
+
+| session | `+kl` 12/12 | `+kd` 12/12 | `+kl` 8/8 | `+kl` 4/4 | code table |
+|---|---|---|---|---|---|
+| board-r38f-k63 | 112.4k (2.96x) | 116.1k (2.88x) | 110.6k | 101.5k | 381 lines |
+| board-r38f-k63b | 115.7k (2.93x) | 113.2k (3.01x) | 109.9k | 104.7k | 384 lines |
+| board-r38f-k63c | 111.7k (3.01x) | 112.0k (2.96x) | 113.2k | 103.2k | 381 lines |
+| board-r38f-k64-rep (7 × `+kl` 12/12, k64) | 116.2k (2.87x) | | | | 382 lines |
+
+All 12/12 rounds fall in 111.7–116.2k (2.87–3.01x e2e, 3.88–4.26x net, fg_lat 50.7–53.4k). The warm 1/1 round in these sessions is 61.1–62.2k and cold is 331–341k, so r38f closes **~81%** of the cold-to-warm gap.
+
+**Learning is now robust per repeat.** Each benchmark repeat forks fresh tasks that learn from scratch. `tools/replayfp_outliers.py` flags any enabled half-round whose work phase exceeds twice its case median. r38c and r38e each had 3 of 28 outliers in the 7-case repeat session (one 4 KiB page missing, work 6.6–21.8k instead of ~1.9k), all in the first replay cell of a benchmark process. r38f has **0 of 28**, and 1 of 100 over all four sessions, a mild 3.7k against a 1.7k median that is not a lost page.
+
+The cause was the learning filters' 2-bit epoch. It advanced on every learn of a slot, wrapped every three learns, and the filters were never cleared. A freshly forked task that got a physical page its slot had recorded three learns earlier saw that page as already recorded. Sim test `hwrec_dwrap` (one slot learns pages P0, P1, P2, P0, P1) admits 0 lines on the fourth and fifth learns on r38e and 64 on every learn on r38f. r38f clears a slot's filter region on each relearn, 8K idle write cycles before the slot learns again. The filters are also 2-way set associative with a 7-bit line tag (r38e). That fixes a separate hash-alias loss reproduced in sim (`hwrec_dalias`), but it did not change the board outliers.
+
+**Remaining gap to warm (per half-round, warm → r38f).** About 26k per half-round, ~52k per round:
+- wake: ~12k → 20.6–21.3k
+- sw: ~1.5k → 8.1–8.4k (the `sdrain` wait)
+- ret: ~2.6k → 3.8–4.7k
+- tosw: ~11k → 5.2–12.5k. This phase is bimodal across sessions and cases, and it is now the main source of round-to-round variance; the repeat session's 116.2k average has no learning outlier.
+- work: at warm
+
+**Limitations.**
+- *The waker's path before its first trigger starts cold* (~+9k per half-round). The benchmark thrashes all caches right before FUTEX_WAKE, and the earliest trigger is trap entry. Trigger-driven replay cannot cover code that runs before the trigger, so this gap is structural under an always-thrash workload.
+- *The `sdrain` switch wait* (~+6.7k per half-round). Without it, data replay is starved (work phase ~14.8k with 66 D misses). A drain cutoff (k64 `+dl`, 1.5k–6k cycles) gave no gain.
+- *Device limits.* 12 lanes use 94.7% of LUTs and 75% of BRAM. In sim, bandwidth is not the limit at Linux footprint sizes.
+- *Slot assignment is fixed for two tasks* (parent 0/2, child 1/3). More than two tasks per core need a slot policy (P1-slots).
+- *A published table is never relearned* within a task's lifetime. A phase change in a long-lived task keeps the old footprint.
+- *The I-side filter has the same 2-bit epoch wrap* and no scrub. Code lines are re-touched on every learn, which rewrites their entries, and the code table was 381–384 lines on every boot. This is untested in a directed test (S-iwrap).
+
+# Previous best (board, image r38c, hardware-recorded footprints, kernel k63, 2026-12-05)
 
 Image r38c records the replay tables in hardware (HWREC); software no longer measures or installs any footprint. It is FPGA `fpga/replay-lane12-dsilent-20261205` with BP `5a6313c9d` (`replay/hwrec-dsilent-20261205`): 12 D and 12 I replay lanes, 50,223 LUTs (94.4%), 77 BRAM tiles, WNS +0.097 ns. The kernel (k63, `k63-hwcap.nbf`) only fires triggers. The core learns the 512-entry code table and four data slots on its own, then replays them at each trigger. Benchmark: 12/12 KiB ping-pong, `sdrain` policy, every turn thrashing L1 I, L1 D and L2.
 
@@ -29,7 +61,7 @@ All six 12/12 rounds fall in 112.5–114.8k, against a cold round of 332–337k.
 - *The `sdrain` switch wait (+6.7k per half-round).* The scheduler waits for the replay to drain at the switch, with ~1–3 misses left. Draining only the code prefix and letting data finish under demand is untested (K-cdrain).
 - *Device limits.* 12 lanes use 94% of LUTs. In sim, bandwidth is not the limit at Linux footprint sizes (12 lanes: 94.9–99.3% of a 16-lane or wide-fill model).
 - *Slot assignment is fixed for two tasks* (parent 0/2, child 1/3). More than two tasks per core need a slot policy (P1-slots).
-- *About 10% of fresh data-slot learns lose one page.* In the later sessions `board-r38c-k64-dl` and `-rep`, 3 of 28 per-repeat 12/12 measurements, and every repeat of one case, had a data table missing 54–66 lines (one 4 KiB page). Their work phase was 6.6–18.4k instead of ~1.9k, which raises that round by up to ~33k. The likely cause is page-level aliasing in the hashed learning filter: the second of two pages that hash alike looks already recorded. r38d adds a tag to each filter entry; its sim gate and board run are pending. A table, once published, is never relearned.
+- *About 10% of fresh data-slot learns lose one page.* In the later sessions `board-r38c-k64-dl` and `-rep`, 3 of 28 per-repeat 12/12 measurements, and every repeat of one case, had a data table missing 54–66 lines (one 4 KiB page). Their work phase was 6.6–18.4k instead of ~1.9k, which raises that round by up to ~33k. The cause turned out to be the filter epoch wrap, fixed in r38f (above).
 
 # Previous best (board, image r24, software-measured tables, kernel k55 `+kl`, 2026-12-02)
 
