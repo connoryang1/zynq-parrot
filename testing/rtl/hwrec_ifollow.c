@@ -8,6 +8,10 @@
 #include <stdint.h>
 #include "bp_utils.h"
 
+#ifndef IPX_ENTRIES
+#define IPX_ENTRIES 512   /* the model's BP_IPREFIX_ENTRIES */
+#endif
+#define IWIN 4   /* learning windows: the two-hit filter (r36+) records a line on its second miss */
 #ifndef ILEARN
 #define ILEARN 2   /* skipped I triggers before learning: the model's BP_REPLAY_HWREC_ILEARN */
 #endif
@@ -60,14 +64,16 @@ int main(void) {
   uint64_t x = 0;
   x += evict_code(1);
   for (unsigned k = 0; k < ILEARN; ++k) { CSRW(0x5c0, 0); spin(2000); CSRW(0x9c3, 2); spin(2000); }  /* skipped, each with a follow */
-  x += evict_code(2);
-  CSRW(0x5c0, 0);                              /* learn window opens */
   unsigned ovf = 0;
-  x += fg_code(3);
-  CSRW(0x9c3, 2); CSRW(0x9c3, 3);              /* two D triggers */
-  CSRW(0x5c0, 0);                              /* closes the code window */
+  for (unsigned w = 0; w < IWIN; ++w) {
+    x += evict_code(2 + w);
+    CSRW(0x5c0, 0);                            /* learn/append window opens */
+    x += fg_code(3);
+    CSRW(0x9c3, 2); CSRW(0x9c3, 3);            /* two D triggers */
+    CSRW(0x5c0, 0);                            /* closes the code window */
+  }
   uint64_t st = CSRR(0x5c0);
-  unsigned cnt = (st >> 4) & 0x3ff;
+  unsigned cnt = (st >> 4) & (2 * IPX_ENTRIES - 1);
   x += evict_code(4);
   uint64_t t0 = cycles(); x += fg_code(5); uint64_t icold = cycles() - t0;
   x += evict_code(6);
@@ -78,7 +84,8 @@ int main(void) {
   bp_print_string("HWREC_I "); kv("ovf=", ovf); kv("lines=", cnt); kv("cold=", icold); kv("warm=", iwarm);
   kv("replayed=", irep); kv("status=", CSRR(0x5c0)); bp_print_string("\n");
   if (ovf != 0) fail |= 8;
-  if (cnt < FG_CODE_KIB * 16 || cnt > 2 * FG_CODE_KIB * 16) fail |= 2;
+  /* a partitioned table (IPART) reports the whole table size as its count */
+  if (cnt != IPX_ENTRIES && (cnt < FG_CODE_KIB * 16 || cnt > 2 * FG_CODE_KIB * 16)) fail |= 2;
   if (!(irep * 2 < icold)) fail |= 4;
 
   if ((sink ^ x) == 0x1234) bp_print_string("x\n");
