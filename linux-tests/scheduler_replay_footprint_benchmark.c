@@ -103,9 +103,15 @@ struct shared {
  * futex (generality check: the kernel's code trigger is futex-only, so this
  * handoff gets data replay at the switch but cold kernel code). One pipe per
  * turn value; a stale byte only makes one wait re-check the turn. */
+/* "+yield" (use_pipe == 2): the waiter loops on sched_yield() and the sender
+ * only stores the turn, so every switch is a yield with no futex and no wakeup. */
 static int use_pipe, turn_pipe[4][2];
 static void wait_turn(struct shared *s, unsigned want)
 {
+	if (use_pipe == 2) {
+		while (atomic_load_explicit(&s->turn, memory_order_acquire) != want) sched_yield();
+		return;
+	}
 	if (use_pipe) {
 		char b;
 		while (atomic_load_explicit(&s->turn, memory_order_acquire) != want)
@@ -122,6 +128,7 @@ static void wait_turn(struct shared *s, unsigned want)
 static void send_turn(struct shared *s, unsigned v)
 {
 	atomic_store_explicit(&s->turn, v, memory_order_release);
+	if (use_pipe == 2) return;
 	if (use_pipe) { char b = 0; if (write(turn_pipe[v][1], &b, 1) != 1) fail("pipe wake"); return; }
 	if (syscall(SYS_futex, (uint32_t *)&s->turn, FUTEX_WAKE, 1, NULL, NULL, 0) < 0) fail("futex wake");
 }
@@ -299,7 +306,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	atomic_init(&s->turn, 0);
 	int ready[2];
 	if (pipe(ready)) fail("pipe");
-	if (use_pipe) for (int i = 0; i < 4; ++i) if (pipe(turn_pipe[i])) fail("turn pipe");
+	if (use_pipe == 1) for (int i = 0; i < 4; ++i) if (pipe(turn_pipe[i])) fail("turn pipe");
 	struct bg_args ba = { s, ready, bg_kind, bg_kib, mode, loops, warmup, sym, kernel_lines, NULL };
 	static struct resume_workload bg_pre;
 	if (share_vm) {
@@ -401,7 +408,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	r.bg_lat.i = s->bg_lat_i; r.bg_lat.d = s->bg_lat_d; r.bg_lat.l2 = s->bg_lat_l2; r.bg_lat.dn = s->bg_lat_dn;
 	int st;
 	if (waitpid(child, &st, 0) != child || !WIFEXITED(st) || WEXITSTATUS(st)) { errno = ECHILD; fail("child"); }
-	if (use_pipe) for (int i = 0; i < 4; ++i) { close(turn_pipe[i][0]); close(turn_pipe[i][1]); }
+	if (use_pipe == 1) for (int i = 0; i < 4; ++i) { close(turn_pipe[i][0]); close(turn_pipe[i][1]); }
 	if (!resume_workload_check_total(&w, sum)) { errno = EIO; fail("fg checksum"); }
 	resume_workload_free(&w);
 	munmap(s, sizeof(*s));
@@ -435,6 +442,7 @@ int main(int argc, char **argv)
 	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; icode_build(); }
 	if (plen > 5 && !strcmp(policy + plen - 5, "+pipe")) { policy[plen - 5] = 0; use_pipe = 1; plen -= 5; }
+	if (plen > 6 && !strcmp(policy + plen - 6, "+yield")) { policy[plen - 6] = 0; use_pipe = 2; plen -= 6; }
 	if (plen > 4 && !strcmp(policy + plen - 4, "+sym")) { policy[plen - 4] = 0; sym = 1; plen -= 4; }
 	if (plen > 3 && !strcmp(policy + plen - 3, "+kx")) { policy[plen - 3] = 0; kernel_lines = 7; plen -= 3; }  /* k54: +kl plus early partner data */
 	if (plen > 3 && !strcmp(policy + plen - 3, "+kl")) { policy[plen - 3] = 0; kernel_lines = 6; plen -= 3; }
@@ -649,7 +657,7 @@ int main(int argc, char **argv)
 
 	char dl_tag[24] = "";
 	if (drain_limit) snprintf(dl_tag, sizeof dl_tag, "+dl%lu", drain_limit);
-	if (use_pipe) strcat(dl_tag, "+pipe");
+	if (use_pipe) strcat(dl_tag, use_pipe == 2 ? "+yield" : "+pipe");
 	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s%s thrash_kib=%u fp_cap=%u decoy=%d\n",
 	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 7 ? "+kx" : kernel_lines == 6 ? "+kl" : kernel_lines == 5 ? "+kf" : kernel_lines == 4 ? "+ke" : kernel_lines == 3 ? "+kd" : kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", dl_tag, thrash_kib, fp_cap, fp_decoy);
 	for (unsigned rep = 0; rep < repeats; ++rep) {
