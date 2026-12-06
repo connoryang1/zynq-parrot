@@ -147,7 +147,7 @@ proc vivado_experiment_defines {} {
         error "incomplete retained-buffer Verilog configuration"
     }
     set result [list]
-    foreach name [concat $names {BP_RETAINED_OBSERVE BP_AXI_RESPONSE_DELAY BP_CACHE_MISS_TRACE BP_ZP_L2_SETS BP_ZP_DCACHE_PF_FULL BP_ZP_DCACHE_PF_ELS BP_ZP_L2_BANKS BP_REPLAY_INSTALL BP_ICACHE_PF_ELS BP_DREPLAY_ENTRIES BP_IPREFIX_ENTRIES}] {
+    foreach name [concat $names {BP_RETAINED_OBSERVE BP_AXI_RESPONSE_DELAY BP_CACHE_MISS_TRACE BP_ZP_L2_SETS BP_ZP_DCACHE_PF_FULL BP_ZP_DCACHE_PF_ELS BP_ZP_L2_BANKS BP_REPLAY_INSTALL BP_ICACHE_PF_ELS BP_DREPLAY_ENTRIES BP_IPREFIX_ENTRIES BP_ICACHE_KWAYS}] {
         if {![info exists ::env($name)]} { continue }
         set value $::env($name)
         if {![regexp {^(0|[1-9][0-9]*)$} $value]} {
@@ -155,6 +155,9 @@ proc vivado_experiment_defines {} {
         }
         if {$name in {BP_RETAINED_BUFFER BP_RETAINED_OBSERVE BP_CACHE_MISS_TRACE BP_ZP_DCACHE_PF_FULL BP_REPLAY_INSTALL} && $value > 1} {
             error "$name must be 0 or 1"
+        }
+        if {$name eq "BP_ICACHE_KWAYS" && $value > 7} {
+            error "$name must be in 0..7"
         }
         if {$name eq "BP_AXI_RESPONSE_DELAY" && $value > 384} {
             error "$name must be in 0..384"
