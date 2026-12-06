@@ -14,7 +14,7 @@ Goal: 12/12 thrashed ping-pong round as close to warm as possible, robust across
 | B-r38 | board | route + 3 boots of r38; pass if all 12/12 runs ≤ ~121k with no work-phase outlier | done (r38c): 12/12 112.5–114.8k in all 6 runs, no work-phase outlier |
 | S-noise | sim | directed test `hwrec_inoise`: one-off code blocks must not grow the I table | done: r36 PASS (65→65→131→133), r34 control FAIL (→329) |
 | S-dvar | sim | D-side noise test (folded into S-r38) | superseded by S-r38 |
-| S-iwrap | sim+RTL | I filter has the same 2-bit epoch wrap as the D filters (fixed in r38f by a relearn scrub); code lines are re-touched every learn so the risk is lower; add an I variant of hwrec_dwrap and scrub if it fails | backlog |
+| S-iwrap | sim+RTL | I filter has the same 2-bit epoch wrap as the D filters | dropped: the code table is learned once per boot (one BPHW learn per session) and never relearned, so its epoch never wraps in use |
 | C-swdel | code | delete software prctl/footprint learning paths (kernel, benchmark, RTL config path) now that HWREC is robust | next |
 | B-r38f | board | r38f (D filter scrub on relearn): pass if 0 learning outliers across 3 sessions + 7-case repeat session | done: 0/28 in the repeat session, 1/100 overall (mild); 12/12 111.7–116.2k |
 | A-tosw | board analysis | tosw phase looked bimodal (5.2k vs 10–12.5k) | done: sampling artifact of phase matching (cells with more matched rounds include slow rounds; base shows the same split); whole-round spread is 111.7–116.2k |
@@ -34,6 +34,7 @@ Goal: 12/12 thrashed ping-pong round as close to warm as possible, robust across
 
 | id | kind | item | status |
 |---|---|---|---|
+| B-wdrain | board | data slot triggered at the partner's wake for lead time (mode 18) | done, no gain: mode 18 was dead code on HWREC kernels; k65–k67 lose ~60 lines between wake and work; k68 (wake + switch retrigger) ties sdrain (111.9k vs 112.7k): the refill cost moves into the waker's tosw. The drain gap is a board bandwidth limit |
 | K-cdrain | kernel+board | drain only the code prefix at the switch and let the data replay finish under demand (sdrain's +6.8k sw-phase wait, ~2 misses) | backlog, after r38 |
 
 ## P1–P3 (from the agreed plan)
