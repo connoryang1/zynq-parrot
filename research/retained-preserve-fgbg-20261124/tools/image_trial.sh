@@ -14,7 +14,7 @@ F=/home/coyang/zynq-parrot/codex-skills/bp-synthesis-farm/scripts/farm_synthesis
 if [ -n "$GATE" ]; then
   until [ -s "$GATE" ] && [ $(wc -l < "$GATE") -ge ${GATE_N:-1} ]; do sleep 60; done
   if grep -qv PASS "$GATE"; then echo "SIM_FAIL"; cat "$GATE"
-    J=$(ls -d $LR/2026*/ | head -1); $F cancel bp1 $(basename $J) $LR; exit 1; fi
+    J=$(ls -d $LR/2026*/ | head -1); $F cancel ${BUILDER:-bp1} $(basename $J) $LR; exit 1; fi
   echo "== sim gate PASS ($GATE)"
 fi
 until J=$(ls -d $LR/2026*/ 2>/dev/null | head -1) && grep -qE 'PASS|FAIL|CANCEL' $J/status 2>/dev/null; do sleep 120; done
