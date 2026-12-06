@@ -23,7 +23,7 @@ fg_lat (one switch-in plus the request) is 44.2–44.4k. Against k68 in the same
 
 **Limitations (in addition to those below).**
 - *Code triggers are futex-specific.* `entry.S` fires the code table only on FUTEX_WAKE and FUTEX_WAIT. Switches through other syscalls (pipes, sockets, `epoll_wait`, `nanosleep`) or through timer preemption get data replay at the switch but cold kernel code. On the board, with r38f + k69 and 12/12 thrashed handoffs: a blocking-pipe handoff reaches 1.40x and closes 34% of the gap (`board-r38f-k69-pipe`). A `sched_yield` handoff, with no futex and no wakeup, goes 227.9k → 125.6k against 23.9k warm: 1.81x, 50% closed, 5.3x warm (`board-r38f-k69-yield`). The futex control on the same boot reaches 3.18x and 80%. Firing the code table on every syscall (k70) lifts the pipe case to 2.52x / 72%, but drops futex to 1.69x / 49%, because the one table is learned once per boot from whichever path comes first.
-- *One shared code table.* Every trigger replays it in learned order, so a path learned later waits behind the others. Per-path partitions (2 x 256 and 2 x 512) were tried, and both were slower (see above).
+- *One shared code table.* Every trigger replays it in learned order, so a path learned later waits behind the others. Per-path partitions (2 x 256 and 2 x 512) were tried, and both were slower (see above). The 2 x 512 retest after fixing the code/data ordering bug was still slower on the board: 110.4–112.8k against 100.3k for the k69 control on the same image (r41c).
 
 # Previous best (board, image r38f, hardware-recorded footprints, kernel k63, 2026-12-05)
 
