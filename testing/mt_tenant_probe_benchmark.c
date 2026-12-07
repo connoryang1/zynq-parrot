@@ -41,6 +41,7 @@
 #define ECALL_EXIT 1
 #define ECALL_YIELD 2
 #define ECALL_TENANT_DONE 3
+#define ECALL_WARM_DONE 4
 
 enum { MODE_HW = 0, MODE_RUN_TO_COMPLETION = 1, MODE_SW_SWITCH = 2, MODE_COUNT };
 
@@ -136,6 +137,25 @@ tenant_main(uint64_t self, uint64_t run_mode, uint64_t count)
     ;
 }
 
+/* Warm-up: touch only this tenant's query metadata and the scheduler page,
+ * filling its ASID-tagged TLB entries and caching its page-table lines while
+ * every chain node stays cold. */
+void __attribute__((noinline, noreturn, used, aligned(64)))
+tenant_warm(uint64_t self, uint64_t run_mode, uint64_t count)
+{
+  (void)self; (void)run_mode; (void)count;
+  tenant_region_data *r = (tenant_region_data *)TENANT_VA;
+  volatile uint64_t *shared = (volatile uint64_t *)SHARED_VA;
+  volatile uint64_t sink = 0;
+  for (unsigned q = 0; q < TENANT_QUERIES; ++q)
+    sink += r->heads[q] + r->targets[q];
+  sink += shared[1];
+  r->results[0] = sink;
+  user_ecall(ECALL_WARM_DONE);
+  for (;;)
+    ;
+}
+
 /* ------------------------------------------------------------- M-mode code */
 
 static void __attribute__((noreturn, used, noinline)) machine_finish(void)
@@ -214,6 +234,19 @@ save_area *__attribute__((used)) trap_c(save_area *s)
   }
   s->pc += 4;
   const uint64_t code = s->x[17];
+  if (code == ECALL_WARM_DONE) {
+    if (current_tenant + 1 < tenants) {
+      current_tenant++;
+      saves[current_tenant].pc = (uint64_t)tenant_warm;
+    } else {
+      /* All tenants warm: start the timed run from fresh tenant state. */
+      for (unsigned t = 0; t < tenants; ++t) start_tenant_state(t);
+      current_tenant = 0;
+      start_cycle = cycles();
+    }
+    __asm__ volatile("csrw satp, %0" : : "r"(tenant_satp[current_tenant]) : "memory");
+    return &saves[current_tenant];
+  }
   if (code == ECALL_EXIT) {
     end_cycle = cycles();
     machine_finish();
@@ -338,14 +371,14 @@ int main(void)
     __asm__ volatile("fence rw, rw" ::: "memory");
   }
   current_tenant = 0;
+  for (unsigned t = 0; t < tenants; ++t) saves[t].pc = (uint64_t)tenant_warm;
   __asm__ volatile("csrw mscratch, %0" : : "r"(&saves[0]) : "memory");
   __asm__ volatile("csrw satp, %0" : : "r"(tenant_satp[0]) : "memory");
   /* Enter tenant 0 in U mode through the common restore path. */
   uint64_t status;
   __asm__ volatile("csrr %0, mstatus" : "=r"(status));
   __asm__ volatile("csrw mstatus, %0" : : "r"(status & ~(UINT64_C(3) << 11)) : "memory");
-  __asm__ volatile("csrw mepc, %0" : : "r"((uint64_t)tenant_main) : "memory");
-  start_cycle = cycles();
+  __asm__ volatile("csrw mepc, %0" : : "r"((uint64_t)tenant_warm) : "memory");
   register uint64_t a0 __asm__("a0") = 0;
   register uint64_t a1 __asm__("a1") = mode;
   register uint64_t a2 __asm__("a2") = tenants;
