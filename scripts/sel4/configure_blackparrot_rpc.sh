@@ -20,6 +20,8 @@ fi
 if [ "${SEL4_NETWORK_DIRECT_REFERENCE:-OFF}" = ON ]; then
     printer_regex='^SEL4NETWORKDIRECT0001$'
 fi
+# Baseline-validation and workload studies select their own test.
+printer_regex=${SEL4_PRINTER_REGEX:-$printer_regex}
 network_patch="$project_root/sel4/patches/sel4test-rpc-network.patch"
 # Remove only this optional overlay before validating/reapplying its base.
 if git -C "$checkout/projects/sel4test" apply --reverse --check "$network_patch" 2>/dev/null; then
@@ -72,6 +74,7 @@ build_dir=$(realpath "$build_dir")
         -DSIMULATION=ON \
         -DRELEASE=ON \
         -DKernelFastpath=ON \
+        ${SEL4_EXTRA_CMAKE_FLAGS:-} \
         -DKernelBlackParrotTestFinish=ON \
         -DSel4testRpcOnly=ON \
         -DSel4testRpcNetwork="$rpc_network" \

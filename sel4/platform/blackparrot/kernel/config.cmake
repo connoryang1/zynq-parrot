@@ -9,6 +9,26 @@ if(KernelPlatformBlackParrot)
         "Allow the focused seL4test driver to proxy DebugHalt to SBI shutdown"
         DEFAULT OFF
     )
+    config_option(
+        KernelBlackParrotIpcCounters BLACKPARROT_IPC_COUNTERS
+        "Count fastpath/slowpath IPC and VSpace switches; read with syscall -77"
+        DEFAULT OFF
+    )
+    config_option(
+        KernelBlackParrotStockIpc BLACKPARROT_STOCK_IPC
+        "Omit protected-RPC hooks from IPC paths (stock-seL4 IPC baseline)"
+        DEFAULT OFF
+    )
+    config_option(
+        KernelBlackParrotUpLocalFence BLACKPARROT_UP_LOCAL_FENCE
+        "Uniprocessor: skip SBI remote fences whose hart mask is empty"
+        DEFAULT OFF
+    )
+    config_option(
+        KernelBlackParrotAsidReuse BLACKPARROT_ASID_REUSE
+        "Keep TLB entries across VSpace switches using hardware ASID slots"
+        DEFAULT OFF
+    )
     config_set(KernelRiscVPlatform RISCV_PLAT "blackparrot")
     config_set(KernelPlatformFirstHartID FIRST_HART_ID 0)
     config_set(KernelOpenSBIPlatform OPENSBI_PLATFORM "generic")
@@ -26,4 +46,5 @@ endif()
 add_sources(
     DEP "KernelPlatformBlackParrot"
     CFILES src/plat/blackparrot/machine/rpc.c
+           src/plat/blackparrot/machine/ipcvariant.c
 )

@@ -32,6 +32,15 @@
 #define ADAPTER_VALID_CALLS (ADAPTER_WARMUP_CALLS + ADAPTER_MEASURED_CALLS)
 #define ADAPTER_TOTAL_SERVER_CALLS (ADAPTER_VALID_CALLS + 2)
 #define ADAPTER_REGION_TOKEN UINT64_C(0xa11ce001)
+#define ADAPTER_NULL_CALLS SEL4_RPC_NULL_CALLS
+#ifdef CONFIG_PLAT_BLACKPARROT
+uint64_t protected_rpc_blackparrot_raw_null_call(uint64_t word,
+                                                 uint64_t *reply_word);
+#endif
+static uint64_t null_direct_samples[ADAPTER_NULL_CALLS];
+static uint64_t null_software_samples[ADAPTER_NULL_CALLS];
+static uint64_t null_hardware_samples[ADAPTER_NULL_CALLS];
+static uint64_t null_raw_samples[ADAPTER_NULL_CALLS];
 #define ADAPTER_BP_SERVER_IMAGE "sel4-rpc-server"
 #define ADAPTER_BP_SERVER_ARGS 7
 #define ADAPTER_SOFTWARE_SERVER_ARGS 4
@@ -682,6 +691,24 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(local_reply.words[1], ADAPTER_SEARCH_BYTES);
     }
 
+    {
+        protected_rpc_message_t null_request = {.length = 1, .words = {41}};
+        protected_rpc_message_t null_reply = {0};
+        for (size_t sample = 0; sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS;
+             sample++) {
+            const uint64_t sample_start = read_cycles();
+            protected_rpc_status_t status = sel4_rpc_bounded_search_service(
+                &local_context, &null_request, &null_reply, NULL);
+            const uint64_t sample_end = read_cycles();
+            if (sample >= ADAPTER_WARMUP_CALLS) {
+                null_direct_samples[sample - ADAPTER_WARMUP_CALLS] =
+                    sample_end - sample_start;
+            }
+            test_eq(status, PROTECTED_RPC_OK);
+            test_eq(null_reply.words[0], 42);
+        }
+    }
+
     volatile sel4_rpc_notification_mailbox_t *notification_mailbox =
         mailbox_base;
     protected_rpc_message_t notification_reply = {0};
@@ -785,6 +812,23 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(result.reply.length, 4);
         test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
         test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
+    }
+    {
+        protected_rpc_message_t null_request = {.length = 1, .words = {41}};
+        for (size_t sample = 0; sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS;
+             sample++) {
+            const uint64_t sample_start = read_cycles();
+            protected_rpc_status_t status = protected_rpc_call(
+                rpc_endpoint, &null_request, &software, &result);
+            const uint64_t sample_end = read_cycles();
+            if (sample >= ADAPTER_WARMUP_CALLS) {
+                null_software_samples[sample - ADAPTER_WARMUP_CALLS] =
+                    sample_end - sample_start;
+            }
+            test_eq(status, PROTECTED_RPC_OK);
+            test_eq(result.path, PROTECTED_RPC_PATH_SOFTWARE);
+            test_eq(result.reply.words[0], 42);
+        }
     }
     for (size_t sample = 0; sample < ADAPTER_L1D_COLD_CALLS; sample++) {
         flush_l1_data_cache();
@@ -1085,6 +1129,37 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
         test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
     }
+    {
+        protected_rpc_message_t null_request = {.length = 1, .words = {41}};
+        for (size_t sample = 0; sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS;
+             sample++) {
+            const uint64_t sample_start = read_cycles();
+            protected_rpc_status_t status = protected_rpc_call(
+                rpc_endpoint, &null_request, &hardware, &result);
+            const uint64_t sample_end = read_cycles();
+            if (sample >= ADAPTER_WARMUP_CALLS) {
+                null_hardware_samples[sample - ADAPTER_WARMUP_CALLS] =
+                    sample_end - sample_start;
+            }
+            test_eq(status, PROTECTED_RPC_OK);
+            test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+            test_eq(result.reply.words[0], 42);
+        }
+        for (size_t sample = 0; sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS;
+             sample++) {
+            uint64_t reply_word = 0;
+            const uint64_t sample_start = read_cycles();
+            const uint64_t outcome =
+                protected_rpc_blackparrot_raw_null_call(41, &reply_word);
+            const uint64_t sample_end = read_cycles();
+            if (sample >= ADAPTER_WARMUP_CALLS) {
+                null_raw_samples[sample - ADAPTER_WARMUP_CALLS] =
+                    sample_end - sample_start;
+            }
+            test_eq(outcome, BP_RPC_OUTCOME_COMPLETED);
+            test_eq(reply_word, 42);
+        }
+    }
     for (size_t sample = 0; sample < ADAPTER_L1D_COLD_CALLS; sample++) {
         flush_l1_data_cache();
         const uint64_t sample_start = read_cycles();
@@ -1262,6 +1337,14 @@ static int test_blackparrot_hardware_binding(env_t env)
            " cycles_per_call=%" PRIu64 "\n",
            ADAPTER_BP_FALLBACK_CALLS, fallback_elapsed,
            fallback_elapsed / ADAPTER_BP_FALLBACK_CALLS);
+    print_cycle_distribution("null/in-process", null_direct_samples,
+                             ADAPTER_NULL_CALLS);
+    print_cycle_distribution("null/software", null_software_samples,
+                             ADAPTER_NULL_CALLS);
+    print_cycle_distribution("null/hardware", null_hardware_samples,
+                             ADAPTER_NULL_CALLS);
+    print_cycle_distribution("null/hardware-raw-client", null_raw_samples,
+                             ADAPTER_NULL_CALLS);
     print_cycle_distribution("in-process", direct_samples,
                              ADAPTER_DISTRIBUTION_CALLS);
     print_cycle_distribution("hardware", hardware_samples,

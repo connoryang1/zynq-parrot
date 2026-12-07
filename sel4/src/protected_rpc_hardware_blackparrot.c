@@ -170,6 +170,17 @@ static protected_rpc_status_t blackparrot_try_call(
     }
 }
 
+uint64_t protected_rpc_blackparrot_raw_null_call(uint64_t word,
+                                                 uint64_t *reply_word)
+{
+    uint64_t words[BP_RPC_MAX_WORDS] = {word, 0, 0, 0};
+    uint64_t reply_meta = 0;
+    const uint64_t outcome = protected_rpc_blackparrot_arch_call(
+        bound_token, words, bp_rpc_request_meta(1), &reply_meta);
+    *reply_word = words[0];
+    return outcome;
+}
+
 const protected_rpc_backend_t protected_rpc_hardware_backend = {
     .try_call = blackparrot_try_call,
 };

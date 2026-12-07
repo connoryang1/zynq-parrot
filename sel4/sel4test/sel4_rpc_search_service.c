@@ -44,6 +44,11 @@ protected_rpc_status_t sel4_rpc_bounded_search_service(
         __asm__ volatile("jalr zero, 0(%0)" : : "r"(target) : "memory");
     }
 #endif
+    if (request != NULL && request->length == 1) {
+        reply->length = 1;
+        reply->words[0] = request->words[0] + 1;
+        return PROTECTED_RPC_OK;
+    }
     const uint64_t service_entry_cycles = search_read_cycles();
     protected_rpc_buffer_ref_t ref;
     protected_rpc_buffer_view_t view;
