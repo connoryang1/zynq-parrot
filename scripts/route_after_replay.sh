@@ -5,10 +5,12 @@
 set -u
 F=/home/coyang/zynq-parrot/codex-skills/bp-synthesis-farm/scripts/farm_synthesis.sh
 cd /home/coyang/zynq-parrot
+if [ "${SKIP_WAIT:-0}" != 1 ]; then
 until ls /home/coyang/fpga-logs-replay-kways4-r42b-*/2026*/status >/dev/null 2>&1 \
       && grep -qE 'PASS|FAIL|CANCEL' /home/coyang/fpga-logs-replay-kways4-r42b-*/2026*/status; do
   sleep 120
 done
+fi
 echo "BP1_FREE $(date +%H:%M) kways4=$(cat /home/coyang/fpga-logs-replay-kways4-r42b-*/2026*/status | tail -1)"
 route() {  # label top-branch bp-branch cfg decision
   local label=$1 top=$2 bp=$3 cfg=$4
