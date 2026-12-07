@@ -51,6 +51,7 @@ Latency sensitivity (CV 0.5, 8 workers), cycles:
 | 80 | 12,355 | 16,340 | 1.32x |
 | 200 | 14,324 | 17,040 | 1.19x |
 | 320 | 20,071 | 20,540 | 1.02x |
+| 320, 10 workers | 17,479 | 18,742 | 1.07x |
 
 The hardware advantage is low per-request overhead: it is largest when
 latency is short and vanishes at 320 cycles, where 8 workers and 10
