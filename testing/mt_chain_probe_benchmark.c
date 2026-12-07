@@ -402,6 +402,22 @@ static void prepare(unsigned mode)
     results[q].checksum = results[q].steps = 0;
     results[q].start = results[q].end = 0;
   }
+  /* The request queue (head line, target key, expected length per query) is
+   * hot in a real service. Touch it before the window so every schedule pays
+   * only for the cold chain nodes, never for ~3k-cycle demand misses on
+   * per-query metadata. The chain pool itself stays cold. */
+  {
+    volatile uint64_t sink = 0;
+    for (unsigned q = 0; q < query_count; ++q)
+      sink += heads[q] + targets[q] + lengths[q];
+    (void)sink;
+    /* Worker stacks: software schedules keep their state on the warm main
+     * stack or in frames written during creation, so warm the top of each
+     * hardware context's stack the same way. */
+    for (unsigned i = 0; i < MAX_WORKERS; ++i)
+      for (unsigned w = STACK_WORDS - 64; w < STACK_WORDS; w += 8)
+        stacks[i][w] = 0;
+  }
   next_query = 0;
   for (unsigned i = 0; i < workers; ++i) {
     ring_next[i] = (i + 1) % workers;
