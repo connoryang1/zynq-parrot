@@ -170,15 +170,31 @@ static protected_rpc_status_t blackparrot_try_call(
     }
 }
 
-uint64_t protected_rpc_blackparrot_raw_null_call(uint64_t word,
-                                                 uint64_t *reply_word)
+/* Experiment-only raw client: the same atomic call CSR without the generic
+ * client library (options, attempt bookkeeping, struct clearing/copies). */
+uint64_t protected_rpc_blackparrot_raw_retries;
+
+uint64_t protected_rpc_blackparrot_raw_call(uint64_t words[BP_RPC_MAX_WORDS],
+                                            uint64_t length)
 {
-    uint64_t words[BP_RPC_MAX_WORDS] = {word, 0, 0, 0};
     uint64_t reply_meta = 0;
-    const uint64_t outcome = protected_rpc_blackparrot_arch_call(
-        bound_token, words, bp_rpc_request_meta(1), &reply_meta);
-    *reply_word = words[0];
-    return outcome;
+    const uint64_t saved[BP_RPC_MAX_WORDS] = {words[0], words[1], words[2],
+                                              words[3]};
+    for (unsigned attempt = 0; attempt < 4096; attempt++) {
+        const uint64_t outcome = protected_rpc_blackparrot_arch_call(
+            bound_token, words, bp_rpc_request_meta(length), &reply_meta);
+        /* NOT_STARTED proves the service never ran: retrying cannot duplicate
+         * side effects. Count retries to expose any post-return busy window. */
+        if (outcome != BP_RPC_OUTCOME_NOT_STARTED) {
+            return outcome;
+        }
+        protected_rpc_blackparrot_raw_retries++;
+        words[0] = saved[0];
+        words[1] = saved[1];
+        words[2] = saved[2];
+        words[3] = saved[3];
+    }
+    return BP_RPC_OUTCOME_NOT_STARTED;
 }
 
 const protected_rpc_backend_t protected_rpc_hardware_backend = {

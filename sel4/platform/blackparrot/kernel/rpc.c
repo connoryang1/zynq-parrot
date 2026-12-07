@@ -11,6 +11,7 @@
 #include <object/tcb.h>
 #include <plat/machine/blackparrot_rpc_abi.h>
 #include <plat/machine/rpc.h>
+#include <plat/machine/ipcvariant.h>
 #endif
 
 /* BlackParrot reports mvendorid zero, selecting the first SBI vendor ID. */
@@ -170,6 +171,9 @@ static void bp_rpc_revoke(void)
         fail("BlackParrot protected RPC revocation invariant failed");
     }
     bp_rpc_binding = (bp_rpc_binding_t) {0};
+#ifdef CONFIG_BLACKPARROT_ASID_REUSE
+    bp_hw_asid_unpin_all();
+#endif
 }
 
 /* This is a synchronous execution lease on the caller's current scheduling
@@ -255,6 +259,32 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         userError("BlackParrot RPC bind: caller and server address spaces are not distinct");
         return bp_rpc_error(seL4_IllegalOperation);
     }
+#ifdef CONFIG_BLACKPARROT_ASID_REUSE
+    /* The protected switch changes SATP without a TLB flush, so caller and
+     * server need distinct hardware ASIDs for the whole binding. Pin them. */
+    if (!bp_hw_asid_pin(caller_asid, 0)) {
+        userError("BlackParrot RPC bind: caller hardware ASID unavailable");
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+    if (!bp_hw_asid_pin(server_asid, 1)) {
+        bp_hw_asid_unpin_all();
+        userError("BlackParrot RPC bind: server hardware ASID unavailable");
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+    caller_satp = satp_new(SATP_MODE, 0, addrFromPPtr(caller_root) >> seL4_PageBits).words[0];
+    server_satp = satp_new(SATP_MODE, 1, addrFromPPtr(server_root) >> seL4_PageBits).words[0];
+    if (NODE_STATE(ksCurThread) == caller) {
+        /* The live SATP must match the descriptor's caller SATP exactly. */
+        write_satp(caller_satp);
+    }
+#else
+    if (((caller_asid ^ server_asid) & BP_HW_ASID_MASK) == 0) {
+        /* Equal implemented ASID bits would let the server hit the caller's
+         * TLB entries (and vice versa) across a flush-free protected switch. */
+        userError("BlackParrot RPC bind: caller and server share a hardware ASID");
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+#endif
 
     word_t counts = getSyscallArg(4, buffer);
     uint8_t request_words = counts;

@@ -18,6 +18,88 @@ static inline uint64_t search_read_cycles(void)
     return value;
 }
 
+/* Server-private key-value table: open addressing over 4,096 slots with
+ * 2,048 resident keys, populated deterministically on first use. A GET is
+ * the canonical small operation of an isolated storage component. */
+#define SEL4_RPC_KV_SLOTS 4096u
+static uint64_t kv_keys[SEL4_RPC_KV_SLOTS];
+static uint64_t kv_values[SEL4_RPC_KV_SLOTS];
+static int kv_ready;
+
+static inline uint64_t kv_hash(uint64_t key)
+{
+    key ^= key >> 33;
+    key *= UINT64_C(0xff51afd7ed558ccd);
+    key ^= key >> 33;
+    return key;
+}
+
+static void kv_init(void)
+{
+    for (uint64_t i = 1; i <= SEL4_RPC_KV_SLOTS / 2; i++) {
+        const uint64_t key = i * UINT64_C(0x9e3779b97f4a7c15);
+        uint64_t slot = kv_hash(key) & (SEL4_RPC_KV_SLOTS - 1);
+        while (kv_keys[slot] != 0) {
+            slot = (slot + 1) & (SEL4_RPC_KV_SLOTS - 1);
+        }
+        kv_keys[slot] = key;
+        kv_values[slot] = key ^ UINT64_C(0x5a5a5a5a5a5a5a5a);
+    }
+    kv_ready = 1;
+}
+
+uint64_t sel4_rpc_kv_key(uint64_t index)
+{
+    return (1 + index % (SEL4_RPC_KV_SLOTS / 2)) * UINT64_C(0x9e3779b97f4a7c15);
+}
+
+protected_rpc_status_t sel4_rpc_kv_get(uint64_t op, uint64_t key,
+                                       protected_rpc_message_t *reply)
+{
+    if (op != SEL4_RPC_OP_KV_GET) {
+        return PROTECTED_RPC_INVALID_ARGUMENT;
+    }
+    if (!kv_ready) {
+        kv_init();
+    }
+    uint64_t slot = kv_hash(key) & (SEL4_RPC_KV_SLOTS - 1);
+    for (unsigned probe = 0; probe < SEL4_RPC_KV_SLOTS; probe++) {
+        if (kv_keys[slot] == key) {
+            reply->length = 2;
+            reply->words[0] = 1;
+            reply->words[1] = kv_values[slot];
+            return PROTECTED_RPC_OK;
+        }
+        if (kv_keys[slot] == 0) {
+            break;
+        }
+        slot = (slot + 1) & (SEL4_RPC_KV_SLOTS - 1);
+    }
+    reply->length = 2;
+    reply->words[0] = 0;
+    reply->words[1] = 0;
+    return PROTECTED_RPC_OK;
+}
+
+/* Calibrated dependent compute kernel: `iterations` xorshift steps. Used to
+ * sweep useful work per call independently of memory behaviour. */
+protected_rpc_status_t sel4_rpc_compute(uint64_t op, uint64_t iterations,
+                                        protected_rpc_message_t *reply)
+{
+    if (op != SEL4_RPC_OP_COMPUTE || iterations > (UINT64_C(1) << 20)) {
+        return PROTECTED_RPC_INVALID_ARGUMENT;
+    }
+    uint64_t x = UINT64_C(0x243f6a8885a308d3);
+    for (uint64_t i = 0; i < iterations; i++) {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+    }
+    reply->length = 1;
+    reply->words[0] = x;
+    return PROTECTED_RPC_OK;
+}
+
 protected_rpc_status_t sel4_rpc_bounded_search_service(
     const protected_rpc_call_context_t *context,
     const protected_rpc_message_t *request,
@@ -48,6 +130,12 @@ protected_rpc_status_t sel4_rpc_bounded_search_service(
         reply->length = 1;
         reply->words[0] = request->words[0] + 1;
         return PROTECTED_RPC_OK;
+    }
+    if (request != NULL && request->length == 2) {
+        return sel4_rpc_kv_get(request->words[0], request->words[1], reply);
+    }
+    if (request != NULL && request->length == 3) {
+        return sel4_rpc_compute(request->words[0], request->words[1], reply);
     }
     const uint64_t service_entry_cycles = search_read_cycles();
     protected_rpc_buffer_ref_t ref;

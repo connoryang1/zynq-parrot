@@ -28,6 +28,10 @@
 #else
 #define SEL4_RPC_NULL_CALLS 64u
 #endif
+/* Workload sweep: null, KV GET, and compute kernels of increasing size. */
+#define SEL4_RPC_OP_KV_GET UINT64_C(1)
+#define SEL4_RPC_OP_COMPUTE UINT64_C(2)
+#define SEL4_RPC_SWEEP_WORKLOADS 7u
 #if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
 /* One untimed ordinary service operation checks expiry of a live hardware
  * lease. It is outside every benchmark loop and absent from QEMU/fault runs. */
@@ -51,7 +55,8 @@
      + SEL4_RPC_SEARCH_HIERARCHY_COLD_CALLS \
      + SEL4_RPC_SEARCH_FALLBACK_CALLS \
      + SEL4_RPC_SEARCH_SCHEDULING_SOFTWARE_REQUESTS \
-     + SEL4_RPC_SEARCH_WARMUP_CALLS + SEL4_RPC_NULL_CALLS)
+     + SEL4_RPC_SWEEP_WORKLOADS \
+       * (SEL4_RPC_SEARCH_WARMUP_CALLS + SEL4_RPC_NULL_CALLS))
 #endif
 
 /* Notifications carry only a badge, so the comparison transport uses this
@@ -67,6 +72,12 @@ typedef struct {
     uint64_t reply_words[PROTECTED_RPC_MAX_WORDS];
     uint64_t status;
 } sel4_rpc_notification_mailbox_t;
+
+uint64_t sel4_rpc_kv_key(uint64_t index);
+protected_rpc_status_t sel4_rpc_kv_get(uint64_t op, uint64_t key,
+                                       protected_rpc_message_t *reply);
+protected_rpc_status_t sel4_rpc_compute(uint64_t op, uint64_t iterations,
+                                        protected_rpc_message_t *reply);
 
 protected_rpc_status_t sel4_rpc_bounded_search_service(
     const protected_rpc_call_context_t *context,

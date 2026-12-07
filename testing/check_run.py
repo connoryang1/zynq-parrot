@@ -36,6 +36,7 @@ TEST_MARKERS = {
     "mt_protected_rpc_sbi_prepare_test": "[BSG-PASS] SBI-style protected RPC preparation",
     "mt_protected_rpc_hardware_test": "[BSG-PASS] atomic protected RPC capability, fixed entry and return",
     "mt_protected_rpc_v2_hardware_test": "[BSG-PASS] atomic protected RPC capability, fixed entry and return",
+    "mt_protected_rpc_retarget_test": "[BSG-PASS] atomic protected RPC capability, fixed entry and return",
     "mt_protected_rpc_thread_resume_test": "[BSG-PASS] protected RPC resident thread resume, retained state and lifecycle",
     "mt_protected_rpc_thread_resume_instruction_fault_test": "[BSG-PASS] protected RPC resumed instruction fault at page boundary",
     "mt_protected_rpc_thread_resume_benchmark": "[BSG-PASS] protected RPC same-image complete-operation thread-resume benchmark",

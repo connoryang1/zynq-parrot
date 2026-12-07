@@ -53,6 +53,11 @@ static uint64_t caller_stack[512] __attribute__((aligned(4096)));
 static uint64_t server_stack[512] __attribute__((aligned(4096)));
 
 static uint64_t server_satp_value __attribute__((used));
+#ifdef RPC_RETARGET_TEST
+/* Retarget control-plane results checked after the live call. */
+static uint64_t retarget_wrong_token, retarget_server_satp, retarget_ok;
+static uint64_t retarget_old_query, retarget_new_query, retarget_install;
+#endif
 static uint64_t monitor_sp __attribute__((used));
 static volatile uint64_t unexpected_mcause;
 static volatile uint64_t unexpected_mepc;
@@ -119,7 +124,11 @@ static uint64_t rpc_install_descriptor(uint64_t token,
   status |= rpc_stage(BP_RPC_FIELD_SERVER_SP, STACK_TOP_VA);
   status |= rpc_stage(BP_RPC_FIELD_SERVER_GP, 0);
   status |= rpc_stage(BP_RPC_FIELD_SERVER_TP, 0);
+#ifdef RPC_RETARGET_TEST
+  status |= rpc_stage(BP_RPC_FIELD_CALLER_BADGE, UINT64_C(0x55));
+#else
   status |= rpc_stage(BP_RPC_FIELD_CALLER_BADGE, UINT64_C(0x99));
+#endif
 #if defined(RPC_FAULT_RECOVERY_TEST) || defined(RPC_V2_NORMAL_TEST)
   status |= rpc_stage(BP_RPC_FIELD_CONFIG, bp_rpc_config_word_v2(4, 4, 0, 1));
 #else
@@ -437,6 +446,13 @@ static void __attribute__((used, noinline, noreturn)) machine_finish(void)
   bp_finish(1);
 #else
   const int pass = shared_page[3] == 1
+#ifdef RPC_RETARGET_TEST
+                   && retarget_wrong_token == BP_RPC_CONTROL_STALE
+                   && retarget_server_satp == BP_RPC_CONTROL_INVALID
+                   && retarget_ok == BP_RPC_CONTROL_OK
+                   && retarget_old_query == BP_RPC_CONTROL_STALE
+                   && retarget_new_query == BP_RPC_CONTROL_OK
+#endif
                    && shared_page[1] == CALLER_PRIVATE_VALUE
                    && shared_page[2] == SERVER_PRIVATE_VALUE
                    && caller_private[0] == CALLER_PRIVATE_VALUE
@@ -455,6 +471,15 @@ static void __attribute__((used, noinline, noreturn)) machine_finish(void)
     bp_finish(0);
   }
 
+#ifdef RPC_RETARGET_TEST
+  bp_print_string("retarget wrong/server-satp/ok/old/new: ");
+  bp_hprint_uint64(retarget_wrong_token);
+  bp_hprint_uint64(retarget_server_satp);
+  bp_hprint_uint64(retarget_ok);
+  bp_hprint_uint64(retarget_old_query);
+  bp_hprint_uint64(retarget_new_query);
+  bp_print_string("\n");
+#endif
   bp_print_string("[BSG-FAIL] atomic protected RPC hardware\nverdict: ");
   bp_hprint_uint64(shared_page[3]);
   bp_print_string("\nshared result: ");
@@ -546,9 +571,43 @@ int main(void)
      * still authorized. The caller verifies the post-install read lock. */
     __asm__ volatile("li t0, 0x5a5a\ncsrw 0x803, t0\ncsrwi 0x805, 1"
                      : : : "t0", "memory");
+#ifdef RPC_RETARGET_TEST
+    /* Install under a decoy identity (token 5, badge 0x55, a caller SATP no
+     * address space uses), then RETARGET to the real caller. The unchanged
+     * caller only passes if token 1, its SATP and badge 0x99 became live. */
+    const uint64_t decoy_satp = SV39_MODE | (CALLER_ASID << SATP_ASID_SHIFT) | 1;
+    retarget_install = rpc_install_descriptor(5, decoy_satp, server_satp_value,
+                                              server_service_va);
+    (void)rpc_stage(BP_RPC_FIELD_TOKEN, 1);
+    (void)rpc_stage(BP_RPC_FIELD_CALLER_SATP, caller_satp);
+    (void)rpc_stage(BP_RPC_FIELD_CALLER_BADGE, UINT64_C(0x99));
+    rpc_data_write(9);
+    retarget_wrong_token = rpc_control(bp_rpc_control_word(
+      BP_RPC_CONTROL_RETARGET, BP_RPC_FIELD_TOKEN, 0));
+    (void)rpc_stage(BP_RPC_FIELD_TOKEN, 1);
+    (void)rpc_stage(BP_RPC_FIELD_CALLER_SATP, server_satp_value);
+    (void)rpc_stage(BP_RPC_FIELD_CALLER_BADGE, UINT64_C(0x99));
+    rpc_data_write(5);
+    retarget_server_satp = rpc_control(bp_rpc_control_word(
+      BP_RPC_CONTROL_RETARGET, BP_RPC_FIELD_TOKEN, 0));
+    (void)rpc_stage(BP_RPC_FIELD_TOKEN, 1);
+    (void)rpc_stage(BP_RPC_FIELD_CALLER_SATP, caller_satp);
+    (void)rpc_stage(BP_RPC_FIELD_CALLER_BADGE, UINT64_C(0x99));
+    rpc_data_write(5);
+    retarget_ok = rpc_control(bp_rpc_control_word(
+      BP_RPC_CONTROL_RETARGET, BP_RPC_FIELD_TOKEN, 0));
+    rpc_data_write(5);
+    retarget_old_query = rpc_control(bp_rpc_control_word(
+      BP_RPC_CONTROL_READ_STATUS, BP_RPC_FIELD_TOKEN, 0));
+    rpc_data_write(1);
+    retarget_new_query = rpc_control(bp_rpc_control_word(
+      BP_RPC_CONTROL_READ_STATUS, BP_RPC_FIELD_TOKEN, 0));
+    const uint64_t install_status = retarget_install;
+#else
     const uint64_t install_status =
       rpc_install_descriptor(1, caller_satp, server_satp_value,
                              server_service_va);
+#endif
     if (install_status != BP_RPC_CONTROL_OK) {
       bp_print_string("[BSG-FAIL] protected RPC descriptor installation\n");
       bp_hprint_uint64(install_status);

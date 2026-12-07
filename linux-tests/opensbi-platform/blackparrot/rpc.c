@@ -189,6 +189,26 @@ static bp_rpc_control_status_t bp_rpc_revoke(uint32_t slot, uint64_t token)
                                                BP_RPC_FIELD_TOKEN, slot));
 }
 
+static bp_rpc_control_status_t bp_rpc_retarget(uint32_t slot, uint64_t token,
+                                               uint64_t new_token,
+                                               uint64_t caller_satp,
+                                               uint64_t caller_badge)
+{
+    bp_rpc_control_status_t status;
+    status = bp_rpc_stage(slot, BP_RPC_FIELD_TOKEN, new_token);
+    if (status != BP_RPC_CONTROL_OK)
+        return status;
+    status = bp_rpc_stage(slot, BP_RPC_FIELD_CALLER_SATP, caller_satp);
+    if (status != BP_RPC_CONTROL_OK)
+        return status;
+    status = bp_rpc_stage(slot, BP_RPC_FIELD_CALLER_BADGE, caller_badge);
+    if (status != BP_RPC_CONTROL_OK)
+        return status;
+    csr_write(BP_RPC_CSR_M_DATA, token);
+    return bp_rpc_control(bp_rpc_control_word(BP_RPC_CONTROL_RETARGET,
+                                               BP_RPC_FIELD_TOKEN, slot));
+}
+
 static bp_rpc_control_status_t bp_rpc_query(uint32_t slot, uint64_t token)
 {
     csr_write(BP_RPC_CSR_M_DATA, token);
@@ -251,6 +271,11 @@ int bp_rpc_vendor_ext_provider(long funcid, struct sbi_trap_regs *regs,
         return 0;
     case BP_RPC_SBI_QUERY:
         status = bp_rpc_query((uint32_t)regs->a0, regs->a1);
+        out->value = status;
+        return 0;
+    case BP_RPC_SBI_RETARGET:
+        status = bp_rpc_retarget((uint32_t)regs->a0, regs->a1, regs->a2,
+                                 regs->a3, regs->a4);
         out->value = status;
         return 0;
     case BP_RPC_SBI_READ_FAULT:

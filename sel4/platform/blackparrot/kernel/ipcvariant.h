@@ -37,6 +37,15 @@ extern word_t bp_ipc_counters[BP_IPC_COUNTERS];
  * clears them after the read. */
 #define BP_IPC_COUNTER_SYSCALL ((word_t)-77)
 
+/* BlackParrot's implemented satp ASID width (asid_width = 1). The TLB tags
+ * entries with only these bits, and a protected hardware call switches SATP
+ * without a TLB flush, so caller and server must differ in them. */
+#define BP_HW_ASID_BITS 1
+#define BP_HW_ASID_MASK ((1u << BP_HW_ASID_BITS) - 1u)
+
 void bp_ipc_counters_report(void);
+word_t bp_hw_asid_slot_of(asid_t asid);
+bool_t bp_hw_asid_pin(asid_t asid, word_t slot);
+void bp_hw_asid_unpin_all(void);
 void bp_set_vspace_root(paddr_t addr, asid_t asid);
 void bp_hw_asid_release(asid_t asid);

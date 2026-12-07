@@ -60,6 +60,8 @@ typedef enum {
     BP_RPC_SBI_REVOKE = 1,
     BP_RPC_SBI_QUERY = 2,
     BP_RPC_SBI_READ_FAULT = 3,
+    /* a0 slot, a1 live token, a2 new token, a3 caller SATP, a4 badge. */
+    BP_RPC_SBI_RETARGET = 4,
 } bp_rpc_sbi_operation_t;
 
 static inline uint64_t bp_rpc_sbi_extension_id(uint64_t mvendorid)
@@ -83,6 +85,8 @@ typedef enum {
     BP_RPC_CONTROL_READ_STATUS = 3,
     BP_RPC_CONTROL_PREPARE = 4,
     BP_RPC_CONTROL_READ_FAULT = 5,
+    /* Replace token, caller SATP and badge of a live idle descriptor. */
+    BP_RPC_CONTROL_RETARGET = 6,
 } bp_rpc_control_command_t;
 
 typedef enum {

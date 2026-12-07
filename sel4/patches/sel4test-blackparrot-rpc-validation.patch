@@ -1,14 +1,15 @@
 diff --git a/apps/sel4test-driver/CMakeLists.txt b/apps/sel4test-driver/CMakeLists.txt
-index bb4a6a1..000907d 100644
+index bb4a6a1..557dc40 100644
 --- a/apps/sel4test-driver/CMakeLists.txt
 +++ b/apps/sel4test-driver/CMakeLists.txt
-@@ -49,6 +49,11 @@ endif()
+@@ -49,6 +49,12 @@ endif()
  
  config_option(Sel4testHaveTimer HAVE_TIMER "Enable tests that require a timer driver" DEFAULT ON)
  
 +config_option(Sel4testRpcOnly RPC_ONLY "Build only the bounded protected-RPC validation" DEFAULT OFF)
 +config_option(Sel4testRpcSmoke RPC_SMOKE "Use reduced protected-RPC correctness counts" DEFAULT OFF)
 +config_option(Sel4testRpcFaultInjection RPC_FAULT_INJECTION "Inject a protected-RPC server fault" DEFAULT OFF)
++config_option(Sel4testRpcSkipThreadResume RPC_SKIP_THREAD_RESUME "Skip the thread-resume case (bitstreams without that RTL)" DEFAULT OFF)
 +config_option(Sel4testRpcLargePool RPC_LARGE_POOL "Give the focused test a 4 MiB pool (helper-process studies)" DEFAULT OFF)
 +
  config_option(Sel4testSimulation SIMULATION "Disable tests not suitable for simulation" DEFAULT OFF)
@@ -118,10 +119,10 @@ index b540758..beb11cf 100644
      /* switch to a bigger, safer stack with a guard page
       * before starting the tests */
 diff --git a/apps/sel4test-tests/CMakeLists.txt b/apps/sel4test-tests/CMakeLists.txt
-index cb3b677..a364000 100644
+index cb3b677..a9733fa 100644
 --- a/apps/sel4test-tests/CMakeLists.txt
 +++ b/apps/sel4test-tests/CMakeLists.txt
-@@ -14,20 +14,87 @@ if(KernelArchRiscV)
+@@ -14,20 +14,90 @@ if(KernelArchRiscV)
      set(arch arm)
  endif()
  
@@ -214,6 +215,9 @@ index cb3b677..a364000 100644
 +    endif()
 +    if(Sel4testRpcFaultInjection)
 +        target_compile_definitions(sel4test-tests PRIVATE SEL4_RPC_FAULT_INJECTION=1)
++    endif()
++    if(Sel4testRpcSkipThreadResume)
++        target_compile_definitions(sel4test-tests PRIVATE SEL4_RPC_SKIP_THREAD_RESUME=1)
 +    endif()
 +    target_compile_options(sel4test-tests PRIVATE -fno-builtin-memchr)
 +endif()
