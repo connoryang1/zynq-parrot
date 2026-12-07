@@ -44,6 +44,19 @@ AMAC is ~2,440. Without the per-worker unlink fence the hardware stream could
 hang (a stale ring successor re-entered a parked worker); with the fix it
 passes without any debug instrumentation (12,317 / 17,837 cycles at CV 0 / 1.5).
 
+Latency sensitivity (CV 0.5, 8 workers), cycles:
+
+| Read latency | Hardware contexts | AMAC | AMAC / hardware |
+|---|---|---|---|
+| 80 | 12,355 | 16,340 | 1.32x |
+| 200 | 14,324 | 17,040 | 1.19x |
+| 320 | 20,071 | 20,540 | 1.02x |
+
+The hardware advantage is low per-request overhead: it is largest when
+latency is short and vanishes at 320 cycles, where 8 workers and 10
+outstanding-request slots bound both schedules. Long-latency gains need more
+contexts or request slots, not only a cheaper switch.
+
 Isolated tenants (8 tenants, 6 requests × 8 nodes each), cycles:
 
 | Schedule | Cycles | vs hardware |
