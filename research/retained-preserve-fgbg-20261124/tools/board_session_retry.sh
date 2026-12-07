@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 args=("$@"); out=""
 for ((i = 0; i < ${#args[@]}; i++)); do [[ "${args[i]}" == --out ]] && out=${args[i+1]}; done
 [[ -n "$out" ]] || { echo "need --out"; exit 2; }
+# Every board session holds the host-side board lock (shared with other
+# sessions' board users); nested callers already under it run directly.
+[[ "${BOARD_LOCK_HELD:-}" == 1 ]] || exec tools/board_lock.sh run "replay:$out" -- "$0" "$@"
 for attempt in 1 2 3; do
   python3 board_session.py "${args[@]}"
   if grep -aq "FGBG_CASE_BEGIN" "$out/console.log" 2>/dev/null || python3 -c "import json,sys; sys.exit(json.load(open('$out/session.json'))['state']!='PASS')"; then
