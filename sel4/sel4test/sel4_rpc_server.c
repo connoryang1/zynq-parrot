@@ -9,6 +9,7 @@
 #include "protected_rpc_runtime.h"
 #ifdef CONFIG_PLAT_BLACKPARROT
 #include "protected_rpc_blackparrot.h"
+#include "blackparrot_rpc_abi.h"
 #endif
 #include "sel4_rpc_search_service.h"
 
@@ -55,6 +56,42 @@ static protected_rpc_status_t serve_notifications(
     return PROTECTED_RPC_OK;
 }
 
+#ifdef CONFIG_PLAT_BLACKPARROT
+/* Lean protected handler for the same operations as the sweep (null, KV GET,
+ * compute): identical service code, no message structs or per-call config
+ * validation; the badge check stays on every call. */
+static uint64_t lean_handler(void *cookie, uint64_t badge, uint64_t meta,
+                             uint64_t words[PROTECTED_RPC_MAX_WORDS])
+{
+    const uint64_t *allowed = cookie;
+    if (badge != allowed[0] && (allowed[1] == 0 || badge != allowed[1])) {
+        words[0] = words[1] = words[2] = words[3] = 0;
+        return bp_rpc_reply_meta(0, PROTECTED_RPC_DENIED);
+    }
+    const uint64_t length = bp_rpc_request_length(meta);
+    protected_rpc_message_t reply = {0};
+    protected_rpc_status_t status = PROTECTED_RPC_INVALID_ARGUMENT;
+    if (length == 1) {
+        reply.length = 1;
+        reply.words[0] = words[0] + 1;
+        status = PROTECTED_RPC_OK;
+    } else if (length == 2) {
+        status = sel4_rpc_kv_get(words[0], words[1], &reply);
+    } else if (length == 3) {
+        status = sel4_rpc_compute(words[0], words[1], &reply);
+    }
+    words[0] = reply.words[0];
+    words[1] = reply.words[1];
+    words[2] = 0;
+    words[3] = 0;
+    return bp_rpc_reply_meta(reply.length, (uint8_t)status);
+}
+static const protected_rpc_blackparrot_lean_server_t lean_server = {
+    .handler = lean_handler,
+    .cookie = server_expected_badge,
+};
+#endif
+
 int main(int argc, char **argv)
 {
     if (argc != 4 && argc != 7) {
@@ -100,7 +137,14 @@ int main(int argc, char **argv)
     seL4_SetMR(1, runtime.server_gp);
     seL4_SetMR(2, runtime.server_tp);
     seL4_SetMR(3, thread_runtime.server_entry);
-    const seL4_Word control_words = 4;
+    protected_rpc_blackparrot_server_runtime_t lean_runtime;
+    if (protected_rpc_blackparrot_server_prepare_lean(&lean_server, &lean_runtime)
+        != PROTECTED_RPC_OK) {
+        return PROTECTED_RPC_BACKEND_ERROR;
+    }
+    seL4_SetMR(4, lean_runtime.server_entry);
+    seL4_SetMR(5, lean_runtime.server_tp);
+    const seL4_Word control_words = 6;
 #else
     seL4_SetMR(0, 0);
     seL4_SetMR(1, 0);

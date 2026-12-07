@@ -40,6 +40,10 @@ static void protected_rpc_blackparrot_server_entry(void)
 {
 }
 
+static void protected_rpc_blackparrot_lean_entry(void)
+{
+}
+
 static void protected_rpc_blackparrot_thread_entry(void)
 {
 }
@@ -102,6 +106,28 @@ static void __attribute__((naked, used, aligned(64)))
 protected_rpc_blackparrot_server_entry(void)
 {
     __asm__ volatile("mv a4, s1\nj protected_rpc_blackparrot_fixed_call");
+}
+
+static void __attribute__((noreturn, noinline, used))
+protected_rpc_blackparrot_lean_call(
+    uint64_t word0, uint64_t word1, uint64_t word2, uint64_t word3,
+    uint64_t caller_badge, uint64_t request_meta)
+{
+    const protected_rpc_blackparrot_lean_server_t *lean;
+    __asm__ volatile("mv %0, tp" : "=r"(lean));
+    uint64_t words[PROTECTED_RPC_MAX_WORDS] = {word0, word1, word2, word3};
+    const uint64_t reply_meta =
+        lean->handler(lean->cookie, caller_badge, request_meta, words);
+    protected_reply_receive(words, reply_meta, &request_meta);
+    for (;;) {
+        __asm__ volatile("wfi");
+    }
+}
+
+static void __attribute__((naked, used, aligned(64)))
+protected_rpc_blackparrot_lean_entry(void)
+{
+    __asm__ volatile("mv a4, s1\nj protected_rpc_blackparrot_lean_call");
 }
 
 static void __attribute__((noreturn, noinline, used))
@@ -169,4 +195,28 @@ protected_rpc_status_t protected_rpc_blackparrot_server_prepare_thread(
         runtime->binding_flags = PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME;
     }
     return status;
+}
+
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_lean(
+    const protected_rpc_blackparrot_lean_server_t *lean,
+    protected_rpc_blackparrot_server_runtime_t *runtime)
+{
+    if (runtime == NULL) {
+        return PROTECTED_RPC_INVALID_ARGUMENT;
+    }
+    memset(runtime, 0, sizeof(*runtime));
+    if (lean == NULL || lean->handler == NULL) {
+        return PROTECTED_RPC_INVALID_ARGUMENT;
+    }
+    uintptr_t global_pointer;
+#ifdef PROTECTED_RPC_BLACKPARROT_SERVER_TEST_HOOK
+    global_pointer = UINT64_C(0x4750);
+#else
+    __asm__ volatile("mv %0, gp" : "=r"(global_pointer));
+#endif
+    runtime->server_entry =
+        (uint64_t)(uintptr_t)protected_rpc_blackparrot_lean_entry;
+    runtime->server_gp = global_pointer;
+    runtime->server_tp = (uint64_t)(uintptr_t)lean;
+    return PROTECTED_RPC_OK;
 }
