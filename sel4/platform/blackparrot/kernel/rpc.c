@@ -488,6 +488,13 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         .caller_context = 0,
         .server_context = 1,
     };
+#if defined(CONFIG_BLACKPARROT_RPC_BUDGET_UNITS) && CONFIG_BLACKPARROT_RPC_BUDGET_UNITS > 0
+    /* Hardware call budget: a stuck server is unwound as a synchronous fault
+     * (cause 10) instead of holding the core with interrupts deferred. */
+    if (!thread_resume) {
+        descriptor.reserved0 = CONFIG_BLACKPARROT_RPC_BUDGET_UNITS;
+    }
+#endif
     if (!bp_rpc_descriptor_v2_valid(&descriptor)
         && !bp_rpc_descriptor_v3_valid(&descriptor)) {
         return bp_rpc_error(seL4_InvalidArgument);

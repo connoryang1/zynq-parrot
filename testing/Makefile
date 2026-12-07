@@ -69,6 +69,7 @@ CORRECTNESS_TESTS := \
     mt_protected_rpc_hardware_test \
     mt_protected_rpc_v2_hardware_test \
     mt_protected_rpc_retarget_test \
+    mt_protected_rpc_budget_recovery_test \
     mt_protected_rpc_thread_resume_test \
     mt_protected_rpc_thread_resume_instruction_fault_test \
     mt_protected_rpc_thread_resume_benchmark \
@@ -186,7 +187,7 @@ $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_thread_resume_test.riscv: $(TOP)/sel4/
 $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_thread_resume_instruction_fault_test.riscv: $(TOP)/testing/mt_protected_rpc_thread_resume_test.c $(TOP)/sel4/internal/blackparrot_rpc_abi.h
 $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_thread_resume_benchmark.riscv: CFLAGS += -ffunction-sections -fdata-sections -fno-builtin-memchr -Wl,--gc-sections -I$(TOP)/sel4/include -I$(TOP)/sel4/internal -I$(TOP)/sel4/tests/mock_sel4 -DBP_THREAD_RESUME_SAMPLES=$(THREAD_RESUME_SAMPLES)
 $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_thread_resume_benchmark.riscv: $(TEST_EXTRA_SOURCES_mt_protected_rpc_thread_resume_benchmark) $(TOP)/sel4/internal/blackparrot_rpc_abi.h $(TOP)/sel4/internal/protected_rpc_blackparrot.h
-$(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_control_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_sbi_prepare_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_hardware_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_v2_hardware_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_retarget_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_fault_recovery_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_load_fault_recovery_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_store_fault_recovery_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_instruction_fault_recovery_test.riscv: $(TOP)/sel4/internal/blackparrot_rpc_abi.h
+$(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_control_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_sbi_prepare_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_hardware_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_v2_hardware_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_retarget_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_budget_recovery_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_fault_recovery_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_load_fault_recovery_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_store_fault_recovery_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_protected_rpc_instruction_fault_recovery_test.riscv: $(TOP)/sel4/internal/blackparrot_rpc_abi.h
 $(ZP_RISCV_DIR)/bp-tests/mt_ctxtsw_load_overlap_test.riscv $(ZP_RISCV_DIR)/bp-tests/mt_load_ahead_benchmark.riscv: $(TOP)/software/include/bp_load_ahead.h
 $(ZP_RISCV_DIR)/bp-tests/mt_request_interleave_benchmark.riscv: $(TOP)/software/include/bp_load_ahead.h
 $(ZP_RISCV_DIR)/bp-tests/mt_ctxtsw_target_bypass_stress_test.riscv: CFLAGS += -DCTXTSW_TARGET_BYPASS_TURNS=$(TARGET_BYPASS_TURNS)
@@ -237,6 +238,7 @@ run-mt_protected_rpc_hardware_test: check-rpc-config
 run-mt_protected_rpc_sbi_prepare_test: check-rpc-config
 run-mt_protected_rpc_v2_hardware_test: check-rpc-config
 run-mt_protected_rpc_retarget_test: check-rpc-config
+run-mt_protected_rpc_budget_recovery_test: check-rpc-config
 run-mt_protected_rpc_thread_resume_test: check-rpc-config
 run-mt_protected_rpc_thread_resume_instruction_fault_test: check-rpc-config
 run-mt_protected_rpc_thread_resume_benchmark: check-rpc-config

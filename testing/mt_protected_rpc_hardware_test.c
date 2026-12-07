@@ -130,7 +130,14 @@ static uint64_t rpc_install_descriptor(uint64_t token,
   status |= rpc_stage(BP_RPC_FIELD_CALLER_BADGE, UINT64_C(0x99));
 #endif
 #if defined(RPC_FAULT_RECOVERY_TEST) || defined(RPC_V2_NORMAL_TEST)
+#if defined(RPC_FAULT_RECOVERY_TEST) && RPC_FAULT_CASE == 4
+  /* 4 x 256 cycles: far longer than a normal call, far shorter than the
+   * simulator limit, so only a working budget lets the caller resume. */
+  status |= rpc_stage(BP_RPC_FIELD_CONFIG,
+                      bp_rpc_config_word_v2(4, 4, 0, 1) | bp_rpc_config_budget(4));
+#else
   status |= rpc_stage(BP_RPC_FIELD_CONFIG, bp_rpc_config_word_v2(4, 4, 0, 1));
+#endif
 #else
   status |= rpc_stage(BP_RPC_FIELD_CONFIG, bp_rpc_config_word(4, 4, 0, 1));
 #endif
@@ -306,6 +313,9 @@ static void __attribute__((naked, noinline, used, aligned(4096))) server_entry(v
 #elif RPC_FAULT_CASE == 3
     "li t2, 0x70000\njr t2\n"
     ".global server_fault_instruction\nserver_fault_instruction:\nnop\n"
+#elif RPC_FAULT_CASE == 4
+    /* A stuck service: only the hardware call budget can end it. */
+    ".global server_fault_instruction\nserver_fault_instruction:\nj server_fault_instruction\n"
 #else
 #error "unsupported RPC_FAULT_CASE"
 #endif
@@ -382,6 +392,12 @@ static void __attribute__((used, noinline, noreturn)) machine_finish(void)
   const uint64_t expected_cause = 12;
   const uint64_t expected_fault_pc = UINT64_C(0x70000);
   const uint64_t expected_fault_tval = UINT64_C(0x70000);
+#elif RPC_FAULT_CASE == 4
+  const uint64_t expected_cause = BP_RPC_FAULT_CAUSE_BUDGET;
+  const uint64_t expected_fault_pc = SERVER_ENTRY_VA
+    + physical_address(server_fault_instruction)
+    - physical_address(server_entry);
+  const uint64_t expected_fault_tval = 0;
 #endif
   rpc_data_write(1);
   const uint64_t revoke = rpc_control(bp_rpc_control_word(

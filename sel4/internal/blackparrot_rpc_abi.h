@@ -165,6 +165,18 @@ static inline uint64_t bp_rpc_config_word(
            | ((uint64_t)server_context << BP_RPC_CONFIG_SERVER_CONTEXT_SHIFT);
 }
 
+/* Optional hardware call budget for fault-completion descriptors:
+ * config[63:50] in units of 256 cycles (0 = unbounded). On expiry the server
+ * is unwound like a synchronous fault with reserved cause 10. */
+#define BP_RPC_CONFIG_BUDGET_SHIFT 50u
+#define BP_RPC_CONFIG_BUDGET_MAX UINT64_C(0x3fff)
+#define BP_RPC_FAULT_CAUSE_BUDGET UINT64_C(10)
+
+static inline uint64_t bp_rpc_config_budget(uint64_t units)
+{
+    return (units & BP_RPC_CONFIG_BUDGET_MAX) << BP_RPC_CONFIG_BUDGET_SHIFT;
+}
+
 static inline uint64_t bp_rpc_config_word_v2(
     uint8_t request_words, uint8_t reply_words, uint16_t caller_context,
     uint16_t server_context)
@@ -246,7 +258,7 @@ static inline int bp_rpc_descriptor_fields_valid(
         || descriptor->slot != 0
         || descriptor->request_words > BP_RPC_MAX_WORDS
         || descriptor->reply_words > BP_RPC_MAX_WORDS
-        || descriptor->reserved0 != 0 || descriptor->token == 0
+        || descriptor->token == 0
         || descriptor->caller_context != 0
         || descriptor->server_context != 1
         || descriptor->caller_satp == descriptor->server_satp
@@ -276,6 +288,7 @@ static inline int bp_rpc_descriptor_v1_valid(
     return descriptor != (void *)0
            && descriptor->version == BP_RPC_ABI_VERSION_V1
            && descriptor->flags == 0
+           && descriptor->reserved0 == 0
            && bp_rpc_descriptor_fields_valid(descriptor);
 }
 
@@ -285,6 +298,8 @@ static inline int bp_rpc_descriptor_v2_valid(
     return descriptor != (void *)0
            && descriptor->version == BP_RPC_ABI_VERSION_V2
            && descriptor->flags == BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION
+           /* reserved0 = call budget in 256-cycle units (0 = unbounded). */
+           && descriptor->reserved0 <= BP_RPC_CONFIG_BUDGET_MAX
            && bp_rpc_descriptor_fields_valid(descriptor);
 }
 

@@ -24,6 +24,12 @@ if(KernelPlatformBlackParrot)
         "Uniprocessor: skip SBI remote fences whose hart mask is empty"
         DEFAULT OFF
     )
+    config_string(
+        KernelBlackParrotRpcBudgetUnits BLACKPARROT_RPC_BUDGET_UNITS
+        "Protected-call hardware budget in 256-cycle units (0 = unbounded; needs budget RTL)"
+        DEFAULT 0
+        UNQUOTE
+    )
     config_option(
         KernelBlackParrotRpcRetarget BLACKPARROT_RPC_RETARGET
         "Park/retarget the protected-RPC descriptor instead of revoking; multiple clients (needs RETARGET RTL)"

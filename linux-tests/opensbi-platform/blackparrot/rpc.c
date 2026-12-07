@@ -153,10 +153,11 @@ bp_rpc_install(const bp_rpc_descriptor_v1_t *supervisor_descriptor,
                                 descriptor.caller_context,
                                 descriptor.server_context)
         : descriptor.version == BP_RPC_ABI_VERSION_V2
-        ? bp_rpc_config_word_v2(descriptor.request_words,
-                                descriptor.reply_words,
-                                descriptor.caller_context,
-                                descriptor.server_context)
+        ? (bp_rpc_config_word_v2(descriptor.request_words,
+                                 descriptor.reply_words,
+                                 descriptor.caller_context,
+                                 descriptor.server_context)
+           | bp_rpc_config_budget(descriptor.reserved0))
         : bp_rpc_config_word(descriptor.request_words,
                              descriptor.reply_words,
                              descriptor.caller_context,

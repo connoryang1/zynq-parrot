@@ -177,6 +177,7 @@ uint64_t protected_rpc_blackparrot_raw_retries;
 /* Experiment: identical call, but the metadata register a5 is written well
  * before the call CSR. Distinguishes a late-a5 capture hazard from any other
  * difference between the raw and generic clients. */
+#if !defined(PROTECTED_RPC_BLACKPARROT_TEST_HOOK) && defined(__riscv)
 uint64_t protected_rpc_blackparrot_raw_call_early_meta(
     uint64_t words[BP_RPC_MAX_WORDS], uint64_t length)
 {
@@ -198,6 +199,7 @@ uint64_t protected_rpc_blackparrot_raw_call_early_meta(
     words[3] = a3;
     return a4;
 }
+#endif
 
 uint64_t protected_rpc_blackparrot_raw_call(uint64_t words[BP_RPC_MAX_WORDS],
                                             uint64_t length)

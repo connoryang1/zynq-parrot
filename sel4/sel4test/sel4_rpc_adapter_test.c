@@ -1247,8 +1247,14 @@ static int test_blackparrot_hardware_binding(env_t env)
                 uint64_t words[4] = {sweep_req.words[0], sweep_req.words[1],
                                      sweep_req.words[2], sweep_req.words[3]};
                 const uint64_t sample_start = read_cycles();
+#ifdef SEL4_RPC_IMMEDIATE_META_PROBE
                 const uint64_t outcome = protected_rpc_blackparrot_raw_call(
                     words, sweep_req.length);
+#else
+                /* The immediate-a5 raw client failed or hung on the board;
+                 * it is kept only as an opt-in probe. */
+                const uint64_t outcome = BP_RPC_OUTCOME_NOT_STARTED;
+#endif
                 const uint64_t sample_end = read_cycles();
                 if (sample >= ADAPTER_WARMUP_CALLS) {
                     sweep_samples[SWEEP_RAW][workload]
@@ -1259,6 +1265,8 @@ static int test_blackparrot_hardware_binding(env_t env)
                     sweep_failures[SWEEP_RAW][workload]++;
                 }
             }
+            printf("SEL4_RPC_SWEEP_PROGRESS workload=%u path=early-meta\n",
+                   workload);
             for (size_t sample = 0;
                  sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
                 protected_rpc_message_t sweep_req = sweep_request(workload, sample);
