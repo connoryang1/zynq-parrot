@@ -168,8 +168,12 @@ static __attribute__((noinline, noclone, aligned(64),
     unsigned prev = ring_prev[self], next = ring_next[self];
     ring_next[prev] = next;
     ring_prev[next] = prev;
-    __asm__ volatile("csrw 0x800, %0\n"
-                     "1: j 1b\n" : : "r"((uint64_t)next) : "memory");
+    /* Publish the unlink before handing off. A parked context that is ever
+     * resumed forwards control instead of spinning, so a stale ring pointer
+     * cannot deadlock the ring. */
+    __asm__ volatile("fence w, rw\n"
+                     "1: csrw 0x800, %0\n"
+                     "j 1b\n" : : "r"((uint64_t)next) : "memory");
   }
   while (ring_next[0] != 0) switch_to(ring_next[0]);
   DBG(0xbf);
