@@ -1,0 +1,219 @@
+{
+  "scope": "physically accepted scheduling/lifecycle integration checkpoint; one binding, one hart, non-MCS, trusted bounded service",
+  "kernel_checkpoint": "4d8f5b0e",
+  "adapter_checkpoint": "cda3188a",
+  "qemu_version": "xPack QEMU 9.2.4-1",
+  "qemu_ordinary_rpc": "3 tests passed; complete 1 KiB bounded-search service via dedicated ordinary IPC",
+  "sel4_compiler": "GCC 15.2.0",
+  "firmware_compiler": "Ubuntu GCC 9.4.0 with matching binutils 2.34",
+  "guest_regression_checkpoint": "05cecf08",
+  "qemu_transcript_sha256": "c1d61f1db0a71211d63f1cc7972d79604b73837abfe35e4b3184f791e379bc25",
+  "route_restoration": {
+    "job": "20261120T075423Z-efb2e5b0",
+    "source": "efb2e5b04c1203b0d8175e4e018c4e8fa87b8f7d",
+    "rtl": "7ad23b7c697e75b3519f19ffb41884210dc3f823",
+    "cfg": "e_bp_unicore_zynqparrot_sel4_cfg",
+    "status": "PASS in launcher; not accepted for deployment because synthesis inferred timing-loop exclusions",
+    "reported_wns_ns": 0.221,
+    "reported_whs_ns": 0.012
+  },
+  "authority_checkpoint": "f43f6884",
+  "source_checkpoint": "05cecf08",
+  "qualification": {
+    "host_contracts": "pass",
+    "asan_ubsan": "pass; leak sanitizer disabled under ptrace",
+    "pinned_kernel_patch_and_return_hooks": "pass",
+    "normal_blackparrot_guest_cross_build_and_package": "pass",
+    "fault_blackparrot_guest_cross_build_and_package": "pass",
+    "qemu_ordinary_ipc": "pass; 3 tests including 256 complete bounded-search calls",
+    "runner_and_evidence_unit_tests": "6 passed",
+    "session_reservation_mock_tests": "8 passed; queued ownership and foreground execution, post-boot staging, failed-run and termination recovery",
+    "blackparrot_execution": "physical normal and strengthened fault gates pass, each complete 3-test suite, CORE/BSG PASS and runner exit zero",
+    "new_performance_claim": "new candidate complete-service warm/L1D-cold/hierarchy-cold IPC-over-hardware ratios 1.5523/2.0696/1.7695; no speedup over historical candidate claimed",
+    "blackparrot_model_clean_build": "pass; traced V2 model from the accepted source and seL4 configuration",
+    "scheduling_smoke_guest_clean_build_and_package": "pass; corrected-model traced execution reached native limit without exact RPC verdict",
+    "baseline_model_scheduling_smoke": "pass; complete bounded-search operations with reduced counts and scheduling/rebind probes; no performance claim",
+    "corrected_rtl_directed_gates": "11 passed; preparation, control, V1/V2 transport, illegal/instruction/load/store faults, complete library operation, resident and nonresident switching; closed waveforms retained durably",
+    "final_routed_report_controls": "qualified reports accepted; missing final report, missing final pass verdict, and nonzero final combinational loops rejected"
+  },
+  "simulation_model": {
+    "rtl_commit": "db24e3bae421311a363f1898af5d7fd9672c6a4e",
+    "route_source_commit": "3e74793d",
+    "model": "/home/coyang/zynq-parrot-sel4-integration/artifacts/Vbsg_sel4_prepare_ready_trace",
+    "model_sha256": "50645df0bec3424bbbb692c30aa68ce3ddfbbde5950acfd4ba6de071f9c6da56",
+    "cfg": "e_bp_unicore_zynqparrot_sel4_cfg",
+    "num_threads": 2,
+    "num_contexts": 4,
+    "trace": true,
+    "directed_gates": 11,
+    "nonresident_handoff": "passed",
+    "source_sha256_record": "/home/coyang/zynq-parrot-sel4-integration/logs/sel4-integration-20261120/ready-fix/rtl-source.sha256"
+  },
+  "simulation_diagnostic": {
+    "scope": "early diagnostic stop, not acceptance",
+    "instructions_retired": 446712,
+    "pc": "0x80010098",
+    "location": "OpenSBI libfdt fdt_offset_ptr",
+    "first_guest_console": "not yet observed",
+    "interpretation": "firmware instructions execute; no stalled-PC diagnosis established"
+  },
+  "simulation_native_limit_diagnostic": {
+    "scope": "native-limit boot diagnostic; no RPC acceptance",
+    "native_limit_seconds": 3600,
+    "runner_exit": 1,
+    "instructions_retired": 2078145,
+    "pc_raw_39bit": "0x7f80200ae2",
+    "pc_sign_extended": "0xffffffff80200ae2",
+    "function": "init_freemem",
+    "exact_rpc_verdict_observed": false,
+    "trace_sha256": "f503105162bc3ce87c4b562e346461bd8d1401d6180b84d824e76d198e71d105",
+    "trace": "/dev/shm/sel4-integration-fault-scheduling-full.fst",
+    "raw_log_sha256": "6c65d797d2f8e8e44f469bd5a861d93b3be18ed8672569d536b93429810ca05d",
+    "host_teardown": "known DPI-GPIO finalization assertion after the native stop; no guest failure marker"
+  },
+  "scheduling_smoke_image": {
+    "scope": "correctness smoke only; no performance claim",
+    "source_checkpoint": "f43f6884",
+    "smoke": true,
+    "scheduling": true,
+    "nbf": "/home/coyang/zynq-parrot-sel4-integration/artifacts/sel4-scheduling-smoke.nbf",
+    "nbf_sha256": "d2f5f3966542551d737f22acc190fd7103f0b4fcc1adf517c06c928092659aed",
+    "native_limit_seconds": 14400
+  },
+  "historical_prepared_images_at_f43f6884": {
+    "artifacts/sel4-scheduling.nbf": "27910538b406ea57d1b99c9109ea64ebd86b3d883fd683571f959c782b0536db",
+    "artifacts/sel4-fault-scheduling.nbf": "c31f16dfd2953e51e1d7324182d5aca253be148091ca5352aef585d4fd2a5eca",
+    "artifacts/sel4-build/elfloader/elfloader": "1922e510638a0d563b79d6468f62a56dbd3bd0984762ab24402f9c94c7db7631",
+    "artifacts/sel4-fault-build/elfloader/elfloader": "c8b11d67043554c2fab36eae78dbc56f7914341fe1cdb3737f734d50000c2b9d",
+    "artifacts/sel4-package/opensbi-build/platform/generic/blackparrot/firmware/fw_payload.elf": "b4e7b818805c60b3182dd52351106e895f449e0bd690a17efb6c8332c1ba7ed0",
+    "artifacts/sel4-fault-package/opensbi-build/platform/generic/blackparrot/firmware/fw_payload.elf": "d0113f55beeb6a2c7d157768c40330a77b14db15a829762a5c07a67d0ae5ac63"
+  },
+  "images": {
+    "artifacts/sel4-ready-normal.nbf": "564f966600b4568c1fd7d783d77ef86f2f5fa0aea24e3408fcb76c9c3424d6b3",
+    "artifacts/sel4-fault-scheduling-strengthened.nbf": "05357d59483b97875de22d5b320d78d0004aa7b7259f50e7cba72b71224453da",
+    "artifacts/sel4-ready-smoke.nbf": "78d80f99b4b4dc6e1c55f147e509af90871dd8f65756fc7d034bec8d02708e64",
+    "artifacts/sel4-ready-normal.elf": "dccdd7e312a277a37a2f4731a6c6d607910e0910929b7c92794aa9b249ea027d",
+    "artifacts/sel4-fault-strengthened.elf": "3563e2f834cefddaac24c99569f0bed8d3df927fcfee99bc9c51831f44b20a39",
+    "artifacts/sel4-ready-normal-fw.elf": "211828ca9e728e38c81d6072137b4c9068e00858df27439eb99a7f923a4faf88",
+    "artifacts/sel4-fault-strengthened-fw.elf": "a3bdfab9eff73309203bf6b9751c5c4c5e013229da0f6b55bad7fe7fdad4a6a1"
+  },
+  "corrected_route": {
+    "job": "20261120T174333Z-3e74793d",
+    "source": "3e74793d88185d3107a2db5a4f85945b1d9ba23e",
+    "rtl": "db24e3bae421311a363f1898af5d7fd9672c6a4e",
+    "cfg": "e_bp_unicore_zynqparrot_sel4_cfg",
+    "status": "PASS; final pre/post optimization timing and zero-loop checks pass; normal/fault physically qualified",
+    "synthesis_evidence": "/home/coyang/zynq-parrot/logs/fpga/20261120T174333Z-3e74793d/retained-synthesis/inspection.json",
+    "vivado_version": "2024.2",
+    "routed_metrics": {
+      "wns_ns": 0.082,
+      "tns_ns": 0.0,
+      "whs_ns": 0.023,
+      "ths_ns": 0.0,
+      "wpws_ns": 7.0,
+      "tpws_ns": 0.0,
+      "timing_report": "black_parrot_bd_1_wrapper_timing_summary_postroute_physopted.rpt",
+      "pre_physopt_wns_ns": 0.082,
+      "pre_physopt_whs_ns": 0.023,
+      "combinational_loops": 0,
+      "routable_nets": 79692,
+      "fully_routed_nets": 79692,
+      "routing_errors": 0,
+      "report_sha256": {
+        "black_parrot_bd_1_wrapper_timing_summary_routed.rpt": "ec47ce73b8ac47561b71fe25310c541e2003ed1c6f534d06abfd2e1e4a9e6aa4",
+        "black_parrot_bd_1_wrapper_timing_summary_postroute_physopted.rpt": "2c88e0fcb130b0440a7e7f0ced003eb1c89f26c2d714e77faf99e69d88874911",
+        "black_parrot_bd_1_wrapper_route_status.rpt": "87b4abf4fc77b6cad17bde0e74ef71135c6ed6c6f97b86f1ddc23af874b1c00a",
+        "black_parrot_bd_1_wrapper_drc_routed.rpt": "c3c07145aeb3d3421809472eee3caef6b318678ef521a899b424de595b69471c"
+      },
+      "scope": "pre/post physical-optimization constrained timing, routed-net report and pre-optimization default routed DRC; bit generation must also pass; timing exceptions require separate review"
+    },
+    "placed_utilization": {
+      "luts": 49379,
+      "lut_percent": 92.82,
+      "registers": 24579,
+      "register_percent": 23.1,
+      "bram_tiles": 88,
+      "bram_percent": 62.86,
+      "dsps": 11,
+      "dsp_percent": 5.0
+    },
+    "package": "/home/coyang/zynq-parrot/logs/fpga/20261120T174333Z-3e74793d/black_parrot_bd_1.zynq.pynqz2.tar.xz.b64",
+    "package_sha256": "9f2c9fd4acabb90865bda52cacaa4ce57849b5e6ebf0cc9c5c8ab20bc07007d5",
+    "bitstream_sha256": "9a672e5f6cec7f825b1659d36c1ad3ba8db931421cae2d86cb04a81d89cf0fb8",
+    "board_reservation": "physical session 20261120T214701Z held the existing exclusive flock through power-cycle/readiness/staging/loading/testing; released after both gates passed",
+    "warnings": "generic installed vcu128 board XML and IP schema warnings; no inferred timing-loop cuts; default routed DRC has warnings but no error/critical-warning rows; bit-generation DRC passed"
+  },
+  "auxiliary_fault_diagnostic": {
+    "scope": "old-image setup diagnostic only; no fault verdict",
+    "configured_limit_seconds": 3600,
+    "instructions_retired": 3912735,
+    "pc": "0xffffffff80203a88",
+    "function": "lookupPTSlot",
+    "raw_log_sha256": "be7cfb931334143f2f00116ecefa8e6dc04fedadf61e4231d9d31693bac59f7f"
+  },
+  "physical_acceptance": {
+    "session": "/home/coyang/zynq-parrot-sel4-integration/logs/sel4-integration-20261120/board-20261120T214701Z",
+    "queue_manifest": "/home/coyang/zynq-parrot-sel4-integration/logs/sel4-integration-20261120/board-queue-20261120T214700Z/manifest.json",
+    "code_checkpoint": "05cecf08",
+    "source_commit_at_run": "11ac8b7f3a13160bc21d69eaff6799be00893aa5",
+    "normal_log": "sel4/results/sel4-integration-fpga-normal.log",
+    "fault_log": "sel4/results/sel4-integration-fpga-fault.log",
+    "normal_log_sha256": "8530a5670e5b8634ca4b3ddc1cecf90d2a4d01c29126e45f25342c95ac9bf5e1",
+    "fault_log_sha256": "35923c382fb301c02667bf31f42c0a8b352e961027ffc6f0afef0bb2c0d4c758",
+    "runner_sha256": "2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30",
+    "runner_foreground": true,
+    "native_target_limit_ms": 180000,
+    "normal_and_fault_full_suite": "3 tests passed, CORE PASS, BSG PASS, RUNNER_EXIT=0 for each",
+    "scheduling": "sibling denied; ordinary/control/cap/empty-revoke/move expiry; fresh generation verified",
+    "fault": "scheduled cleanup checked before helper teardown; outside-user instruction fault PC cleanup; terminal retry; record consumption; fresh generation and normal call verified",
+    "measurement": "sel4/results/sel4-integration-fpga-overhead.json",
+    "prior_attempts": [
+      {
+        "session": "board-20261120T212935Z",
+        "classification": "infrastructure failure before guest launch; staged file absent after reboot; recovery power/readiness passed but reload lacked file; corrected with post-boot staging"
+      },
+      {
+        "session": "board-20261120T214233Z",
+        "classification": "detached runner disappeared without status; no accepted guest result; complete power/readiness/restage/reload recovery passed; corrected using supported foreground runner"
+      }
+    ]
+  },
+  "corrected_full_system_simulation": {
+    "fault": {
+      "scope": "native-limit diagnostic, no RPC acceptance",
+      "native_limit_seconds": 14400,
+      "runner_exit": 1,
+      "instructions_retired": 6548501,
+      "pc": "0xffffffff80208250",
+      "function": "decodeCNodeInvocation",
+      "expected_npc": "0xffffffff80207dea",
+      "expected_npc_function": "finaliseSlot",
+      "rpc_verdict_observed": false,
+      "raw_uart": "/home/coyang/zynq-parrot-sel4-integration/logs/sel4-integration-20261120/ready-fault-20261120T174639Z/uart.log",
+      "raw_uart_sha256": "ef79f6aec8d2f5e89dfd58986261a27c9ba2893eed7eda542689a3abd5a60e3b",
+      "trace": "/dev/shm/sel4-ready-fault-20261120T174639Z.fst",
+      "trace_sha256": "29eb3781f89fecb9973520a4d068801d1234ddc8bbb809cf528156f595f02101",
+      "trace_bytes": 16650046494,
+      "host_teardown": "known DPI-GPIO finalization assertion after native stop; no guest failure verdict",
+      "durability": "raw UART/model/metadata durable; full diagnostic trace remains in RAM; accepted directed waveforms and physical evidence durable"
+    },
+    "scheduling": {
+      "scope": "native-limit diagnostic, no RPC acceptance",
+      "native_limit_seconds": 14400,
+      "runner_exit": 1,
+      "instructions_retired": 6532228,
+      "pc": "0xffffffff80208250",
+      "function": "decodeCNodeInvocation",
+      "expected_npc": "0xffffffff80207e04",
+      "expected_npc_function": "finaliseSlot",
+      "rpc_verdict_observed": false,
+      "raw_uart": "/home/coyang/zynq-parrot-sel4-integration/logs/sel4-integration-20261120/ready-scheduling-20261120T174639Z/uart.log",
+      "raw_uart_sha256": "982d636591cafe23bcaa998f16add31238149c6867ce3dbfd717e09e0e0fb6e8",
+      "trace": "/dev/shm/sel4-ready-scheduling-20261120T174639Z.fst",
+      "trace_sha256": "350a7d6eb00a2974f01dab895512d886aef6de447a4ee67deca02668c2a437a7",
+      "trace_bytes": 16240026410,
+      "host_teardown": "known DPI-GPIO finalization assertion after native stop; no guest failure verdict",
+      "durability": "raw UART/model/metadata durable; full diagnostic trace remains in RAM; accepted directed waveforms and physical evidence durable"
+    }
+  }
+}

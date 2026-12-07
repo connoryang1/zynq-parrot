@@ -1,0 +1,689 @@
+{
+  "scope": "physical seL4 complete in-memory IPv4/UDP echo operations using the accepted fixed-entry hardware",
+  "trial_count": 3,
+  "operation_count": 1188,
+  "recurring_operation_count": 1152,
+  "sources": [
+    {
+      "file": "sel4/results/sel4-network-fixed-fpga-trial1.log",
+      "sha256": "b1e12d19889da938cd4a461404ed3936af4647c20ed2cbe3f7bf432d2f3ad3eb"
+    },
+    {
+      "file": "sel4/results/sel4-network-fixed-fpga-trial2.log",
+      "sha256": "046563de385c9261ab5799e8a65ce39e4e3f55e4b2a99faec0f765a23fcc6632"
+    },
+    {
+      "file": "sel4/results/sel4-network-fixed-fpga-trial3.log",
+      "sha256": "42f23a329553d41cbb84ee10fab0c7e81c6cbe6f2cc21a5c62020aa95c750476"
+    }
+  ],
+  "setup_cleanup_by_trial": [
+    {
+      "setup_cycles": 2561638,
+      "cleanup_cycles": 1194514,
+      "process": "destroyed"
+    },
+    {
+      "setup_cycles": 2559024,
+      "cleanup_cycles": 1194186,
+      "process": "destroyed"
+    },
+    {
+      "setup_cycles": 2561761,
+      "cleanup_cycles": 1195386,
+      "process": "destroyed"
+    }
+  ],
+  "payloads": [
+    {
+      "payload_bytes": 64,
+      "paired_recurring_speedup_median": 1.396483749960561,
+      "paired_recurring_speedup_range": [
+        1.3951342281879195,
+        1.3981364895492319
+      ],
+      "paired_recurring_reduction_percent_median": 28.391576036103483,
+      "paired_recurring_reduction_percent_range": [
+        28.32230907997595,
+        28.47622478386167
+      ],
+      "batch_speedup_with_binding_median": 1.3164260175393871,
+      "batch_speedup_with_binding_range": [
+        1.3035767280136425,
+        1.3282427939166175
+      ],
+      "batches_with_binding": [
+        {
+          "trial": 1,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 300965,
+          "fixed_all_operations_cycles": 214425,
+          "bind_cycles": 8520,
+          "unbind_cycles": 5047,
+          "fixed_batch_with_binding_cycles": 227992,
+          "batch_speedup_with_binding": 1.320068248008702,
+          "batch_reduction_percent_with_binding": 24.246340936653766
+        },
+        {
+          "trial": 1,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 294409,
+          "fixed_all_operations_cycles": 212652,
+          "bind_cycles": 6281,
+          "unbind_cycles": 2720,
+          "fixed_batch_with_binding_cycles": 221653,
+          "batch_speedup_with_binding": 1.3282427939166175,
+          "batch_reduction_percent_with_binding": 24.712559738323215
+        },
+        {
+          "trial": 2,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 294302,
+          "fixed_all_operations_cycles": 214568,
+          "bind_cycles": 8416,
+          "unbind_cycles": 2781,
+          "fixed_batch_with_binding_cycles": 225765,
+          "batch_speedup_with_binding": 1.3035767280136425,
+          "batch_reduction_percent_with_binding": 23.287983092197805
+        },
+        {
+          "trial": 2,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 293078,
+          "fixed_all_operations_cycles": 214532,
+          "bind_cycles": 6018,
+          "unbind_cycles": 2643,
+          "fixed_batch_with_binding_cycles": 223193,
+          "batch_speedup_with_binding": 1.3131146586138454,
+          "batch_reduction_percent_with_binding": 23.84518797043791
+        },
+        {
+          "trial": 3,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 298489,
+          "fixed_all_operations_cycles": 214956,
+          "bind_cycles": 8610,
+          "unbind_cycles": 2690,
+          "fixed_batch_with_binding_cycles": 226256,
+          "batch_speedup_with_binding": 1.3192534120642105,
+          "batch_reduction_percent_with_binding": 24.19955174227526
+        },
+        {
+          "trial": 3,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 294585,
+          "fixed_all_operations_cycles": 212022,
+          "bind_cycles": 9620,
+          "unbind_cycles": 2616,
+          "fixed_batch_with_binding_cycles": 224258,
+          "batch_speedup_with_binding": 1.3135986230145635,
+          "batch_reduction_percent_with_binding": 23.87324541303868
+        }
+      ],
+      "first_samples_by_trial": [
+        {
+          "ipc": [
+            {
+              "total": 18020,
+              "build": 2213,
+              "pre": 2122,
+              "stack": 5117,
+              "post": 1861,
+              "verify": 6707
+            },
+            {
+              "total": 10277,
+              "build": 1601,
+              "pre": 2162,
+              "stack": 2913,
+              "post": 1370,
+              "verify": 2231
+            }
+          ],
+          "fixed": [
+            {
+              "total": 9431,
+              "build": 1696,
+              "pre": 1493,
+              "stack": 3546,
+              "post": 285,
+              "verify": 2411
+            },
+            {
+              "total": 7859,
+              "build": 1628,
+              "pre": 758,
+              "stack": 2872,
+              "post": 242,
+              "verify": 2359
+            }
+          ]
+        },
+        {
+          "ipc": [
+            {
+              "total": 14318,
+              "build": 2180,
+              "pre": 2073,
+              "stack": 5104,
+              "post": 1827,
+              "verify": 3134
+            },
+            {
+              "total": 9928,
+              "build": 1557,
+              "pre": 2082,
+              "stack": 2765,
+              "post": 1364,
+              "verify": 2160
+            }
+          ],
+          "fixed": [
+            {
+              "total": 9442,
+              "build": 1622,
+              "pre": 1496,
+              "stack": 3602,
+              "post": 275,
+              "verify": 2447
+            },
+            {
+              "total": 10122,
+              "build": 4057,
+              "pre": 710,
+              "stack": 2713,
+              "post": 274,
+              "verify": 2368
+            }
+          ]
+        },
+        {
+          "ipc": [
+            {
+              "total": 14356,
+              "build": 2141,
+              "pre": 2119,
+              "stack": 5105,
+              "post": 1859,
+              "verify": 3132
+            },
+            {
+              "total": 10280,
+              "build": 1554,
+              "pre": 2183,
+              "stack": 2989,
+              "post": 1380,
+              "verify": 2174
+            }
+          ],
+          "fixed": [
+            {
+              "total": 9564,
+              "build": 1623,
+              "pre": 1527,
+              "stack": 3675,
+              "post": 285,
+              "verify": 2454
+            },
+            {
+              "total": 7746,
+              "build": 1559,
+              "pre": 699,
+              "stack": 2889,
+              "post": 242,
+              "verify": 2357
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "payload_bytes": 512,
+      "paired_recurring_speedup_median": 1.0839173218700981,
+      "paired_recurring_speedup_range": [
+        1.0837884690663038,
+        1.0841161559680907
+      ],
+      "paired_recurring_reduction_percent_median": 7.742040849821668,
+      "paired_recurring_reduction_percent_range": [
+        7.731072202538614,
+        7.758961574830225
+      ],
+      "batch_speedup_with_binding_median": 1.0783871174137711,
+      "batch_speedup_with_binding_range": [
+        1.0765056699824793,
+        1.0805047867711053
+      ],
+      "batches_with_binding": [
+        {
+          "trial": 1,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 944033,
+          "fixed_all_operations_cycles": 867427,
+          "bind_cycles": 6847,
+          "unbind_cycles": 2634,
+          "fixed_batch_with_binding_cycles": 876908,
+          "batch_speedup_with_binding": 1.0765473687091462,
+          "batch_reduction_percent_with_binding": 7.110450588062067
+        },
+        {
+          "trial": 1,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 944600,
+          "fixed_all_operations_cycles": 865804,
+          "bind_cycles": 6141,
+          "unbind_cycles": 2814,
+          "fixed_batch_with_binding_cycles": 874759,
+          "batch_speedup_with_binding": 1.0798402760074488,
+          "batch_reduction_percent_with_binding": 7.393711623967814
+        },
+        {
+          "trial": 2,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 946023,
+          "fixed_all_operations_cycles": 865987,
+          "bind_cycles": 6880,
+          "unbind_cycles": 2671,
+          "fixed_batch_with_binding_cycles": 875538,
+          "batch_speedup_with_binding": 1.0805047867711053,
+          "batch_reduction_percent_with_binding": 7.450664518727345
+        },
+        {
+          "trial": 2,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 944241,
+          "fixed_all_operations_cycles": 865411,
+          "bind_cycles": 6052,
+          "unbind_cycles": 2717,
+          "fixed_batch_with_binding_cycles": 874180,
+          "batch_speedup_with_binding": 1.080144821432657,
+          "batch_reduction_percent_with_binding": 7.419821846329489
+        },
+        {
+          "trial": 3,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 943980,
+          "fixed_all_operations_cycles": 866883,
+          "bind_cycles": 6939,
+          "unbind_cycles": 2722,
+          "fixed_batch_with_binding_cycles": 876544,
+          "batch_speedup_with_binding": 1.0769339588200935,
+          "batch_reduction_percent_with_binding": 7.143795419394483
+        },
+        {
+          "trial": 3,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 943132,
+          "fixed_all_operations_cycles": 867433,
+          "bind_cycles": 5989,
+          "unbind_cycles": 2683,
+          "fixed_batch_with_binding_cycles": 876105,
+          "batch_speedup_with_binding": 1.0765056699824793,
+          "batch_reduction_percent_with_binding": 7.10685248724463
+        }
+      ],
+      "first_samples_by_trial": [
+        {
+          "ipc": [
+            {
+              "total": 28389,
+              "build": 9321,
+              "pre": 1615,
+              "stack": 5527,
+              "post": 1268,
+              "verify": 10658
+            },
+            {
+              "total": 30620,
+              "build": 9204,
+              "pre": 2067,
+              "stack": 5105,
+              "post": 1381,
+              "verify": 12863
+            }
+          ],
+          "fixed": [
+            {
+              "total": 30682,
+              "build": 9362,
+              "pre": 795,
+              "stack": 5207,
+              "post": 242,
+              "verify": 15076
+            },
+            {
+              "total": 29093,
+              "build": 9295,
+              "pre": 693,
+              "stack": 5254,
+              "post": 242,
+              "verify": 13609
+            }
+          ]
+        },
+        {
+          "ipc": [
+            {
+              "total": 30408,
+              "build": 11484,
+              "pre": 1599,
+              "stack": 5486,
+              "post": 1247,
+              "verify": 10592
+            },
+            {
+              "total": 28409,
+              "build": 9168,
+              "pre": 2044,
+              "stack": 5213,
+              "post": 1344,
+              "verify": 10640
+            }
+          ],
+          "fixed": [
+            {
+              "total": 26492,
+              "build": 9295,
+              "pre": 846,
+              "stack": 5311,
+              "post": 242,
+              "verify": 10798
+            },
+            {
+              "total": 26085,
+              "build": 9217,
+              "pre": 680,
+              "stack": 5191,
+              "post": 242,
+              "verify": 10755
+            }
+          ]
+        },
+        {
+          "ipc": [
+            {
+              "total": 28242,
+              "build": 9281,
+              "pre": 1539,
+              "stack": 5558,
+              "post": 1261,
+              "verify": 10603
+            },
+            {
+              "total": 30938,
+              "build": 9228,
+              "pre": 2033,
+              "stack": 5285,
+              "post": 1395,
+              "verify": 12997
+            }
+          ],
+          "fixed": [
+            {
+              "total": 26759,
+              "build": 9348,
+              "pre": 919,
+              "stack": 5379,
+              "post": 274,
+              "verify": 10839
+            },
+            {
+              "total": 30543,
+              "build": 9313,
+              "pre": 724,
+              "stack": 5220,
+              "post": 242,
+              "verify": 15044
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "payload_bytes": 1400,
+      "paired_recurring_speedup_median": 1.0432938213910194,
+      "paired_recurring_speedup_range": [
+        1.0395450862899158,
+        1.0439619456805278
+      ],
+      "paired_recurring_reduction_percent_median": 4.1497238236073875,
+      "paired_recurring_reduction_percent_range": [
+        3.804076110931387,
+        4.211067832733151
+      ],
+      "batch_speedup_with_binding_median": 1.0322313321639518,
+      "batch_speedup_with_binding_range": [
+        1.0314095197061302,
+        1.0340138760959103
+      ],
+      "batches_with_binding": [
+        {
+          "trial": 1,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 2232023,
+          "fixed_all_operations_cycles": 2152003,
+          "bind_cycles": 6967,
+          "unbind_cycles": 2737,
+          "fixed_batch_with_binding_cycles": 2161707,
+          "batch_speedup_with_binding": 1.0325279975500843,
+          "batch_reduction_percent_with_binding": 3.1503259599027444
+        },
+        {
+          "trial": 1,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 2235082,
+          "fixed_all_operations_cycles": 2153079,
+          "bind_cycles": 5953,
+          "unbind_cycles": 2527,
+          "fixed_batch_with_binding_cycles": 2161559,
+          "batch_speedup_with_binding": 1.0340138760959103,
+          "batch_reduction_percent_with_binding": 3.2894989982470424
+        },
+        {
+          "trial": 2,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 2231077,
+          "fixed_all_operations_cycles": 2151301,
+          "bind_cycles": 9214,
+          "unbind_cycles": 2619,
+          "fixed_batch_with_binding_cycles": 2163134,
+          "batch_speedup_with_binding": 1.0314095197061302,
+          "batch_reduction_percent_with_binding": 3.0453005431905766
+        },
+        {
+          "trial": 2,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 2232275,
+          "fixed_all_operations_cycles": 2153477,
+          "bind_cycles": 5909,
+          "unbind_cycles": 2724,
+          "fixed_batch_with_binding_cycles": 2162110,
+          "batch_speedup_with_binding": 1.0324520954068017,
+          "batch_reduction_percent_with_binding": 3.143205922209402
+        },
+        {
+          "trial": 3,
+          "ipc_slot": 0,
+          "fixed_slot": 1,
+          "calls": 33,
+          "ipc_all_operations_cycles": 2232472,
+          "fixed_all_operations_cycles": 2152237,
+          "bind_cycles": 9101,
+          "unbind_cycles": 2689,
+          "fixed_batch_with_binding_cycles": 2164027,
+          "batch_speedup_with_binding": 1.031628533285398,
+          "batch_reduction_percent_with_binding": 3.0658839170211283
+        },
+        {
+          "trial": 3,
+          "ipc_slot": 3,
+          "fixed_slot": 2,
+          "calls": 33,
+          "ipc_all_operations_cycles": 2231792,
+          "fixed_all_operations_cycles": 2154029,
+          "bind_cycles": 5956,
+          "unbind_cycles": 2582,
+          "fixed_batch_with_binding_cycles": 2162567,
+          "batch_speedup_with_binding": 1.0320105689211017,
+          "batch_reduction_percent_with_binding": 3.1017675482303053
+        }
+      ],
+      "first_samples_by_trial": [
+        {
+          "ipc": [
+            {
+              "total": 69689,
+              "build": 26489,
+              "pre": 1462,
+              "stack": 10694,
+              "post": 1277,
+              "verify": 29767
+            },
+            {
+              "total": 68406,
+              "build": 24336,
+              "pre": 2005,
+              "stack": 10037,
+              "post": 1355,
+              "verify": 30673
+            }
+          ],
+          "fixed": [
+            {
+              "total": 66125,
+              "build": 24430,
+              "pre": 898,
+              "stack": 10254,
+              "post": 2854,
+              "verify": 27689
+            },
+            {
+              "total": 68123,
+              "build": 26931,
+              "pre": 766,
+              "stack": 10128,
+              "post": 242,
+              "verify": 30056
+            }
+          ]
+        },
+        {
+          "ipc": [
+            {
+              "total": 69710,
+              "build": 24276,
+              "pre": 3721,
+              "stack": 10738,
+              "post": 1265,
+              "verify": 29710
+            },
+            {
+              "total": 67528,
+              "build": 24340,
+              "pre": 1960,
+              "stack": 10101,
+              "post": 3632,
+              "verify": 27495
+            }
+          ],
+          "fixed": [
+            {
+              "total": 67153,
+              "build": 24403,
+              "pre": 834,
+              "stack": 10396,
+              "post": 242,
+              "verify": 31278
+            },
+            {
+              "total": 67841,
+              "build": 26734,
+              "pre": 719,
+              "stack": 10048,
+              "post": 242,
+              "verify": 30098
+            }
+          ]
+        },
+        {
+          "ipc": [
+            {
+              "total": 69603,
+              "build": 26489,
+              "pre": 1454,
+              "stack": 10722,
+              "post": 1234,
+              "verify": 29704
+            },
+            {
+              "total": 67530,
+              "build": 24381,
+              "pre": 1989,
+              "stack": 10070,
+              "post": 3571,
+              "verify": 27519
+            }
+          ],
+          "fixed": [
+            {
+              "total": 66046,
+              "build": 24440,
+              "pre": 883,
+              "stack": 10214,
+              "post": 244,
+              "verify": 30265
+            },
+            {
+              "total": 67930,
+              "build": 26865,
+              "pre": 721,
+              "stack": 10001,
+              "post": 242,
+              "verify": 30101
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "interpretation": [
+    "Operation intervals include packet construction, complete RPC/stack work, and independent reply verification.",
+    "Recurring ratios pair slot0/1 and slot3/2; every bootstrap is retained separately.",
+    "Batch ratios include every first/recurring operation plus hardware binding and unbinding; they exclude process/stack setup and cleanup.",
+    "Setup/cleanup are measured for one shared comparison process; separate per-route process lifetimes were not measured.",
+    "NIC, Ethernet, wire, socket blocking and driver scheduling are excluded.",
+    "No retained-thread performance or equal CPU accounting is established by this fixed-entry control."
+  ]
+}

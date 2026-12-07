@@ -29,9 +29,20 @@ GPIO_STOP = re.compile(
 # Match the selected program's completed checks, not just the common CRT exit.
 # The benchmark banner is emitted only after both measured rings return.
 TEST_MARKERS = {
+    "mt_protected_rpc_network_benchmark": "[BSG-PASS] lwIP UDP complete operations over fixed/resumed hardware threads",
     "mt_machine_trap_test": "[BSG-PASS] cold M-mode ECALL trap and return",
     "mt_protected_rpc_reference_test": "[BSG-PASS] protected RPC capability, isolation and return",
+    "mt_protected_rpc_control_test": "[BSG-PASS] atomic protected RPC descriptor control",
+    "mt_protected_rpc_sbi_prepare_test": "[BSG-PASS] SBI-style protected RPC preparation",
     "mt_protected_rpc_hardware_test": "[BSG-PASS] atomic protected RPC capability, fixed entry and return",
+    "mt_protected_rpc_v2_hardware_test": "[BSG-PASS] atomic protected RPC capability, fixed entry and return",
+    "mt_protected_rpc_thread_resume_test": "[BSG-PASS] protected RPC resident thread resume, retained state and lifecycle",
+    "mt_protected_rpc_thread_resume_instruction_fault_test": "[BSG-PASS] protected RPC resumed instruction fault at page boundary",
+    "mt_protected_rpc_thread_resume_benchmark": "[BSG-PASS] protected RPC same-image complete-operation thread-resume benchmark",
+    "mt_protected_rpc_fault_recovery_test": "[BSG-PASS] protected RPC synchronous fault completion",
+    "mt_protected_rpc_load_fault_recovery_test": "[BSG-PASS] protected RPC synchronous fault completion",
+    "mt_protected_rpc_store_fault_recovery_test": "[BSG-PASS] protected RPC synchronous fault completion",
+    "mt_protected_rpc_instruction_fault_recovery_test": "[BSG-PASS] protected RPC synchronous fault completion",
     "mt_protected_rpc_library_test": "[BSG-PASS] protected RPC library address-space isolation",
     "mt_rpc_context_transport_benchmark": "[BSG-PASS] unprotected two-context RPC transport and isolation",
     "mt_opensbi_csr_probe_test": "[BSG-PASS] OpenSBI absent CSR probes trap",

@@ -1,0 +1,150 @@
+Script started on 2026-11-20 21:49:20+0000
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 180000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=0, bitbang=0, dram_init=0, dram_base=0
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbefd26a0 40000004 16 1
+INFO:    Creating host: 0xbefd26a0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3d04000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3d04000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1519699
+DEBUG-PS: ps.cpp: 1-1519903
+DEBUG-PS: ps.cpp: 2-1520085
+DEBUG-PS: ps.cpp: 3-1520261
+DEBUG-PS: ps.cpp: 4-1520434
+DEBUG-PS: ps.cpp: 5-1520609
+DEBUG-PS: ps.cpp: 6-1520781
+DEBUG-PS: ps.cpp: 7-1520953
+DEBUG-PS: ps.cpp: 8-1521121
+DEBUG-PS: ps.cpp: 9-1521293
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 110726
+DEBUG-PS: ps.cpp: finished loading 110726 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[8032f000..803fefff]
+Looking for DTB in CPIO archive...found at 80348468.
+Loaded DTB from 80348468.
+   paddr=[80218000..80218fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80217fff]
+  vaddr=[ffffffff80200000..ffffffff80217fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 80219000
+  paddr=[80219000..8030efff]
+  vaddr=[10000..105fff]
+  virt_entry=14dee
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080218000)
+  [ffffffc080218000..ffffffc08021845b)
+  [ffffffc080219000..ffffffc08030f000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... [0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [decodeRISCVPageTableInvocation/787 T0xffffffc083fc7400 "" @31cbe]: RISCVPageTableMap: All objects mapped at this address>>[0m
+
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=19
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4IPCRPC0002
+Running test SEL4IPCRPC0002 (Backend-neutral protected RPC over ordinary seL4 IPC)
+[0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [bp_rpc_bind/255 T0xffffffc083fc7c00 "" @1bcfa]: BlackParrot RPC bind: caller and server address spaces are not distinct>>[0m
+SEL4_RPC_REGION_GUARD physical-mismatch=denied write-escalation=denied runtime-state=denied
+SEL4_RPC_BIND accepted
+SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified tcb-control=verified cap-delete=verified rebind=verified
+SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified
+SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified rebind=verified
+SEL4_RPC_CALLER_BADGE value=24090 software=verified hardware=verified
+SEL4_RPC_WORKLOAD name=libc-bounded-search bytes=1024
+SEL4_RPC_ADAPTER path=in-process calls=256 total_cycles=796002 cycles_per_call=3109
+SEL4_RPC_ADAPTER path=hardware calls=256 total_cycles=960707 cycles_per_call=3752
+SEL4_RPC_ADAPTER path=software calls=256 total_cycles=1475841 cycles_per_call=5765
+SEL4_RPC_ADAPTER path=notification calls=256 total_cycles=2741819 cycles_per_call=10710
+SEL4_RPC_ADAPTER path=software-fallback calls=8 total_cycles=53165 cycles_per_call=6645
+SEL4_RPC_DISTRIBUTION path=in-process samples=64 min=2899 median=2899 p95=5085 max=5864
+SEL4_RPC_DISTRIBUTION path=hardware samples=64 min=3474 median=3478 p95=5781 max=6632
+SEL4_RPC_DISTRIBUTION path=software samples=64 min=5388 median=5399 p95=7589 max=8503
+SEL4_RPC_DISTRIBUTION path=notification samples=64 min=10132 median=10158 p95=12431 max=13106
+SEL4_RPC_TIMEBASE counter=blackparrot-global-cycle-csr-0xcc0 scope=core-wide
+SEL4_RPC_COMPONENTS path=in-process samples=64 pre_median=21 service_median=2869 post_median=9
+SEL4_RPC_COMPONENTS path=hardware samples=64 pre_median=392 service_median=2891 post_median=195
+SEL4_RPC_COMPONENTS path=software samples=64 pre_median=1310 service_median=2991 post_median=1098
+SEL4_RPC_COMPONENTS path=notification samples=64 pre_median=3656 service_median=2987 post_median=3496
+SEL4_RPC_NOTIFICATION_BASELINE mailbox=shared-rw data-region=server-ro request-signal=notification reply-signal=notification
+SEL4_RPC_CACHE_STATE kind=l1d-cold lower-cache=warm method=blackparrot-flush-all samples=64
+SEL4_RPC_DISTRIBUTION path=l1d-cold/in-process samples=64 min=3850 median=3854 p95=7788 max=14902
+SEL4_RPC_DISTRIBUTION path=l1d-cold/hardware samples=64 min=4811 median=4812 p95=9123 max=14042
+SEL4_RPC_DISTRIBUTION path=l1d-cold/software samples=64 min=9228 median=9959 p95=12955 max=13785
+SEL4_RPC_DISTRIBUTION path=l1d-cold/notification samples=64 min=14525 median=15183 p95=18721 max=19172
+SEL4_RPC_CACHE_STATE kind=data-hierarchy-cold l1d=cold l2=cold l1i=warm dram-row=uncontrolled method=4x-l2-evict samples=64
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/in-process samples=64 min=4342 median=4351 p95=8367 max=9851
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/hardware samples=64 min=5434 median=5454 p95=9778 max=11613
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/software samples=64 min=9349 median=9651 p95=12933 max=13915
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/notification samples=64 min=14281 median=14582 p95=17870 max=18605
+Test SEL4IPCRPC0002 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              771 (             303)
+INFO:    ps.cpp: minstret (instructions retired):       18,541,791 (         11aecdf)
+INFO:    ps.cpp: minstret delta:                        18,541,020 (         11ae9dc)
+INFO:    ps.cpp: MTIME start:                            5,794,994 (          586cb2)
+INFO:    ps.cpp: MTIME stop:                            22,279,634 (         153f5d2)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          16,484,640 (          fb8920)
+INFO:    ps.cpp: IPC        :                             0.140593
+INFO:    ps.cpp: minstret (instructions retired):       18,541,874 (         11aed32)
+INFO:    ps.cpp: wall clock time                :    3,296,969,617 (        c483c391) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,969,705.27 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3d04000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-11-20 21:49:56+0000
