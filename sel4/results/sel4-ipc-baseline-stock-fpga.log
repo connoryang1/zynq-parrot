@@ -1,0 +1,252 @@
+CONTROL_PROGRAM_SHA256=2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30
+RUNNER_STARTED_PID=3050 LOG=/home/xilinx/bp-logs/ipcval-stock-20261207T074649Z-691473.log STATUS=/home/xilinx/bp-logs/ipcval-stock-20261207T074649Z-691473.status
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 420000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=0, bitbang=0, dram_init=0, dram_base=0
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbea056d0 40000004 16 1
+INFO:    Creating host: 0xbea056d0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3c7f000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3c7f000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1534679
+DEBUG-PS: ps.cpp: 1-1534911
+DEBUG-PS: ps.cpp: 2-1535103
+DEBUG-PS: ps.cpp: 3-1535275
+DEBUG-PS: ps.cpp: 4-1535458
+DEBUG-PS: ps.cpp: 5-1535636
+DEBUG-PS: ps.cpp: 6-1535819
+DEBUG-PS: ps.cpp: 7-1536000
+DEBUG-PS: ps.cpp: 8-1536180
+DEBUG-PS: ps.cpp: 9-1536367
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 112372
+DEBUG-PS: ps.cpp: finished loading 112372 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[8033f000..80411fff]
+Looking for DTB in CPIO archive...found at 80358568.
+Loaded DTB from 80358568.
+   paddr=[80218000..80218fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80217fff]
+  vaddr=[ffffffff80200000..ffffffff80217fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 80219000
+  paddr=[80219000..8031efff]
+  vaddr=[10000..115fff]
+  virt_entry=14e2e
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080218000)
+  [ffffffc080218000..ffffffc08021845b)
+  [ffffffc080219000..ffffffc08031f000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... [0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [decodeRISCVPageTableInvocation/787 T0xffffffc083fc7400 "" @31cfe]: RISCVPageTableMap: All objects mapped at this address>>[0m
+
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4IPCVAL0001
+Running test SEL4IPCVAL0001 (Ordinary seL4 IPC baseline validation with fastpath counters)
+SEL4_IPCVAL case=cross-vspace len=0 samples=512 min=1707 p10=1707 median=1713 p90=1721 mean=1819 fast_call=512 fast_rr=512 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=1029 hw_asid_flush=0
+SEL4_IPCVAL case=cross-vspace len=1 samples=512 min=1724 p10=1729 median=1739 p90=1748 mean=1848 fast_call=512 fast_rr=512 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=1029 hw_asid_flush=0
+SEL4_IPCVAL case=cross-vspace len=4 samples=512 min=1806 p10=1811 median=1816 p90=1826 mean=1936 fast_call=512 fast_rr=511 slow_call=1 slow_rr=0 slow_other=1 vspace_switch=1030 hw_asid_flush=0
+SEL4_IPCVAL case=same-vspace len=0 samples=512 min=1534 p10=1537 median=1543 p90=1550 mean=1636 fast_call=512 fast_rr=512 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=1028 hw_asid_flush=0
+SEL4_IPCVAL case=same-vspace len=1 samples=512 min=1523 p10=1527 median=1532 p90=1542 mean=1621 fast_call=512 fast_rr=512 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=1028 hw_asid_flush=0
+SEL4_IPCVAL case=same-vspace len=4 samples=512 min=1588 p10=1592 median=1598 p90=1610 mean=1710 fast_call=512 fast_rr=511 slow_call=1 slow_rr=0 slow_other=1 vspace_switch=1030 hw_asid_flush=0
+SEL4_IPCVAL case=yield len=0 samples=512 min=1113 p10=1113 median=1113 p90=1113 mean=1179 fast_call=0 fast_rr=0 slow_call=0 slow_rr=0 slow_other=512 vspace_switch=515 hw_asid_flush=0
+SEL4_IPCVAL case=timer-floor len=0 samples=512 min=1 p10=1 median=1 p90=1 mean=1 fast_call=0 fast_rr=0 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=0 hw_asid_flush=0
+SEL4_IPCVAL_DONE counters=on stock=on up_local_fence=off asid_reuse=off
+Test SEL4IPCVAL0001 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):            1,380 (             564)
+INFO:    ps.cpp: minstret (instructions retired):       19,735,310 (         12d230e)
+INFO:    ps.cpp: minstret delta:                        19,733,930 (         12d1daa)
+INFO:    ps.cpp: MTIME start:                            5,834,579 (          590753)
+INFO:    ps.cpp: MTIME stop:                            22,999,709 (         15ef29d)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          17,165,130 (         105eb4a)
+INFO:    ps.cpp: IPC        :                             0.143707
+INFO:    ps.cpp: minstret (instructions retired):       19,735,395 (         12d2363)
+INFO:    ps.cpp: wall clock time                :    3,433,047,058 (        cca02412) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,985,278.62 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3c7f000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+RUNNER_EXIT=0
+Script started on 2026-12-07 07:46:51+0000
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 420000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=0, bitbang=0, dram_init=0, dram_base=0
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbea056d0 40000004 16 1
+INFO:    Creating host: 0xbea056d0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3c7f000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3c7f000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1534679
+DEBUG-PS: ps.cpp: 1-1534911
+DEBUG-PS: ps.cpp: 2-1535103
+DEBUG-PS: ps.cpp: 3-1535275
+DEBUG-PS: ps.cpp: 4-1535458
+DEBUG-PS: ps.cpp: 5-1535636
+DEBUG-PS: ps.cpp: 6-1535819
+DEBUG-PS: ps.cpp: 7-1536000
+DEBUG-PS: ps.cpp: 8-1536180
+DEBUG-PS: ps.cpp: 9-1536367
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 112372
+DEBUG-PS: ps.cpp: finished loading 112372 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[8033f000..80411fff]
+Looking for DTB in CPIO archive...found at 80358568.
+Loaded DTB from 80358568.
+   paddr=[80218000..80218fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80217fff]
+  vaddr=[ffffffff80200000..ffffffff80217fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 80219000
+  paddr=[80219000..8031efff]
+  vaddr=[10000..115fff]
+  virt_entry=14e2e
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080218000)
+  [ffffffc080218000..ffffffc08021845b)
+  [ffffffc080219000..ffffffc08031f000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... [0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [decodeRISCVPageTableInvocation/787 T0xffffffc083fc7400 "" @31cfe]: RISCVPageTableMap: All objects mapped at this address>>[0m
+
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4IPCVAL0001
+Running test SEL4IPCVAL0001 (Ordinary seL4 IPC baseline validation with fastpath counters)
+SEL4_IPCVAL case=cross-vspace len=0 samples=512 min=1707 p10=1707 median=1713 p90=1721 mean=1819 fast_call=512 fast_rr=512 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=1029 hw_asid_flush=0
+SEL4_IPCVAL case=cross-vspace len=1 samples=512 min=1724 p10=1729 median=1739 p90=1748 mean=1848 fast_call=512 fast_rr=512 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=1029 hw_asid_flush=0
+SEL4_IPCVAL case=cross-vspace len=4 samples=512 min=1806 p10=1811 median=1816 p90=1826 mean=1936 fast_call=512 fast_rr=511 slow_call=1 slow_rr=0 slow_other=1 vspace_switch=1030 hw_asid_flush=0
+SEL4_IPCVAL case=same-vspace len=0 samples=512 min=1534 p10=1537 median=1543 p90=1550 mean=1636 fast_call=512 fast_rr=512 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=1028 hw_asid_flush=0
+SEL4_IPCVAL case=same-vspace len=1 samples=512 min=1523 p10=1527 median=1532 p90=1542 mean=1621 fast_call=512 fast_rr=512 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=1028 hw_asid_flush=0
+SEL4_IPCVAL case=same-vspace len=4 samples=512 min=1588 p10=1592 median=1598 p90=1610 mean=1710 fast_call=512 fast_rr=511 slow_call=1 slow_rr=0 slow_other=1 vspace_switch=1030 hw_asid_flush=0
+SEL4_IPCVAL case=yield len=0 samples=512 min=1113 p10=1113 median=1113 p90=1113 mean=1179 fast_call=0 fast_rr=0 slow_call=0 slow_rr=0 slow_other=512 vspace_switch=515 hw_asid_flush=0
+SEL4_IPCVAL case=timer-floor len=0 samples=512 min=1 p10=1 median=1 p90=1 mean=1 fast_call=0 fast_rr=0 slow_call=0 slow_rr=0 slow_other=0 vspace_switch=0 hw_asid_flush=0
+SEL4_IPCVAL_DONE counters=on stock=on up_local_fence=off asid_reuse=off
+Test SEL4IPCVAL0001 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):            1,380 (             564)
+INFO:    ps.cpp: minstret (instructions retired):       19,735,310 (         12d230e)
+INFO:    ps.cpp: minstret delta:                        19,733,930 (         12d1daa)
+INFO:    ps.cpp: MTIME start:                            5,834,579 (          590753)
+INFO:    ps.cpp: MTIME stop:                            22,999,709 (         15ef29d)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          17,165,130 (         105eb4a)
+INFO:    ps.cpp: IPC        :                             0.143707
+INFO:    ps.cpp: minstret (instructions retired):       19,735,395 (         12d2363)
+INFO:    ps.cpp: wall clock time                :    3,433,047,058 (        cca02412) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,985,278.62 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3c7f000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-12-07 07:46:56+0000

@@ -722,6 +722,15 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Related finding (fixed in source, board validation pending):** the protected switch changes SATP without a TLB flush, BlackParrot tags TLB entries with a one-bit ASID, and bind did not require caller/server to differ in it; the accepted tests used ASIDs 2/3 by chance. Bind now rejects colliding pairs (stock) or pins them to distinct hardware slots (ASID reuse).
 - **Null-call decomposition (same bitstream):** direct 37, ordinary IPC 2,336–2,372, generic hardware client 520–536 cycles.
 
+### RL-073 — A register-only client halves the protected-call premium; the crossover curve is measured physically
+
+- **Status:** accepted physical PYNQ-Z2 sweep on the qualified seL4 bitstream (`9a672e5f…`); lean server path open
+- **Scope:** one bound caller/server pair; workloads null, server-private KV GET (2,048 keys in 4,096 slots) and a dependent compute kernel of 16–4,096 iterations; 64 warm samples per path after 8 warm-up calls; paths in-process, ordinary seL4 IPC (stock kernel with UP-local fences), generic hardware client, and a register-only client that writes the metadata register well before the call CSR.
+- **Claim (medians, cycles):** null 33 / 2,317 / 516 / 261; KV GET 75 / 2,491 / 678 / 390; compute16 188 / 2,487 / 684 / 418; compute64 572 / 2,870 / 1,068 / 802; compute256 2,108 / 4,406 / 2,604 / 2,339; compute1024 8,252 / 10,555 / 8,748 / 8,483; compute4096 34,959 / 37,261 / 35,619 / 35,339 (direct / IPC / generic hardware / lean client). The lean client's premium over direct is ~228 cycles versus ~483 for the generic client and ~2,280 for ordinary IPC (~2,000 against the ASID-reuse kernel of RL-072); IPC/lean speedups are 8.9x (null), 6.4x (KV GET), 3.6x (compute64), 1.88x (compute256), 1.24x (compute1024), 1.05x (compute4096). All 504 lean-client calls verify; zero retries.
+- **Meaning:** the hardware transition itself is cheap; most of the earlier 400–500-cycle wrapper was client-library marshalling. The useful-work crossover where the boundary stops mattering is ~8k cycles of service work. A client that writes `a5` immediately before the call CSR fails every call on the board (72/72 per workload) while the same call with `a5` written earlier never fails: the implicit-operand capture still has a board-only late-write hazard for `a5` that the a0–a3 shadow fix did not cover. Hardware should stall the call on a pending `a5` write; until then the runtime must keep the metadata write early.
+- **Limits:** a lean *server* entry (fast handler without per-call dispatcher) completes the null workload but hangs on the first KV GET; unresolved, excluded. One run, single client; the ASID-reuse kernel with the RPC suite still faults (RL-072 note), so the fair-baseline comparison is cross-image.
+- **Evidence:** `sel4/results/sel4-rpc-workload-sweep-fpga.log` (branch `experiment/sel4-credibility`).
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration
