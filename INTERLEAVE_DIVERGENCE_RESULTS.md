@@ -1,0 +1,71 @@
+This document records the divergent-lookup and isolated-tenant interleaving experiments that extend the Nano comparison. It states each benchmark's question, the matched schedules, the simulator results, and what remains to be measured on the board, so the interleaving claim can be judged against the strongest software baselines.
+
+# Hardware-context interleaving: divergence and isolation
+
+## Questions
+
+1. Do hardware contexts still beat the strongest software schedules when
+   lookups diverge (unequal chain lengths), where lockstep batching suffers?
+2. Do hardware contexts provide memory-level parallelism *across isolation
+   boundaries*, where software interleaving cannot run without a trusted
+   aggregator or a kernel switch per miss?
+
+## Benchmarks
+
+`testing/mt_chain_probe_benchmark.c` — 48 chained-hash probes, one cold
+64-byte line per node, chain lengths drawn from a gamma distribution with
+mean 8 and CV 0 / 0.5 / 1.0 / 1.5 (equal total work per dataset). Schedules:
+hardware contexts with refill, group batch (lockstep), AMAC (rolling refill),
+C++20 coroutines with direct transfer and refill, serial prefetch, serial
+demand. Request metadata and worker stacks are warmed; chain nodes are cold.
+
+`testing/mt_tenant_probe_benchmark.c` — 8 tenants, each with one private 4 KiB
+page at the same virtual address in its own Sv39 address space and ASID; only
+a scheduler page is shared. Every tenant has one request outstanding.
+Schedules: hardware contexts (one per tenant), run to completion (isolation,
+no overlap), and a minimal M-mode software switch per miss (register
+save/restore and ASID-tagged SATP write without a TLB flush), which bounds any
+kernel's switch cost from below. TLB entries and page-table lines are warmed
+first; chain nodes stay cold.
+
+## Results (Verilator, 200-cycle pipelined AXI read latency, queue depth 10)
+
+Divergent probes, 8 workers, cycles (ratio to hardware contexts):
+
+| CV | Hardware contexts | AMAC | Group batch | C++20 coroutines |
+|---|---|---|---|---|
+| 0 | 12,648 | 15,216 (1.20x) | 13,903 (1.10x) | 21,918 (1.73x) |
+| 0.5 | 14,324 | 17,040 (1.19x) | 21,924 (1.53x) | 23,492 (1.64x) |
+| 1.0 | 13,900 | 16,590 (1.19x) | 30,342 (2.18x) | 23,014 (1.66x) |
+| 1.5 | 18,125 | 20,509 (1.13x) | 37,735 (2.08x) | 25,852 (1.43x) |
+
+Hardware-context mean request latency stays ~1,990 cycles across all CVs;
+AMAC is ~2,440. Without the per-worker unlink fence the hardware stream could
+hang (a stale ring successor re-entered a parked worker); with the fix it
+passes without any debug instrumentation (12,317 / 17,837 cycles at CV 0 / 1.5).
+
+Isolated tenants (8 tenants, 6 requests × 8 nodes each), cycles:
+
+| Schedule | Cycles | vs hardware |
+|---|---|---|
+| Hardware contexts | 106,749 | — |
+| Software switch per miss (minimal M-mode) | 150,361 | 1.41x |
+| Run to completion | 152,187 | 1.43x |
+
+A software switch per miss gains nothing over not overlapping at all; only
+hardware contexts overlap misses across address spaces. The overlap is still
+far from the single-address-space case because a hardware switch between
+different ASIDs costs ~224 cycles versus ~64 within one address space
+(switch-only diagnostics, same 384 hand-offs). Closing that gap is an RTL
+target (leading hypothesis: the first fetch after a cross-ASID switch looks up
+the ITLB with a stale ASID and refills through the back end).
+
+## Limits and next steps
+
+- Simulator results only. The board run in the same latency regime uses
+  `fpga/nano-delay160` (exact Nano top plus a static +160-cycle HP0 response
+  delay); the route is queued on bp1.
+- The tenant experiment needs ASID width ≥ 4 and TLB reach for the tenants
+  (`BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16`); BlackParrot has no
+  global-page support, so shared code costs one ITLB entry per tenant.
+- The cross-ASID switch penalty needs a traced root cause and RTL fix.
