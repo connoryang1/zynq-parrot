@@ -230,12 +230,13 @@ module top_zynq
       // not CPU stalls or DRAM service time. No runtime configuration exists.
       logic cfg_ready, cfg_accepted, cfg_error, idle;
       logic [8:0] active_delay;
-      logic [31:0] cycle_count, r_full_stall_cycles, b_full_stall_cycles;
-      logic [9:0] r_occupancy, b_occupancy;
+      logic [11:0] cycle_count;
+      logic [31:0] r_full_stall_cycles, b_full_stall_cycles;
+      logic [8:0] r_occupancy, b_occupancy;
       logic r_full, b_full;
       bp_axi_response_delay
        #(.r_payload_width_p(C_HP0_AXI_DATA_WIDTH+9), .b_payload_width_p(8)
-         ,.max_delay_p(384), .fifo_els_p(512), .cycle_width_p(32)
+         ,.max_delay_p(384), .fifo_els_p(256), .cycle_width_p(12)
          ,.reset_delay_p(axi_response_delay_lp)) return_delay
         (.clk_i(aclk), .reset_i(~aresetn)
          ,.cfg_v_i(1'b0), .cfg_safe_i(1'b0), .cfg_delay_i('0)
