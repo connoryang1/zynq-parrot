@@ -29,6 +29,7 @@
 #define SEL4_RPC_NULL_CALLS 64u
 #endif
 /* Workload sweep: null, KV GET, and compute kernels of increasing size. */
+#define SEL4_RPC_SECOND_CLIENT_MAGIC UINT64_C(0xc11e47)
 #define SEL4_RPC_OP_KV_GET UINT64_C(1)
 #define SEL4_RPC_OP_COMPUTE UINT64_C(2)
 #define SEL4_RPC_SWEEP_WORKLOADS 7u

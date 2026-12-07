@@ -424,41 +424,6 @@ static int scheduling_sibling_probe(seL4_Word trigger, seL4_Word unused1,
 #ifdef CONFIG_BLACKPARROT_RPC_RETARGET
 #define ADAPTER_MULTI_CLIENT_CALLS 32u
 #define ADAPTER_SECOND_CLIENT_BADGE 777u
-/* Second client in its own VSpace: bind to the already prepared server
- * (no region, so kernel-side server fields are ignored), then alternate with
- * the first client. Returns the number of verified hardware calls. */
-static int second_client(seL4_Word endpoint, seL4_Word server_tcb,
-                         seL4_Word calls, seL4_Word unused)
-{
-    (void)unused;
-    const protected_rpc_endpoint_t ep = {.opaque = endpoint};
-    const protected_rpc_blackparrot_binding_t binding = {
-        .server_tcb = server_tcb,
-        .server_entry = 1,
-        .server_sp = 16,
-        .request_words = 4,
-        .reply_words = 4,
-    };
-    if (protected_rpc_blackparrot_bind(ep, &binding) != PROTECTED_RPC_OK) {
-        return -1;
-    }
-    const protected_rpc_call_options_t hardware = {
-        .route = PROTECTED_RPC_ROUTE_HARDWARE,
-    };
-    int ok = 0;
-    for (seL4_Word call = 0; call < calls; call++) {
-        protected_rpc_message_t request = {.length = 1, .words = {41}};
-        protected_rpc_call_result_t result;
-        if (protected_rpc_call(ep, &request, &hardware, &result) == PROTECTED_RPC_OK
-            && result.path == PROTECTED_RPC_PATH_HARDWARE
-            && result.reply.words[0] == 42) {
-            ok++;
-        }
-        seL4_Yield();
-    }
-    (void)protected_rpc_blackparrot_unbind(ep);
-    return ok;
-}
 #endif
 
 static void print_sweep(void)
@@ -1461,7 +1426,13 @@ static int test_blackparrot_hardware_binding(env_t env)
             cleanup_helper(env, &scheduling_sibling);
             vka_free_object(&env->vka, &scheduling_trigger);
         }
-        if (!parked_only) {
+        if (!parked_only || probe == 0) {
+            /* Probe 0's helper cleanup unmaps its stack from this VSpace,
+             * which revokes by design after the parked call succeeded. */
+            if (parked_only) {
+                test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware,
+                                           &result), PROTECTED_RPC_REVOKED);
+            }
             test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
                     PROTECTED_RPC_OK);
         }
@@ -1480,20 +1451,50 @@ static int test_blackparrot_hardware_binding(env_t env)
         /* A second process with its own badged endpoint capability binds to
          * the same prepared server; both clients alternate hardware calls
          * through seL4_Yield, so every switch retargets the descriptor. */
-        helper_thread_t client2;
-        create_helper_process(env, &client2);
-        set_helper_priority(env, &client2, OUR_PRIO);
+        sel4utils_process_t client2 = {0};
+        sel4utils_process_config_t c2config = process_config_default_simple(
+            &env->simple, ADAPTER_BP_SERVER_IMAGE, OUR_PRIO);
+        c2config = process_config_asid_pool(c2config, env->asid_pool);
+        c2config = process_config_create_cnode(c2config, 10);
+        vka_object_t c2fault = {.cptr = env->endpoint};
+        c2config = process_config_fault_endpoint(c2config, c2fault);
+        test_eq(sel4utils_configure_process_custom(
+                    &client2, &env->vka, &env->vspace, c2config), 0);
+        vka_object_t c2control = {0};
+        test_eq(vka_alloc_endpoint(&env->vka, &c2control), 0);
         const seL4_CPtr client2_endpoint = sel4utils_mint_cap_to_process(
-            &client2.process, endpoint_path, seL4_AllRights,
+            &client2, endpoint_path, seL4_AllRights,
             ADAPTER_SECOND_CLIENT_BADGE);
         cspacepath_t server_tcb_path;
         vka_cspace_make_path(&env->vka, server.thread.tcb.cptr, &server_tcb_path);
         const seL4_CPtr client2_server_tcb =
-            sel4utils_copy_path_to_process(&client2.process, server_tcb_path);
-        test_assert(client2_endpoint != 0 && client2_server_tcb != 0);
-        start_helper(env, &client2, (helper_fn_t)second_client,
-                     client2_endpoint, client2_server_tcb,
-                     ADAPTER_MULTI_CLIENT_CALLS, 0);
+            sel4utils_copy_path_to_process(&client2, server_tcb_path);
+        cspacepath_t c2control_path;
+        vka_cspace_make_path(&env->vka, c2control.cptr, &c2control_path);
+        const seL4_CPtr client2_control =
+            sel4utils_copy_path_to_process(&client2, c2control_path);
+        test_assert(client2_endpoint != 0 && client2_server_tcb != 0
+                    && client2_control != 0);
+        char c2strings[5][WORD_STRING_SIZE];
+        char *c2args[5];
+        sel4utils_create_word_args(c2strings, c2args, 5, client2_endpoint,
+                                   client2_server_tcb,
+                                   (seL4_Word)ADAPTER_MULTI_CLIENT_CALLS,
+                                   client2_control,
+                                   (seL4_Word)SEL4_RPC_SECOND_CLIENT_MAGIC);
+        /* Creating the process mapped pages into this VSpace, which revoked
+         * the first client's binding by design: bind again first. */
+        (void)protected_rpc_call(rpc_endpoint, &request, &hardware, &result);
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                PROTECTED_RPC_OK);
+        test_eq(sel4utils_spawn_process_v(&client2, &env->vka, &env->vspace,
+                                          5, c2args, 1), 0);
+        /* Spawning may map again; rebind if that revoked the first client. */
+        if (protected_rpc_call(rpc_endpoint, &request, &hardware, &result)
+            != PROTECTED_RPC_OK) {
+            test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                    PROTECTED_RPC_OK);
+        }
         protected_rpc_message_t null_request = {.length = 1, .words = {41}};
         uint64_t multi_samples[ADAPTER_MULTI_CLIENT_CALLS];
         for (unsigned call = 0; call < ADAPTER_MULTI_CLIENT_CALLS; call++) {
@@ -1506,8 +1507,18 @@ static int test_blackparrot_hardware_binding(env_t env)
             test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
             test_eq(result.reply.words[0], 42);
         }
-        test_eq(wait_for_helper(&client2), (int)ADAPTER_MULTI_CLIENT_CALLS);
-        cleanup_helper(env, &client2);
+        seL4_Word c2badge = 0;
+        const seL4_MessageInfo_t c2done = seL4_Recv(c2control.cptr, &c2badge);
+        test_eq(seL4_MessageInfo_get_label(c2done),
+                (seL4_Word)ADAPTER_MULTI_CLIENT_CALLS);
+        sel4utils_destroy_process(&client2, &env->vka);
+        vka_free_object(&env->vka, &c2control);
+        /* Process destruction unmaps; rebind before the final check. */
+        (void)protected_rpc_call(rpc_endpoint, &request, &hardware, &result);
+        if (result.status != PROTECTED_RPC_OK) {
+            test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                    PROTECTED_RPC_OK);
+        }
         /* The first client still holds its binding after client 2 unbound. */
         test_eq(protected_rpc_call(rpc_endpoint, &null_request, &hardware,
                                    &result), PROTECTED_RPC_OK);

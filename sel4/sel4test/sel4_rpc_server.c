@@ -94,6 +94,46 @@ static const protected_rpc_blackparrot_lean_server_t lean_server = {
 
 int main(int argc, char **argv)
 {
+#if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
+    if (argc == 5
+        && strtoull(argv[4], NULL, 0) == SEL4_RPC_SECOND_CLIENT_MAGIC) {
+        /* Client mode: a second caller in its own VSpace binds to the already
+         * prepared server and alternates calls with the first client. */
+        const protected_rpc_endpoint_t ep = {
+            .opaque = (seL4_CPtr)strtoull(argv[0], NULL, 0)};
+        const protected_rpc_blackparrot_binding_t client_binding = {
+            .server_tcb = strtoull(argv[1], NULL, 0),
+            .server_entry = 1,
+            .server_sp = 16,
+            .request_words = 4,
+            .reply_words = 4,
+        };
+        const uint64_t calls = strtoull(argv[2], NULL, 0);
+        const seL4_CPtr done = (seL4_CPtr)strtoull(argv[3], NULL, 0);
+        uint64_t ok = 0;
+        if (protected_rpc_blackparrot_bind(ep, &client_binding) == PROTECTED_RPC_OK) {
+            const protected_rpc_call_options_t hardware = {
+                .route = PROTECTED_RPC_ROUTE_HARDWARE,
+            };
+            for (uint64_t call = 0; call < calls; call++) {
+                protected_rpc_message_t request = {.length = 1, .words = {41}};
+                protected_rpc_call_result_t result;
+                if (protected_rpc_call(ep, &request, &hardware, &result)
+                        == PROTECTED_RPC_OK
+                    && result.path == PROTECTED_RPC_PATH_HARDWARE
+                    && result.reply.words[0] == 42) {
+                    ok++;
+                }
+                seL4_Yield();
+            }
+            (void)protected_rpc_blackparrot_unbind(ep);
+        }
+        seL4_Send(done, seL4_MessageInfo_new(ok, 0, 0, 0));
+        for (;;) {
+            seL4_Yield();
+        }
+    }
+#endif
     if (argc != 4 && argc != 7) {
         return PROTECTED_RPC_INVALID_ARGUMENT;
     }
