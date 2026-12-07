@@ -25,6 +25,11 @@ if(KernelPlatformBlackParrot)
         DEFAULT OFF
     )
     config_option(
+        KernelBlackParrotRpcRetarget BLACKPARROT_RPC_RETARGET
+        "Park/retarget the protected-RPC descriptor instead of revoking; multiple clients (needs RETARGET RTL)"
+        DEFAULT OFF
+    )
+    config_option(
         KernelBlackParrotAsidReuse BLACKPARROT_ASID_REUSE
         "Keep TLB entries across VSpace switches using hardware ASID slots"
         DEFAULT OFF

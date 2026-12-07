@@ -18,6 +18,12 @@ for config in non-mcs mcs smp; do
     "$build_dir/kernel-test-$config"
 done
 
+${CC:-cc} -std=gnu11 -Wall -Wextra -Werror ${CFLAGS:-} \
+    -I"$project_root/sel4/internal" -I"$project_root/sel4/tests" \
+    "$project_root/sel4/tests/protected_rpc_kernel_retarget_test.c" \
+    -o "$build_dir/kernel-retarget-test"
+"$build_dir/kernel-retarget-test"
+
 ${CC:-cc} -std=c11 -Wall -Wextra -Werror ${CFLAGS:-} \
     -DPROTECTED_RPC_BLACKPARROT_TEST_HOOK \
     -I"$project_root/sel4/internal" -I"$project_root/sel4/include" \

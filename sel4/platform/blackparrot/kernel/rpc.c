@@ -14,6 +14,11 @@
 #include <plat/machine/ipcvariant.h>
 #endif
 
+#ifndef BP_HW_ASID_MASK
+/* Implemented satp ASID bits on BlackParrot (asid_width = 1). */
+#define BP_HW_ASID_MASK 1u
+#endif
+
 /* BlackParrot reports mvendorid zero, selecting the first SBI vendor ID. */
 #define BP_RPC_SBI_EXTENSION_ID BP_RPC_SBI_VENDOR_BASE
 
@@ -40,21 +45,68 @@ typedef struct bp_rpc_binding {
 static bp_rpc_binding_t bp_rpc_binding;
 static word_t bp_rpc_generation;
 
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+/* Several callers share one prepared resident server. The hardware holds one
+ * live caller identity; the kernel retargets it at kernel exit to the thread
+ * about to run, or parks it under an identity no address space can present.
+ * bp_rpc_binding.token always names the identity live in hardware. */
+#define BP_RPC_MAX_CLIENTS 4
+#define BP_RPC_PARKED (-1)
+typedef struct bp_rpc_client {
+    tcb_t *tcb;
+    asid_t asid;
+    word_t satp;
+    word_t badge;
+    word_t token;
+} bp_rpc_client_t;
+static bp_rpc_client_t bp_rpc_clients[BP_RPC_MAX_CLIENTS];
+static int bp_rpc_live = BP_RPC_PARKED;
+#endif
+
+static word_t bp_rpc_next_token(void)
+{
+    if (++bp_rpc_generation == 0) {
+        bp_rpc_generation++;
+    }
+    return bp_rpc_generation;
+}
+
+static bp_rpc_sbi_ret_t bp_rpc_sbi_call5(word_t operation, word_t arg0,
+                                         word_t arg1, word_t arg2,
+                                         word_t arg3, word_t arg4);
+
 static bp_rpc_sbi_ret_t bp_rpc_sbi_call(word_t operation, word_t arg0,
                                         word_t arg1, word_t arg2)
 {
+    return bp_rpc_sbi_call5(operation, arg0, arg1, arg2, 0, 0);
+}
+
+static bp_rpc_sbi_ret_t bp_rpc_sbi_call5(word_t operation, word_t arg0,
+                                         word_t arg1, word_t arg2,
+                                         word_t arg3, word_t arg4)
+{
 #ifdef BP_RPC_KERNEL_TEST_HOOK
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    extern bp_rpc_sbi_ret_t bp_rpc_test_sbi_call6(word_t, word_t, word_t, word_t,
+                                                  word_t, word_t);
+    return bp_rpc_test_sbi_call6(operation, arg0, arg1, arg2, arg3, arg4);
+#else
     extern bp_rpc_sbi_ret_t bp_rpc_test_sbi_call(word_t, word_t, word_t, word_t);
+    (void)arg3;
+    (void)arg4;
     return bp_rpc_test_sbi_call(operation, arg0, arg1, arg2);
+#endif
 #else
     register word_t a0 asm("a0") = arg0;
     register word_t a1 asm("a1") = arg1;
     register word_t a2 asm("a2") = arg2;
+    register word_t a3 asm("a3") = arg3;
+    register word_t a4 asm("a4") = arg4;
     register word_t a6 asm("a6") = operation;
     register word_t a7 asm("a7") = BP_RPC_SBI_EXTENSION_ID;
 
     asm volatile("ecall"
-                 : "+r"(a0), "+r"(a1), "+r"(a2)
+                 : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3), "+r"(a4)
                  : "r"(a6), "r"(a7)
                  : "memory");
     return (bp_rpc_sbi_ret_t) {
@@ -174,7 +226,79 @@ static void bp_rpc_revoke(void)
 #ifdef CONFIG_BLACKPARROT_ASID_REUSE
     bp_hw_asid_unpin_all();
 #endif
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    for (int i = 0; i < BP_RPC_MAX_CLIENTS; i++) {
+        bp_rpc_clients[i] = (bp_rpc_client_t) {0};
+    }
+    bp_rpc_live = BP_RPC_PARKED;
+#endif
 }
+
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+static word_t bp_rpc_parked_satp(void)
+{
+    /* Sv39 with root PPN zero: no seL4 VSpace root lives there. */
+    return satp_new(SATP_MODE, 0, 0).words[0];
+}
+
+/* Returns false if hardware refused (faulted or busy); the caller revokes. */
+static bool_t bp_rpc_retarget_to(int target)
+{
+    word_t token, satp, badge;
+    if (target == BP_RPC_PARKED) {
+        token = bp_rpc_next_token();
+        satp = bp_rpc_parked_satp();
+        badge = 0;
+    } else {
+        token = bp_rpc_clients[target].token;
+        satp = bp_rpc_clients[target].satp;
+        badge = bp_rpc_clients[target].badge;
+    }
+    bp_rpc_sbi_ret_t result = bp_rpc_sbi_call5(
+        BP_RPC_SBI_RETARGET, 0, bp_rpc_binding.token, token, satp, badge);
+    if (result.error != 0 || result.value != BP_RPC_CONTROL_OK) {
+        return false;
+    }
+    bp_rpc_binding.token = token;
+    bp_rpc_live = target;
+    return true;
+}
+
+static int bp_rpc_client_of(tcb_t *tcb)
+{
+    for (int i = 0; i < BP_RPC_MAX_CLIENTS; i++) {
+        if (bp_rpc_clients[i].tcb != NULL && bp_rpc_clients[i].tcb == tcb) {
+            return i;
+        }
+    }
+    return BP_RPC_PARKED;
+}
+
+static bool_t bp_rpc_has_clients(void)
+{
+    for (int i = 0; i < BP_RPC_MAX_CLIENTS; i++) {
+        if (bp_rpc_clients[i].tcb != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Remove one client. The last client tears the binding down; a live client
+ * is parked first so its token can never start again. */
+static void bp_rpc_remove_client(int index)
+{
+    if (bp_rpc_live == index && !bp_rpc_retarget_to(BP_RPC_PARKED)) {
+        bp_rpc_revoke();
+        return;
+    }
+    bp_rpc_clients[index] = (bp_rpc_client_t) {0};
+    if (!bp_rpc_has_clients()) {
+        bp_rpc_revoke();
+    }
+}
+#endif
+
 
 /* This is a synchronous execution lease on the caller's current scheduling
  * interval, not a second schedulable server thread. Equal priority/domain and
@@ -213,13 +337,58 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         current_syscall_error.invalidCapNumber = 1;
         return bp_rpc_error(seL4_InvalidCapability);
     }
-    if (bp_rpc_binding.token != 0) {
-        return bp_rpc_error(seL4_DeleteFirst);
-    }
-
     endpoint_t *endpoint = EP_PTR(cap_endpoint_cap_get_capEPPtr(endpoint_cap));
     tcb_t *caller = NODE_STATE(ksCurThread);
     tcb_t *server = TCB_PTR(cap_thread_cap_get_capTCBPtr(server_cap));
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    if (bp_rpc_binding.token != 0) {
+        /* Additional client of the already prepared server. Shared-region
+         * bindings remain single-client in this version. */
+        int slot = BP_RPC_PARKED;
+        for (int i = 0; i < BP_RPC_MAX_CLIENTS; i++) {
+            if (bp_rpc_clients[i].tcb == NULL) {
+                slot = i;
+                break;
+            }
+        }
+        word_t client_satp, server_satp_check;
+        asid_t client_asid, server_asid_check;
+        pte_t *client_root, *server_root_check;
+        if (bp_rpc_binding.endpoint != endpoint || bp_rpc_binding.server != server
+            || length != BP_RPC_SEL4_BIND_ARGUMENTS || slot == BP_RPC_PARKED
+            || bp_rpc_client_of(caller) != BP_RPC_PARKED
+            || !bp_rpc_pair_eligible(caller, server, endpoint)
+            || !bp_rpc_tcb_satp(caller, &client_satp, &client_asid, &client_root)
+            || !bp_rpc_tcb_satp(server, &server_satp_check, &server_asid_check,
+                                &server_root_check)
+            || client_root == server_root_check) {
+            return bp_rpc_error(seL4_DeleteFirst);
+        }
+#ifdef CONFIG_BLACKPARROT_ASID_REUSE
+        client_satp = satp_new(SATP_MODE, 0,
+                               addrFromPPtr(client_root) >> seL4_PageBits).words[0];
+#else
+        if (((client_asid ^ server_asid_check) & BP_HW_ASID_MASK) == 0) {
+            userError("BlackParrot RPC bind: client and server share a hardware ASID");
+            return bp_rpc_error(seL4_IllegalOperation);
+        }
+#endif
+        bp_rpc_clients[slot] = (bp_rpc_client_t) {
+            .tcb = caller,
+            .asid = client_asid,
+            .satp = client_satp,
+            .badge = cap_endpoint_cap_get_capEPBadge(endpoint_cap),
+            .token = bp_rpc_next_token(),
+        };
+        /* Kernel exit retargets the live identity to this caller. */
+        bp_rpc_reply_word(bp_rpc_clients[slot].token);
+        return EXCEPTION_NONE;
+    }
+#else
+    if (bp_rpc_binding.token != 0) {
+        return bp_rpc_error(seL4_DeleteFirst);
+    }
+#endif
     tcb_queue_t queue = ep_ptr_get_queue(endpoint);
     if (endpoint_ptr_get_state(endpoint) != EPState_Recv) {
         userError("BlackParrot RPC bind: endpoint is not in receive state");
@@ -262,10 +431,12 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
 #ifdef CONFIG_BLACKPARROT_ASID_REUSE
     /* The protected switch changes SATP without a TLB flush, so caller and
      * server need distinct hardware ASIDs for the whole binding. Pin them. */
+#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
     if (!bp_hw_asid_pin(caller_asid, 0)) {
         userError("BlackParrot RPC bind: caller hardware ASID unavailable");
         return bp_rpc_error(seL4_IllegalOperation);
     }
+#endif
     if (!bp_hw_asid_pin(server_asid, 1)) {
         bp_hw_asid_unpin_all();
         userError("BlackParrot RPC bind: server hardware ASID unavailable");
@@ -297,9 +468,7 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         return bp_rpc_error(seL4_InvalidArgument);
     }
 
-    if (++bp_rpc_generation == 0) {
-        bp_rpc_generation++;
-    }
+    const word_t new_token = bp_rpc_next_token();
     bp_rpc_descriptor_v2_t descriptor = {
         .version = thread_resume ? BP_RPC_ABI_VERSION_V3 : BP_RPC_ABI_VERSION_V2,
         .size = BP_RPC_DESCRIPTOR_V2_SIZE,
@@ -308,7 +477,7 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         .slot = 0,
         .request_words = request_words,
         .reply_words = reply_words,
-        .token = bp_rpc_generation,
+        .token = new_token,
         .caller_satp = caller_satp,
         .server_satp = server_satp,
         .server_entry = getSyscallArg(0, buffer),
@@ -393,6 +562,16 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         .region_size = region_size,
         .region_access = region_access,
     };
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    bp_rpc_clients[0] = (bp_rpc_client_t) {
+        .tcb = caller,
+        .asid = caller_asid,
+        .satp = caller_satp,
+        .badge = descriptor.caller_badge,
+        .token = descriptor.token,
+    };
+    bp_rpc_live = 0;
+#endif
     bp_rpc_reply_word(descriptor.token);
     return EXCEPTION_NONE;
 }
@@ -414,11 +593,20 @@ exception_t bp_rpc_decode_endpoint_invocation(word_t label, word_t length,
         return bp_rpc_bind(length, endpoint_cap, buffer);
     }
     endpoint_t *endpoint = EP_PTR(cap_endpoint_cap_get_capEPPtr(endpoint_cap));
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    int client = bp_rpc_client_of(NODE_STATE(ksCurThread));
+    if (bp_rpc_binding.token == 0 || bp_rpc_binding.endpoint != endpoint
+        || client == BP_RPC_PARKED) {
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+    bp_rpc_remove_client(client);
+#else
     if (bp_rpc_binding.token == 0 || bp_rpc_binding.endpoint != endpoint
         || bp_rpc_binding.caller != NODE_STATE(ksCurThread)) {
         return bp_rpc_error(seL4_IllegalOperation);
     }
     bp_rpc_revoke();
+#endif
     bp_rpc_reply_word(BP_RPC_CONTROL_OK);
     return EXCEPTION_NONE;
 }
@@ -442,9 +630,23 @@ void bp_rpc_cap_change(cap_t cap)
 
 void bp_rpc_finalise_tcb(tcb_t *tcb)
 {
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    if (bp_rpc_binding.token == 0) {
+        return;
+    }
+    if (bp_rpc_binding.server == tcb) {
+        bp_rpc_revoke();
+        return;
+    }
+    int client = bp_rpc_client_of(tcb);
+    if (client != BP_RPC_PARKED) {
+        bp_rpc_remove_client(client);
+    }
+#else
     if (bp_rpc_binding.caller == tcb || bp_rpc_binding.server == tcb) {
         bp_rpc_revoke();
     }
+#endif
 }
 
 void bp_rpc_tcb_vspace_change(tcb_t *tcb)
@@ -454,6 +656,25 @@ void bp_rpc_tcb_vspace_change(tcb_t *tcb)
 
 void bp_rpc_kernel_exit(void)
 {
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    if (bp_rpc_binding.token == 0) {
+        return;
+    }
+    /* Only the bound, still-eligible caller about to run may present a live
+     * identity; every other thread (including a same-VSpace sibling) runs
+     * with the descriptor parked. Retarget only when the identity changes. */
+    tcb_t *current = NODE_STATE(ksCurThread);
+    int desired = bp_rpc_client_of(current);
+    if (desired != BP_RPC_PARKED
+        && !bp_rpc_pair_eligible(current, bp_rpc_binding.server,
+                                 bp_rpc_binding.endpoint)) {
+        desired = BP_RPC_PARKED;
+    }
+    if (desired != bp_rpc_live && !bp_rpc_retarget_to(desired)) {
+        bp_rpc_revoke();
+    }
+    return;
+#endif
     if (bp_rpc_binding.token != 0
         && (NODE_STATE(ksCurThread) != bp_rpc_binding.caller
             || !bp_rpc_pair_eligible(bp_rpc_binding.caller,
@@ -470,6 +691,21 @@ void bp_rpc_kernel_exit(void)
 
 void bp_rpc_revoke_asid(asid_t asid)
 {
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    if (bp_rpc_binding.token == 0) {
+        return;
+    }
+    if (bp_rpc_binding.server_asid == asid) {
+        bp_rpc_revoke();
+        return;
+    }
+    for (int i = 0; i < BP_RPC_MAX_CLIENTS && bp_rpc_binding.token != 0; i++) {
+        if (bp_rpc_clients[i].tcb != NULL && bp_rpc_clients[i].asid == asid) {
+            bp_rpc_remove_client(i);
+        }
+    }
+    return;
+#endif
     if ((bp_rpc_binding.token != 0)
         && (bp_rpc_binding.caller_asid == asid
             || bp_rpc_binding.server_asid == asid)) {
@@ -479,6 +715,22 @@ void bp_rpc_revoke_asid(asid_t asid)
 
 void bp_rpc_revoke_asid_pool(asid_t asid_base)
 {
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    if (bp_rpc_binding.token == 0) {
+        return;
+    }
+    if (ASID_HIGH(bp_rpc_binding.server_asid) == ASID_HIGH(asid_base)) {
+        bp_rpc_revoke();
+        return;
+    }
+    for (int i = 0; i < BP_RPC_MAX_CLIENTS && bp_rpc_binding.token != 0; i++) {
+        if (bp_rpc_clients[i].tcb != NULL
+            && ASID_HIGH(bp_rpc_clients[i].asid) == ASID_HIGH(asid_base)) {
+            bp_rpc_remove_client(i);
+        }
+    }
+    return;
+#endif
     if ((bp_rpc_binding.token != 0)
         && (ASID_HIGH(bp_rpc_binding.caller_asid) == ASID_HIGH(asid_base)
             || ASID_HIGH(bp_rpc_binding.server_asid) == ASID_HIGH(asid_base))) {
