@@ -43,7 +43,8 @@
 #define ECALL_TENANT_DONE 3
 #define ECALL_WARM_DONE 4
 
-enum { MODE_HW = 0, MODE_RUN_TO_COMPLETION = 1, MODE_SW_SWITCH = 2, MODE_COUNT };
+enum { MODE_HW = 0, MODE_RUN_TO_COMPLETION = 1, MODE_SW_SWITCH = 2,
+       MODE_HW_SWITCH_ONLY = 3, MODE_HW_SWITCH_ONLY_SAME_AS = 4, MODE_COUNT };
 
 volatile uint64_t benchmark_config __attribute__((section(".data"))) = UINT64_MAX;
 
@@ -67,7 +68,7 @@ static save_area saves[TENANTS] __attribute__((aligned(64)));
 static unsigned current_tenant;
 static unsigned tenant_done_mask;
 static unsigned tenants;
-static unsigned mode;
+unsigned mode;
 static uint64_t start_cycle, end_cycle;
 uint64_t monitor_stack[512] __attribute__((aligned(64)));
 static volatile uint64_t unexpected_mcause, unexpected_mepc;
@@ -100,6 +101,13 @@ tenant_main(uint64_t self, uint64_t run_mode, uint64_t count)
   tenant_region_data *r = (tenant_region_data *)TENANT_VA;
   volatile uint64_t *shared = (volatile uint64_t *)SHARED_VA;
   const uint64_t next = self + 1 == count ? 0 : self + 1;
+  if (run_mode == MODE_HW_SWITCH_ONLY || run_mode == MODE_HW_SWITCH_ONLY_SAME_AS) {
+    /* Same number of cross-address-space handoffs, no memory accesses. */
+    for (unsigned i = 0; i < TENANT_QUERIES * TENANT_CHAIN_LENGTH; ++i)
+      __asm__ volatile("csrw 0x800, %0" : : "r"(next) : "memory");
+    run_mode = MODE_HW;
+    goto finished;
+  }
   for (unsigned q = 0; q < TENANT_QUERIES; ++q) {
     const tenant_line *line = &r->pool[r->heads[q]];
     const uint64_t target = r->targets[q];
@@ -122,6 +130,7 @@ tenant_main(uint64_t self, uint64_t run_mode, uint64_t count)
     r->results[2 * q] = checksum;
     r->results[2 * q + 1] = steps;
   }
+finished:
   shared[0] = shared[0] + 1;
   if (run_mode == MODE_HW) {
     if (self == 0) {
@@ -162,7 +171,7 @@ static void __attribute__((noreturn, used, noinline)) machine_finish(void)
 {
   int pass = unexpected_mcause == 0;
   uint64_t total_checksum = 0;
-  for (unsigned t = 0; t < tenants; ++t) {
+  for (unsigned t = 0; t < tenants && mode < 3; ++t) {
     tenant_region_data *r = tenant_pa[t];
     for (unsigned q = 0; q < TENANT_QUERIES; ++q) {
       const tenant_line *line = &r->pool[r->heads[q]];
@@ -313,7 +322,7 @@ void __attribute__((naked, aligned(64), used)) tenant_boot(void)
     "la t0, tenant_main\ncsrw mepc, t0\n"
     "csrr t0, mstatus\nli t1, 0x1800\nnot t1, t1\nand t0, t0, t1\ncsrw mstatus, t0\n"
     "li sp, 0xc0000ff0\n"
-    "li a1, 0\n"
+    "la t0, mode\nlwu a1, 0(t0)\n"
     "mret\n"
     ".option pop\n");
 }
@@ -359,7 +368,11 @@ int main(void)
   __asm__ volatile("csrw mtvec, %0" : : "r"((uint64_t)trap_entry) : "memory");
   for (unsigned t = 0; t < tenants; ++t) start_tenant_state(t);
 
-  if (mode == MODE_HW) {
+  if (mode == MODE_HW_SWITCH_ONLY_SAME_AS) {
+    /* Diagnostic: every tenant context runs in tenant 0's address space. */
+    for (unsigned t = 1; t < tenants; ++t) tenant_satp[t] = tenant_satp[0];
+  }
+  if (mode == MODE_HW || mode == MODE_HW_SWITCH_ONLY || mode == MODE_HW_SWITCH_ONLY_SAME_AS) {
     for (unsigned t = 1; t < tenants; ++t) {
       uint64_t gp_value;
       __asm__ volatile("mv %0, gp" : "=r"(gp_value));
