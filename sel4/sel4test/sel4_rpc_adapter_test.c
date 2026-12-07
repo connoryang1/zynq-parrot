@@ -461,6 +461,35 @@ static int second_client(seL4_Word endpoint, seL4_Word server_tcb,
 }
 #endif
 
+static void print_sweep(void)
+{
+#ifdef CONFIG_PLAT_BLACKPARROT
+    printf("SEL4_RPC_RAW_RETRIES total=%" PRIu64 "\n",
+           protected_rpc_blackparrot_raw_retries);
+    for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+        char name[64];
+        snprintf(name, sizeof(name), "sweep/%s/lean", sweep_names[workload]);
+        print_cycle_distribution(name, lean_samples[workload], ADAPTER_NULL_CALLS);
+        printf("SEL4_RPC_SWEEP_FAILURES path=lean workload=%s failed=%u\n",
+               sweep_names[workload], lean_failures[workload]);
+    }
+#endif
+    for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+        for (unsigned path = 0; path < SWEEP_PATHS; path++) {
+            char name[64];
+            snprintf(name, sizeof(name), "sweep/%s/%s",
+                     sweep_names[workload], sweep_path_names[path]);
+            print_cycle_distribution(name, sweep_samples[path][workload],
+                                     ADAPTER_NULL_CALLS);
+            if (path >= SWEEP_RAW) {
+                printf("SEL4_RPC_SWEEP_FAILURES path=%s workload=%s failed=%u\n",
+                       sweep_path_names[path], sweep_names[workload],
+                       sweep_failures[path][workload]);
+            }
+        }
+    }
+}
+
 static int same_vspace_receiver(seL4_Word endpoint, seL4_Word unused1,
                                 seL4_Word unused2, seL4_Word unused3)
 {
@@ -1294,6 +1323,7 @@ static int test_blackparrot_hardware_binding(env_t env)
             }
         }
     }
+    print_sweep();
     {
         /* Lean protected path: rebind the same server to its lean entry,
          * call through the register-only client, then restore the normal
@@ -1306,6 +1336,7 @@ static int test_blackparrot_hardware_binding(env_t env)
                 PROTECTED_RPC_OK);
         printf("SEL4_RPC_SWEEP_PROGRESS path=lean bound\n");
         for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            printf("SEL4_RPC_SWEEP_PROGRESS path=lean workload=%u\n", workload);
             for (size_t sample = 0;
                  sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
                 protected_rpc_message_t sweep_req = sweep_request(workload, sample);
@@ -1331,6 +1362,15 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
                 PROTECTED_RPC_OK);
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            char name[64];
+            snprintf(name, sizeof(name), "sweep/%s/lean-final",
+                     sweep_names[workload]);
+            print_cycle_distribution(name, lean_samples[workload],
+                                     ADAPTER_NULL_CALLS);
+            printf("SEL4_RPC_SWEEP_FAILURES path=lean-final workload=%s failed=%u\n",
+                   sweep_names[workload], lean_failures[workload]);
+        }
     }
     for (size_t sample = 0; sample < ADAPTER_L1D_COLD_CALLS; sample++) {
         flush_l1_data_cache();
@@ -1568,31 +1608,7 @@ static int test_blackparrot_hardware_binding(env_t env)
            " cycles_per_call=%" PRIu64 "\n",
            ADAPTER_BP_FALLBACK_CALLS, fallback_elapsed,
            fallback_elapsed / ADAPTER_BP_FALLBACK_CALLS);
-#ifdef CONFIG_PLAT_BLACKPARROT
-    printf("SEL4_RPC_RAW_RETRIES total=%" PRIu64 "\n",
-           protected_rpc_blackparrot_raw_retries);
-    for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
-        char name[64];
-        snprintf(name, sizeof(name), "sweep/%s/lean", sweep_names[workload]);
-        print_cycle_distribution(name, lean_samples[workload], ADAPTER_NULL_CALLS);
-        printf("SEL4_RPC_SWEEP_FAILURES path=lean workload=%s failed=%u\n",
-               sweep_names[workload], lean_failures[workload]);
-    }
-#endif
-    for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
-        for (unsigned path = 0; path < SWEEP_PATHS; path++) {
-            char name[64];
-            snprintf(name, sizeof(name), "sweep/%s/%s",
-                     sweep_names[workload], sweep_path_names[path]);
-            print_cycle_distribution(name, sweep_samples[path][workload],
-                                     ADAPTER_NULL_CALLS);
-            if (path >= SWEEP_RAW) {
-                printf("SEL4_RPC_SWEEP_FAILURES path=%s workload=%s failed=%u\n",
-                       sweep_path_names[path], sweep_names[workload],
-                       sweep_failures[path][workload]);
-            }
-        }
-    }
+
     print_cycle_distribution("in-process", direct_samples,
                              ADAPTER_DISTRIBUTION_CALLS);
     print_cycle_distribution("hardware", hardware_samples,
