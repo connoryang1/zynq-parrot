@@ -95,6 +95,7 @@ CORRECTNESS_TESTS := \
 BENCHMARKS := \
     mt_dependent_stream_benchmark \
     mt_nano_lookup_benchmark \
+    mt_chain_probe_benchmark \
     mt_coroutine_overhead_benchmark \
     mt_ddr_latency_benchmark \
     mt_prefetch_interleave_benchmark \
@@ -110,7 +111,7 @@ NONRESIDENT_TESTS := \
     mt_umode_nonresident_sv39_data_handoff_test
 
 TESTS := $(SMOKE_TESTS) $(CORRECTNESS_TESTS) $(BENCHMARKS) $(NONRESIDENT_TESTS)
-DEFAULT_TOPOLOGY_TESTS := $(filter-out mt_prefetch_nonresident_interleave_benchmark mt_dependent_stream_benchmark mt_nano_lookup_benchmark mt_prefetch_handoff_lifecycle_test mt_umode_prefetch_handoff_lifecycle_test mt_prefetch_dirty_victim_test mt_prefetch_protocol_test,$(TESTS))
+DEFAULT_TOPOLOGY_TESTS := $(filter-out mt_prefetch_nonresident_interleave_benchmark mt_dependent_stream_benchmark mt_nano_lookup_benchmark mt_chain_probe_benchmark mt_prefetch_handoff_lifecycle_test mt_umode_prefetch_handoff_lifecycle_test mt_prefetch_dirty_victim_test mt_prefetch_protocol_test,$(TESTS))
 
 .PHONY: all clean build-sim rebuild-sim help check-harness FORCE $(addprefix run-, $(TESTS))
 
@@ -221,6 +222,17 @@ run-mt_dependent_stream_benchmark: RUN_INPUT = $(shell echo $$(( $(BENCH_MODE) |
 run-mt_dependent_stream_benchmark: RUN_EXPECT_DEPENDENT = $(RUN_INPUT)
 run-mt_dependent_stream_benchmark: RUN_INPUT_ADDR = $(shell $(NM) -n $(ZP_RISCV_DIR)/bp-tests/mt_dependent_stream_benchmark.riscv 2>/dev/null | awk '$$3 == "benchmark_config" { print "0x" $$1; exit }')
 run-mt_dependent_stream_benchmark: check-dependent-topology check-dependent-config
+CHAIN_MODE ?= 2
+CHAIN_WORKERS ?= 8
+CHAIN_SET ?= 0
+CHAIN_CFLAGS ?=
+$(ZP_RISCV_DIR)/bp-tests/mt_chain_probe_benchmark.riscv: $(TOP)/software/include/bp_prefetch.h $(TOP)/testing/chain_probe_data.h
+$(ZP_RISCV_DIR)/bp-tests/mt_chain_probe_benchmark.riscv: CC := $(CXX)
+$(ZP_RISCV_DIR)/bp-tests/mt_chain_probe_benchmark.riscv: OPT_LEVEL := $(NANO_OPT)
+$(ZP_RISCV_DIR)/bp-tests/mt_chain_probe_benchmark.riscv: CFLAGS += $(CHAIN_CFLAGS) -std=gnu++20 -fno-exceptions -fno-rtti -fno-unwind-tables -fno-asynchronous-unwind-tables -nodefaultlibs -lgcc -Wl,--start-group -lc -lgloss_dramfs -Wl,--end-group -Wl,--start-group,--whole-archive -lperch -Wl,--no-whole-archive,--end-group -lgcc
+run-mt_chain_probe_benchmark: override SIM_DEFINES += BP_DCACHE_PREFETCH_ELS=$(PREFETCH_ELS) BP_PREFETCH_AXI_BYPASS
+run-mt_chain_probe_benchmark: RUN_INPUT := $(shell echo $$(( $(CHAIN_MODE) | ($(CHAIN_WORKERS) << 8) | ($(CHAIN_SET) << 16) )))
+run-mt_chain_probe_benchmark: RUN_INPUT_ADDR = $(shell $(NM) -n $(ZP_RISCV_DIR)/bp-tests/mt_chain_probe_benchmark.riscv 2>/dev/null | awk '$$3 == "benchmark_config" { print "0x" $$1; exit }')
 run-mt_nano_lookup_benchmark: override SIM_DEFINES += BP_DCACHE_PREFETCH_ELS=$(PREFETCH_ELS) BP_PREFETCH_AXI_BYPASS
 run-mt_nano_lookup_benchmark: RUN_INPUT := $(shell echo $$(( $(NANO_MODE) | ($(NANO_WORKERS) << 8) )))
 run-mt_nano_lookup_benchmark: RUN_EXPECT_NANO := $(NANO_MODE)
