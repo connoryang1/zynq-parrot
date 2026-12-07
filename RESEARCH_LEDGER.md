@@ -731,6 +731,14 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Limits:** a lean *server* entry (fast handler without per-call dispatcher) completes the null workload but hangs on the first KV GET; unresolved, excluded. One run, single client; the ASID-reuse kernel with the RPC suite still faults (RL-072 note), so the fair-baseline comparison is cross-image.
 - **Evidence:** `sel4/results/sel4-rpc-workload-sweep-fpga.log` (branch `experiment/sel4-credibility`).
 
+### RL-074 — RETARGET multi-client bindings and the call budget pass physically
+
+- **Status:** accepted routed image and physical PYNQ-Z2 suite pass
+- **Scope:** top `1fd5fa530` (seL4 config) with BlackParrot `53096abcc` (RETARGET command 6 and the hardware call budget); route job `20261207T140058Z-1fd5fa530`, WNS/TNS +1.807/0 ns, WHS +0.032 ns, 47,551 LUTs (89.4%), 88 BRAM tiles, 11 DSPs; package `be762b63…`, bit `8bced87b…`. Kernel `KernelBlackParrotRpcRetarget=ON`, `KernelBlackParrotRpcBudgetUnits=255` (65,280 cycles), UP-local fences.
+- **Claim:** the complete `SEL4IPCRPC0002` suite passes (3/3, BSG PASS). A same-VSpace sibling running and ordinary IPC to the server only park the descriptor; the bound caller's next hardware call succeeds with its original token and no BIND. TCB control, cap revoke/move/delete and mapping changes still revoke. A second process holding a differently badged endpoint (777) binds to the same prepared server and completes 32/32 verified hardware calls interleaved with 32 from the first client through `seL4_Yield`, each switch retargeting the descriptor; call+yield median 6,050 cycles per client iteration. With the budget enabled, no legitimate call (up to ~35k-cycle compute kernels) is unwound. Matched bounded-search medians are 2,920 / 3,481 / 5,418 / 9,777 (direct / hardware / IPC / notification).
+- **Meaning:** a protected binding is no longer a single scheduling-interval lease: it survives arbitrary scheduling and serves several clients, while every authority change still revokes synchronously. Budget expiry itself is accepted in full-core simulation (`mt_protected_rpc_budget_recovery_test`); physical expiry injection remains to be run.
+- **Evidence:** `sel4/results/sel4-rpc-retarget-budget-fpga.log`.
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration
