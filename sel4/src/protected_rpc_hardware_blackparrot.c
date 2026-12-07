@@ -174,6 +174,31 @@ static protected_rpc_status_t blackparrot_try_call(
  * client library (options, attempt bookkeeping, struct clearing/copies). */
 uint64_t protected_rpc_blackparrot_raw_retries;
 
+/* Experiment: identical call, but the metadata register a5 is written well
+ * before the call CSR. Distinguishes a late-a5 capture hazard from any other
+ * difference between the raw and generic clients. */
+uint64_t protected_rpc_blackparrot_raw_call_early_meta(
+    uint64_t words[BP_RPC_MAX_WORDS], uint64_t length)
+{
+    register uint64_t a5 __asm__("a5") = bp_rpc_request_meta(length);
+    register uint64_t a4 __asm__("a4") = bound_token;
+    register uint64_t a0 __asm__("a0") = words[0];
+    register uint64_t a1 __asm__("a1") = words[1];
+    register uint64_t a2 __asm__("a2") = words[2];
+    register uint64_t a3 __asm__("a3") = words[3];
+    __asm__ volatile(
+        "nop\nnop\nnop\nnop\nnop\nnop\nnop\nnop\n"
+        "csrrw a4, 0x808, a4"
+        : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3), "+r"(a4), "+r"(a5)
+        :
+        : "memory");
+    words[0] = a0;
+    words[1] = a1;
+    words[2] = a2;
+    words[3] = a3;
+    return a4;
+}
+
 uint64_t protected_rpc_blackparrot_raw_call(uint64_t words[BP_RPC_MAX_WORDS],
                                             uint64_t length)
 {

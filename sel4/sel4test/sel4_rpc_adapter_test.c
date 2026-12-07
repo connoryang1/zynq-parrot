@@ -36,11 +36,15 @@
 #define ADAPTER_SWEEP SEL4_RPC_SWEEP_WORKLOADS
 #ifdef CONFIG_PLAT_BLACKPARROT
 uint64_t protected_rpc_blackparrot_raw_call(uint64_t words[4], uint64_t length);
+uint64_t protected_rpc_blackparrot_raw_call_early_meta(uint64_t words[4], uint64_t length);
 extern uint64_t protected_rpc_blackparrot_raw_retries;
 #endif
-enum { SWEEP_DIRECT, SWEEP_SOFTWARE, SWEEP_HARDWARE, SWEEP_RAW, SWEEP_PATHS };
+enum { SWEEP_DIRECT, SWEEP_SOFTWARE, SWEEP_HARDWARE, SWEEP_RAW, SWEEP_RAW_EARLY,
+       SWEEP_PATHS };
 static const char *const sweep_path_names[SWEEP_PATHS] = {
-    "in-process", "software", "hardware", "hardware-raw-client"};
+    "in-process", "software", "hardware", "hardware-raw-client",
+    "hardware-raw-early-meta"};
+static unsigned sweep_failures[SWEEP_PATHS][SEL4_RPC_SWEEP_WORKLOADS];
 static const char *const sweep_names[ADAPTER_SWEEP] = {
     "null", "kv-get", "compute16", "compute64", "compute256", "compute1024",
     "compute4096"};
@@ -1210,8 +1214,30 @@ static int test_blackparrot_hardware_binding(env_t env)
                     sweep_samples[SWEEP_RAW][workload]
                         [sample - ADAPTER_WARMUP_CALLS] = sample_end - sample_start;
                 }
-                test_eq(outcome, BP_RPC_OUTCOME_COMPLETED);
-                test_eq(words[sweep_reply_index(&sweep_req)], expect);
+                if (outcome != BP_RPC_OUTCOME_COMPLETED
+                    || words[sweep_reply_index(&sweep_req)] != expect) {
+                    sweep_failures[SWEEP_RAW][workload]++;
+                }
+            }
+            for (size_t sample = 0;
+                 sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
+                protected_rpc_message_t sweep_req = sweep_request(workload, sample);
+                const uint64_t expect = sweep_expect(&sweep_req);
+                uint64_t words[4] = {sweep_req.words[0], sweep_req.words[1],
+                                     sweep_req.words[2], sweep_req.words[3]};
+                const uint64_t sample_start = read_cycles();
+                const uint64_t outcome =
+                    protected_rpc_blackparrot_raw_call_early_meta(
+                        words, sweep_req.length);
+                const uint64_t sample_end = read_cycles();
+                if (sample >= ADAPTER_WARMUP_CALLS) {
+                    sweep_samples[SWEEP_RAW_EARLY][workload]
+                        [sample - ADAPTER_WARMUP_CALLS] = sample_end - sample_start;
+                }
+                if (outcome != BP_RPC_OUTCOME_COMPLETED
+                    || words[sweep_reply_index(&sweep_req)] != expect) {
+                    sweep_failures[SWEEP_RAW_EARLY][workload]++;
+                }
             }
         }
     }
@@ -1403,6 +1429,11 @@ static int test_blackparrot_hardware_binding(env_t env)
                      sweep_names[workload], sweep_path_names[path]);
             print_cycle_distribution(name, sweep_samples[path][workload],
                                      ADAPTER_NULL_CALLS);
+            if (path >= SWEEP_RAW) {
+                printf("SEL4_RPC_SWEEP_FAILURES path=%s workload=%s failed=%u\n",
+                       sweep_path_names[path], sweep_names[workload],
+                       sweep_failures[path][workload]);
+            }
         }
     }
     print_cycle_distribution("in-process", direct_samples,

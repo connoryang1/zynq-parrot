@@ -98,7 +98,8 @@ void bp_set_vspace_root(paddr_t addr, asid_t asid)
             satp = satp_new(SATP_MODE, slot, addr >> seL4_PageBits);
             write_satp(satp.words[0]);
             asm volatile("fence w, rw" ::: "memory");
-            asm volatile("sfence.vma x0, %0" :: "r"(slot) : "memory");
+            /* Full flush: an ASID-specific sfence is not relied upon. */
+            asm volatile("sfence.vma" ::: "memory");
             if (flush) {
                 bp_full_flush();
             }
