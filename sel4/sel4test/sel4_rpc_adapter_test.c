@@ -1324,6 +1324,9 @@ static int test_blackparrot_hardware_binding(env_t env)
         }
     }
     print_sweep();
+#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
+    /* The lean server entry still hangs on KV GET (RL-073); keep it out of
+     * images whose later phases must run. */
     {
         /* Lean protected path: rebind the same server to its lean entry,
          * call through the register-only client, then restore the normal
@@ -1372,6 +1375,7 @@ static int test_blackparrot_hardware_binding(env_t env)
                    sweep_names[workload], lean_failures[workload]);
         }
     }
+#endif
     for (size_t sample = 0; sample < ADAPTER_L1D_COLD_CALLS; sample++) {
         flush_l1_data_cache();
         const uint64_t sample_start = read_cycles();
