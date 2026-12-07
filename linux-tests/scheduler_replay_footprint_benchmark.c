@@ -217,6 +217,39 @@ static void icode_build(void)
 	icode_sled = (void (*)(void))p;
 }
 static int icode;
+/* "+uc<KiB>": each process also runs its own <KiB> of user code as part of
+ * its request (timed in work), like a request handler's code. Built after
+ * fork, so each side has private pages. The code is a chain of 64-byte lines
+ * in shuffled order, each ending in a jump to the next, so the I-cache's
+ * next-line prefetch cannot cover it; the thrash sled evicts it every turn. */
+static unsigned ucode_kib;
+static uint32_t enc_jal0(long off)
+{
+	uint32_t u = (uint32_t)off;
+	return ((u >> 20 & 1) << 31) | ((u >> 1 & 0x3ff) << 21) | ((u >> 11 & 1) << 20)
+	       | ((u >> 12 & 0xff) << 12) | 0x6f;  /* jal x0, off */
+}
+static void (*ucode_build(unsigned seed))(void)
+{
+	unsigned nl = ucode_kib * 16, *perm = malloc(nl * sizeof *perm);
+	uint32_t *p = mmap(NULL, (size_t)ucode_kib << 10, PROT_READ | PROT_WRITE | PROT_EXEC,
+			   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (p == MAP_FAILED || !perm) fail("ucode mmap");
+	for (unsigned i = 0; i < nl; ++i) perm[i] = i;
+	for (unsigned i = nl - 1; i > 0; --i) {  /* Fisher-Yates, LCG */
+		seed = seed * 1103515245u + 12345u;
+		unsigned j = (seed >> 8) % (i + 1), t = perm[i]; perm[i] = perm[j]; perm[j] = t;
+	}
+	for (unsigned i = 0; i < nl; ++i) {
+		uint32_t *l = p + perm[i] * 16;
+		for (unsigned k = 0; k < 15; ++k) l[k] = 0x00000013u;  /* addi x0, x0, 0 */
+		l[15] = i + 1 < nl ? enc_jal0(((long)perm[i + 1] - (long)perm[i]) * 64 - 60) : 0x00008067u;
+	}
+	__builtin___clear_cache((char *)p, (char *)p + ((size_t)ucode_kib << 10));
+	void (*entry)(void) = (void (*)(void))(p + perm[0] * 16);
+	free(perm);
+	return entry;
+}
 static int share_vm;
 
 /* "base": no replay system calls at all, for images and kernels without
@@ -245,6 +278,7 @@ static int bg_child(void *arg)
 	else if (resume_workload_init(&w, bg_kind, bg_kib, 0x3c)) fail("bg alloc");
 	volatile uint64_t *thb = thrash_kib ? thrash_buf() : NULL;
 	uint64_t bth = 0;
+	void (*uc)(void) = ucode_kib ? ucode_build(0x3c3c) : NULL;
 	if (sym && mode) {
 		/* Symmetric: the background replays its own footprint (slot 1). */
 		unsigned long bl[FP_MAX_LINES];
@@ -264,6 +298,7 @@ static int bg_child(void *arg)
 		wait_turn(s, 1);
 		uint64_t t0 = cycle();
 		sum += resume_workload_run(&w);
+		if (uc) uc();
 		if (icode) icode_sled();
 		uint64_t t1 = cycle();
 		uint64_t m1 = misses();
@@ -331,6 +366,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 	char token;
 	if (resume_workload_init(&w, fg_kind, fg_kib, 0xc3)) fail("fg alloc");
 	volatile uint64_t *thb = thrash_kib ? thrash_buf() : NULL;
+	void (*uc)(void) = ucode_kib ? ucode_build(0xc3c3) : NULL;
 	unsigned long lines[FP_MAX_LINES];
 	unsigned cap = FP_MAX_LINES - (kernel_lines == 1 ? FP_KERNEL_LINES : 0);
 	if (fp_cap && fp_cap < cap) cap = fp_cap;
@@ -360,6 +396,7 @@ static struct result run_cell(unsigned loops, unsigned warmup, unsigned fg_kib, 
 		uint64_t m0 = misses();
 		uint64_t t0 = cycle();
 		sum += resume_workload_run(&w);
+		if (uc) uc();
 		uint64_t t1 = cycle();
 		uint64_t m1 = misses();
 		if (n == warmup + loops - 1) ML_HINT(0x7f1);
@@ -438,6 +475,7 @@ int main(int argc, char **argv)
 	{ unsigned long dl = 0; char *t = strstr(policy, "+dl"); if (t) { dl = strtoul(t + 3, 0, 0); memmove(t, t + 3 + strspn(t + 3, "0123456789"), strlen(t + 3 + strspn(t + 3, "0123456789")) + 1); plen = strlen(policy); }
 	  drain_limit = dl;
 	  if (prctl(PR_BP_DRAIN_LIMIT, dl, 0UL, 0UL, 0UL) == 0 && dl) printf("REPLAYFP_DRAIN_LIMIT %lu\n", dl); }
+	{ char *t = strstr(policy, "+uc"); if (t) { ucode_kib = strtoul(t + 3, 0, 0); memmove(t, t + 3 + strspn(t + 3, "0123456789"), strlen(t + 3 + strspn(t + 3, "0123456789")) + 1); plen = strlen(policy); } }
 	{ char *t = strstr(policy, "+th"); if (t) { thrash_kib = strtoul(t + 3, 0, 0); *t = 0; plen = strlen(policy); icode_build(); } }
 	if (plen > 3 && !strcmp(policy + plen - 3, "+vm")) { policy[plen - 3] = 0; share_vm = 1; plen -= 3; }
 	if (plen > 2 && !strcmp(policy + plen - 2, "+i")) { policy[plen - 2] = 0; icode = 1; plen -= 2; icode_build(); }
@@ -655,9 +693,10 @@ int main(int argc, char **argv)
 	else if (!strcmp(policy, "dsdrain")) mode = 20; /* as sdrain, data slot only */
 	else { fputs("policy must be solo, base, off, wake or switch (optionally +k)\n", stderr); return 2; }
 
-	char dl_tag[24] = "";
+	char dl_tag[40] = "";
 	if (drain_limit) snprintf(dl_tag, sizeof dl_tag, "+dl%lu", drain_limit);
 	if (use_pipe) strcat(dl_tag, use_pipe == 2 ? "+yield" : "+pipe");
+	if (ucode_kib) snprintf(dl_tag + strlen(dl_tag), sizeof dl_tag - strlen(dl_tag), "+uc%u", ucode_kib);
 	printf("REPLAYFP_CONFIG loops=%u repeats=%u warmup=%u fg_kib=%u bg_kib=%u fg=%s bg=%s policy=%s%s%s%s thrash_kib=%u fp_cap=%u decoy=%d\n",
 	       loops, repeats, warmup, fg_kib, bg_kib, fg_kind, bg_kind, policy, kernel_lines == 7 ? "+kx" : kernel_lines == 6 ? "+kl" : kernel_lines == 5 ? "+kf" : kernel_lines == 4 ? "+ke" : kernel_lines == 3 ? "+kd" : kernel_lines == 2 ? "+ks" : kernel_lines ? "+k" : "", icode ? "+i" : "", dl_tag, thrash_kib, fp_cap, fp_decoy);
 	for (unsigned rep = 0; rep < repeats; ++rep) {
