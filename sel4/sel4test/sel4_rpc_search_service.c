@@ -106,11 +106,15 @@ protected_rpc_status_t sel4_rpc_bounded_search_service(
     protected_rpc_message_t *reply,
     void *cookie)
 {
-    if (context == NULL
-        || (cookie != NULL
-            && protected_rpc_caller_badge(context)
-                   != *(const uint64_t *)cookie)) {
+    if (context == NULL) {
         return PROTECTED_RPC_DENIED;
+    }
+    if (cookie != NULL) {
+        const uint64_t *allowed = cookie;
+        const uint64_t badge = protected_rpc_caller_badge(context);
+        if (badge != allowed[0] && (allowed[1] == 0 || badge != allowed[1])) {
+            return PROTECTED_RPC_DENIED;
+        }
     }
 #ifdef SEL4_RPC_FAULT_INJECTION
     if (request != NULL && request->length == 4

@@ -419,6 +419,46 @@ static int scheduling_sibling_probe(seL4_Word trigger, seL4_Word unused1,
     return 0;
 }
 
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+#define ADAPTER_MULTI_CLIENT_CALLS 32u
+#define ADAPTER_SECOND_CLIENT_BADGE 777u
+/* Second client in its own VSpace: bind to the already prepared server
+ * (no region, so kernel-side server fields are ignored), then alternate with
+ * the first client. Returns the number of verified hardware calls. */
+static int second_client(seL4_Word endpoint, seL4_Word server_tcb,
+                         seL4_Word calls, seL4_Word unused)
+{
+    (void)unused;
+    const protected_rpc_endpoint_t ep = {.opaque = endpoint};
+    const protected_rpc_blackparrot_binding_t binding = {
+        .server_tcb = server_tcb,
+        .server_entry = 1,
+        .server_sp = 16,
+        .request_words = 4,
+        .reply_words = 4,
+    };
+    if (protected_rpc_blackparrot_bind(ep, &binding) != PROTECTED_RPC_OK) {
+        return -1;
+    }
+    const protected_rpc_call_options_t hardware = {
+        .route = PROTECTED_RPC_ROUTE_HARDWARE,
+    };
+    int ok = 0;
+    for (seL4_Word call = 0; call < calls; call++) {
+        protected_rpc_message_t request = {.length = 1, .words = {41}};
+        protected_rpc_call_result_t result;
+        if (protected_rpc_call(ep, &request, &hardware, &result) == PROTECTED_RPC_OK
+            && result.path == PROTECTED_RPC_PATH_HARDWARE
+            && result.reply.words[0] == 42) {
+            ok++;
+        }
+        seL4_Yield();
+    }
+    (void)protected_rpc_blackparrot_unbind(ep);
+    return ok;
+}
+#endif
+
 static int same_vspace_receiver(seL4_Word endpoint, seL4_Word unused1,
                                 seL4_Word unused2, seL4_Word unused3)
 {
@@ -1303,17 +1343,33 @@ static int test_blackparrot_hardware_binding(env_t env)
             test_eq(vka_cnode_delete(&moved_probe_path), seL4_NoError);
             vka_cspace_free_path(&env->vka, moved_probe_path);
         }
-        test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
-                PROTECTED_RPC_REVOKED);
-        test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
-        test_eq(result.reply.length, 0);
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+        /* Another thread running or ordinary IPC to the server only parks
+         * the descriptor: the caller's next hardware call succeeds with its
+         * original token and no BIND. Authority changes still revoke. */
+        const int parked_only = probe <= 1;
+#else
+        const int parked_only = 0;
+#endif
+        if (parked_only) {
+            test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware,
+                                       &result), PROTECTED_RPC_OK);
+            test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+        } else {
+            test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware,
+                                       &result), PROTECTED_RPC_REVOKED);
+            test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+            test_eq(result.reply.length, 0);
+        }
         if (probe == 0) {
             test_eq(wait_for_helper(&scheduling_sibling), 0);
             cleanup_helper(env, &scheduling_sibling);
             vka_free_object(&env->vka, &scheduling_trigger);
         }
-        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
-                PROTECTED_RPC_OK);
+        if (!parked_only) {
+            test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                    PROTECTED_RPC_OK);
+        }
         test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
                 PROTECTED_RPC_OK);
         test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
@@ -1324,6 +1380,49 @@ static int test_blackparrot_hardware_binding(env_t env)
     printf("SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified "
            "tcb-control=verified cap-delete=verified rebind=verified\n");
     printf("SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified\n");
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    {
+        /* A second process with its own badged endpoint capability binds to
+         * the same prepared server; both clients alternate hardware calls
+         * through seL4_Yield, so every switch retargets the descriptor. */
+        helper_thread_t client2;
+        create_helper_process(env, &client2);
+        set_helper_priority(env, &client2, OUR_PRIO);
+        const seL4_CPtr client2_endpoint = sel4utils_mint_cap_to_process(
+            &client2.process, endpoint_path, seL4_AllRights,
+            ADAPTER_SECOND_CLIENT_BADGE);
+        cspacepath_t server_tcb_path;
+        vka_cspace_make_path(&env->vka, server.thread.tcb.cptr, &server_tcb_path);
+        const seL4_CPtr client2_server_tcb =
+            sel4utils_copy_path_to_process(&client2.process, server_tcb_path);
+        test_assert(client2_endpoint != 0 && client2_server_tcb != 0);
+        start_helper(env, &client2, (helper_fn_t)second_client,
+                     client2_endpoint, client2_server_tcb,
+                     ADAPTER_MULTI_CLIENT_CALLS, 0);
+        protected_rpc_message_t null_request = {.length = 1, .words = {41}};
+        uint64_t multi_samples[ADAPTER_MULTI_CLIENT_CALLS];
+        for (unsigned call = 0; call < ADAPTER_MULTI_CLIENT_CALLS; call++) {
+            const uint64_t sample_start = read_cycles();
+            const protected_rpc_status_t status = protected_rpc_call(
+                rpc_endpoint, &null_request, &hardware, &result);
+            seL4_Yield();
+            multi_samples[call] = read_cycles() - sample_start;
+            test_eq(status, PROTECTED_RPC_OK);
+            test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+            test_eq(result.reply.words[0], 42);
+        }
+        test_eq(wait_for_helper(&client2), (int)ADAPTER_MULTI_CLIENT_CALLS);
+        cleanup_helper(env, &client2);
+        /* The first client still holds its binding after client 2 unbound. */
+        test_eq(protected_rpc_call(rpc_endpoint, &null_request, &hardware,
+                                   &result), PROTECTED_RPC_OK);
+        print_cycle_distribution("multi-client/call-plus-yield", multi_samples,
+                                 ADAPTER_MULTI_CLIENT_CALLS);
+        printf("SEL4_RPC_MULTI_CLIENT clients=2 calls_each=%u second_badge=%u "
+               "retarget=verified\n", (unsigned)ADAPTER_MULTI_CLIENT_CALLS,
+               (unsigned)ADAPTER_SECOND_CLIENT_BADGE);
+    }
+#endif
 #endif
 
     /* Mapping any page into a bound VSpace must synchronously revoke before

@@ -17,7 +17,9 @@
 
 static protected_rpc_region_binding_t server_region;
 static protected_rpc_server_config_t server_config;
-static uint64_t server_expected_badge;
+/* Allowed caller badges: [0] the primary client, [1] an optional second
+ * client (RETARGET builds), 0 when unused. */
+static uint64_t server_expected_badge[2];
 
 static protected_rpc_status_t serve_notifications(
     seL4_CPtr request_notification, seL4_CPtr reply_notification,
@@ -79,7 +81,7 @@ int main(int argc, char **argv)
         .regions = &server_region,
         .region_count = 1,
         .max_requests = SERVER_SOFTWARE_CALLS,
-        .cookie = &server_expected_badge,
+        .cookie = server_expected_badge,
     };
 
     /* Publish the hardware entry and its trusted C runtime state before the
@@ -126,7 +128,10 @@ int main(int argc, char **argv)
     /* The server receives on an unbadged cap, while the caller binds and
      * invokes through its minted cap. Both the ordinary and protected paths
      * must authenticate the same kernel-derived nonzero badge. */
-    server_expected_badge = SEL4_RPC_SEARCH_CALLER_BADGE;
+    server_expected_badge[0] = SEL4_RPC_SEARCH_CALLER_BADGE;
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    server_expected_badge[1] = 777;
+#endif
 #endif
 
     const protected_rpc_status_t status = protected_rpc_serve(
