@@ -14,7 +14,7 @@ import sys
 
 TENANTS = 8
 QUERIES_PER_TENANT = 6
-CHAIN_LENGTH = 8
+CHAIN_LENGTH = int(sys.argv[1]) if len(sys.argv) > 1 else 8
 SEED = 0x7E7A9715
 
 

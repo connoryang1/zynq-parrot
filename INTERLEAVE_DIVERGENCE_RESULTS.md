@@ -83,6 +83,24 @@ misses in both modes and only 14 more I-cache misses (18 vs 4) over the run.
 Note the same-address-space control is also optimistic: all its contexts share
 one stack.
 
+Steady-state switch cost (cycle timeline trace of every hand-off, 8 tenants):
+after each tenant's first entry, a hardware hand-off costs 11.37 cycles across
+address spaces versus 11.34 within one (369 hand-offs each; median 12, max 28).
+The entire switch-only gap is one-time: the first entry into each of tenants
+1-8 costs ~3,250 cycles (cold state in that ASID), paid once per tenant.
+**Hardware contexts switch between isolated address spaces at no steady-state
+penalty.**
+
+Caveat — layout sensitivity. Every tenant page holds its hot fields (heads,
+targets, results, stack) at the same page offset, and the L1 D-cache way is
+exactly 4 KiB (64 sets x 64 B, 8-way), so all tenants compete for the same few
+sets. Rerunning with chain length 4 (which moves the hot fields) gives
+inconsistent totals (software switch 315,042 vs 127,861 at length 8; switch-only
+unchanged at ~58k with half the hand-offs), i.e. set conflicts and one-time
+costs, not per-node work, dominate these totals. The 1.36x end-to-end tenant
+ratio is therefore provisional until the benchmark staggers each tenant's hot
+lines across sets (or measures a timed region after every tenant has run once).
+
 ## Physical board (PYNQ-Z2, +160-cycle HP0 response delay)
 
 Route: top `fpga/nano-delay160` `2d5f5b3fc` (exact Nano top `65f30750` plus a
@@ -134,5 +152,5 @@ at ~95% LUTs); the accepted route uses the replay endpoint's
   reach for the tenants (`BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16`);
   BlackParrot has no global-page support, so shared code costs one ITLB entry
   per tenant.
-- The remaining ~85-cycle cross-ASID switch gap is in the switch control path
-  (no TLB or cache misses); a cycle timeline trace is in progress.
+- Make the tenant benchmark layout-robust (stagger hot lines per tenant; start
+  the timer after every tenant's first entry) before quoting an end-to-end ratio.
