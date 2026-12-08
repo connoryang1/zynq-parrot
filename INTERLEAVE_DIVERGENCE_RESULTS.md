@@ -58,21 +58,30 @@ latency is short and vanishes at 320 cycles, where 8 workers and 10
 outstanding-request slots bound both schedules. Long-latency gains need more
 contexts or request slots, not only a cheaper switch.
 
-Isolated tenants (8 tenants, 6 requests × 8 nodes each), cycles:
+Isolated tenants (8 tenants, 6 requests × 8 nodes each), cycles. TLB reach
+covers every tenant: `BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16
+BP_DTLB_ELS_2M=16`:
 
 | Schedule | Cycles | vs hardware |
 |---|---|---|
-| Hardware contexts | 106,749 | — |
-| Software switch per miss (minimal M-mode) | 150,361 | 1.41x |
-| Run to completion | 152,187 | 1.43x |
+| Hardware contexts | 93,796 | — |
+| Software switch per miss (minimal M-mode) | 127,861 | 1.36x |
+| Run to completion | 129,676 | 1.38x |
 
 A software switch per miss gains nothing over not overlapping at all; only
-hardware contexts overlap misses across address spaces. The overlap is still
-far from the single-address-space case because a hardware switch between
-different ASIDs costs ~224 cycles versus ~64 within one address space
-(switch-only diagnostics, same 384 hand-offs). Closing that gap is an RTL
-target (leading hypothesis: the first fetch after a cross-ASID switch looks up
-the ITLB with a stale ASID and refills through the back end).
+hardware contexts overlap misses across address spaces.
+
+Cross-address-space switch cost. The first tenant runs (106,749 / 150,361 /
+152,187 cycles) left the 2M data TLB at its default of 2 entries. The shared
+scheduler megapage needs one entry per tenant (BlackParrot has no global
+pages), so 8 tenants thrashed it and nearly every cross-ASID hand-off took a
+page walk: the switch-only control cost ~224 cycles per hand-off. With 16
+entries it costs ~149 (57,125 cycles / 384 hand-offs) against ~64 when every
+context shares one address space (24,632). Trace instrumentation
+(`BP_TENANT_TRACE`) shows the remainder is neither TLB nor cache: zero ITLB
+misses in both modes and only 14 more I-cache misses (18 vs 4) over the run.
+Note the same-address-space control is also optimistic: all its contexts share
+one stack.
 
 ## Physical board (PYNQ-Z2, +160-cycle HP0 response delay)
 
@@ -125,4 +134,5 @@ at ~95% LUTs); the accepted route uses the replay endpoint's
   reach for the tenants (`BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16`);
   BlackParrot has no global-page support, so shared code costs one ITLB entry
   per tenant.
-- The cross-ASID switch penalty needs a traced root cause and RTL fix.
+- The remaining ~85-cycle cross-ASID switch gap is in the switch control path
+  (no TLB or cache misses); a cycle timeline trace is in progress.
