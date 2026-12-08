@@ -44,6 +44,7 @@
 #define TENANT_DATA_VA(t)  (TENANT_VA + (uint64_t)(t) * TENANT_DATA_STRIDE)
 #define TENANT_SP_OF(t)    (TENANT_SP - (uint64_t)(t) * TENANT_SP_STRIDE)
 #define SHARED_START_SLOT  3
+#define SHARED_PRE_ROUNDS_SLOT 4
 #define PTE_FLAGS_RX  (PTE_V | PTE_R | PTE_X | PTE_U | PTE_A)
 #define PTE_FLAGS_RW  (PTE_V | PTE_R | PTE_W | PTE_U | PTE_A | PTE_D)
 #define SATP_SV39   (UINT64_C(8) << 60)
@@ -79,6 +80,7 @@ static unsigned tenant_done_mask;
 static unsigned tenants;
 unsigned mode;
 static uint64_t start_cycle, end_cycle;
+static uint64_t pre_rounds = 1;
 uint64_t monitor_stack[512] __attribute__((aligned(64)));
 static volatile uint64_t unexpected_mcause, unexpected_mepc;
 
@@ -116,7 +118,9 @@ tenant_main(uint64_t self, uint64_t run_mode, uint64_t count)
      * first entry (cold context state in its ASID) is excluded, as the
      * software modes' warm-up already excludes theirs. Tenant 0 resumes last
      * and stamps the start of the measured region. */
-    __asm__ volatile("csrw 0x800, %0" : : "r"(next) : "memory");
+    const uint64_t pre_rounds = shared[SHARED_PRE_ROUNDS_SLOT];
+    for (uint64_t i = 0; i < pre_rounds; ++i)
+      __asm__ volatile("csrw 0x800, %0" : : "r"(next) : "memory");
     if (self == 0) {
       uint64_t now;
       __asm__ volatile("csrr %0, 0xcc0" : "=r"(now) : : "memory");
@@ -214,6 +218,7 @@ static void __attribute__((noreturn, used, noinline)) machine_finish(void)
   bp_print_string(" queries_per_tenant="); bp_hprint_uint64(TENANT_QUERIES);
   bp_print_string(" chain="); bp_hprint_uint64(TENANT_CHAIN_LENGTH);
   if (shared_page[SHARED_START_SLOT] != 0) start_cycle = shared_page[SHARED_START_SLOT];
+  bp_print_string(" pre_rounds="); bp_hprint_uint64(pre_rounds);
   bp_print_string(" cycles="); bp_hprint_uint64(end_cycle - start_cycle);
   bp_print_string(" checksum="); bp_hprint_uint64(total_checksum);
   bp_print_string("\n");
@@ -371,6 +376,11 @@ int main(void)
   uint64_t config = benchmark_config;
   mode = config & 0xff;
   tenants = (config >> 8) & 0xff;
+  /* Untimed hardware pre-rounds before the timer starts (default 1). Each
+   * context's first resume after its boot round still pays a one-time cold
+   * cost; a second round excludes it to measure the steady state. */
+  pre_rounds = (config >> 16) & 0xff;
+  if (pre_rounds == 0) pre_rounds = 1;
   if (mode >= MODE_COUNT || tenants < 2 || tenants > TENANTS) {
     bp_print_string("[BSG-FAIL] tenant probe config invalid\n");
     bp_finish(1);
@@ -390,6 +400,7 @@ int main(void)
   build_page_tables();
   shared_page[0] = 0;
   shared_page[SHARED_START_SLOT] = 0;
+  shared_page[SHARED_PRE_ROUNDS_SLOT] = pre_rounds;
   __asm__ volatile("csrw medeleg, zero\ncsrw mideleg, zero\nfence rw, rw\nsfence.vma" ::: "memory");
   __asm__ volatile("csrw mtvec, %0" : : "r"((uint64_t)trap_entry) : "memory");
   for (unsigned t = 0; t < tenants; ++t) start_tenant_state(t);

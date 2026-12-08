@@ -225,11 +225,12 @@ run-mt_dependent_stream_benchmark: RUN_INPUT_ADDR = $(shell $(NM) -n $(ZP_RISCV_
 run-mt_dependent_stream_benchmark: check-dependent-topology check-dependent-config
 TENANT_MODE ?= 0
 TENANT_COUNT ?= 8
+TENANT_PRE_ROUNDS ?= 0
 $(ZP_RISCV_DIR)/bp-tests/mt_tenant_probe_benchmark.riscv: $(TOP)/software/include/bp_prefetch.h $(TOP)/testing/tenant_probe_data.h
 $(ZP_RISCV_DIR)/bp-tests/mt_tenant_probe_benchmark.riscv: OPT_LEVEL := -O2
 $(ZP_RISCV_DIR)/bp-tests/mt_tenant_probe_benchmark.riscv: CFLAGS += -Wl,--section-start=.tenantshared=0x80200000 -Wl,--section-start=.tenant0=0x80400000 -Wl,--section-start=.tenant1=0x80401040 -Wl,--section-start=.tenant2=0x80402080 -Wl,--section-start=.tenant3=0x804030c0 -Wl,--section-start=.tenant4=0x80404100 -Wl,--section-start=.tenant5=0x80405140 -Wl,--section-start=.tenant6=0x80406180 -Wl,--section-start=.tenant7=0x804071c0
 run-mt_tenant_probe_benchmark: override SIM_DEFINES += BP_DCACHE_PREFETCH_ELS=$(PREFETCH_ELS) BP_PREFETCH_AXI_BYPASS
-run-mt_tenant_probe_benchmark: RUN_INPUT := $(shell echo $$(( $(TENANT_MODE) | ($(TENANT_COUNT) << 8) )))
+run-mt_tenant_probe_benchmark: RUN_INPUT := $(shell echo $$(( $(TENANT_MODE) | ($(TENANT_COUNT) << 8) | ($(TENANT_PRE_ROUNDS) << 16) )))
 run-mt_tenant_probe_benchmark: RUN_INPUT_ADDR = $(shell $(NM) -n $(ZP_RISCV_DIR)/bp-tests/mt_tenant_probe_benchmark.riscv 2>/dev/null | awk '$$3 == "benchmark_config" { print "0x" $$1; exit }')
 CHAIN_MODE ?= 2
 CHAIN_WORKERS ?= 8
