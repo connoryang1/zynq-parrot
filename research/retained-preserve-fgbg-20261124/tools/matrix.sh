@@ -28,6 +28,7 @@ run_cell() { # $1 cell
     h-t*-m*) src=$T/replay_hybrid_benchmark.c; t=${c#h-t}; args="-DTRIG=${t%%-*} -DMODES=${c##*-m}" ;;
     pp-m*) src=$T/replay_pingpong_benchmark.c; args="-DMODES=${c##*-m}" ;;
     x-*) src=$T/${c#x-}.c; args="" ;;  # any testing/rtl program, e.g. x-replay_latency
+    m-*) src=$T/../${c#m-}.c; args="-I$T/.." ;;  # a testing/ program (mt_* context-switch tests)
     *) echo "bad cell $c"; return 1 ;;
   esac
   SRC=$src bash run_native_src.sh $prefix-$c $DELAY 256 $args -DROUNDS=4 -DWARMUP=1 ${XCFLAGS:-} > $prefix-$c.out 2>&1
