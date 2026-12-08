@@ -739,6 +739,14 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Meaning:** a protected binding is no longer a single scheduling-interval lease: it survives arbitrary scheduling and serves several clients, while every authority change still revokes synchronously. Budget expiry itself is accepted in full-core simulation (`mt_protected_rpc_budget_recovery_test`); physical expiry injection remains to be run.
 - **Evidence:** `sel4/results/sel4-rpc-retarget-budget-fpga.log`.
 
+### RL-075 — Hardware call-budget expiry recovers on the physical board
+
+- **Status:** accepted physical PYNQ-Z2 pass
+- **Scope:** RETARGET+budget bitstream of RL-074 (bit `8bced87b…`), bare-metal tests built for 2 threads / 4 contexts.
+- **Claim:** `mt_protected_rpc_budget_recovery_test` (fault case 4: the server spins forever) is unwound by the hardware budget with cause 10 (`BP_RPC_FAULT_CAUSE_BUDGET`), and the caller resumes exactly once (CORE PASS, BSG PASS). The synchronous fault-recovery and RETARGET bare-metal tests also pass on the same image; warm protected call 60 cycles (direct 31).
+- **Meaning:** a server that never returns cannot hold a caller hostage: the bound on a protected call is enforced in hardware, without kernel involvement, on the routed design.
+- **Evidence:** `sel4/results/bare-rpc-{budget_recovery,fault_recovery,retarget}-fpga.log`.
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration
