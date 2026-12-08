@@ -58,18 +58,39 @@ latency is short and vanishes at 320 cycles, where 8 workers and 10
 outstanding-request slots bound both schedules. Long-latency gains need more
 contexts or request slots, not only a cheaper switch.
 
-Isolated tenants (8 tenants, 6 requests × 8 nodes each), cycles. TLB reach
-covers every tenant: `BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16
-BP_DTLB_ELS_2M=16`:
+Isolated tenants (8 tenants, 6 requests each), cycles. TLB reach covers
+every tenant: `BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16
+BP_DTLB_ELS_2M=16`. Each tenant's hot lines are staggered across D-cache sets
+(data +64 B, stack -32 B per tenant). The software schedules are timed after a
+warm-up that enters every tenant once. Hardware contexts are timed after 1
+("cold") or 2-3 ("warm") untimed rounds through every context:
 
-| Schedule | Cycles | vs hardware |
-|---|---|---|
-| Hardware contexts | 93,796 | — |
-| Software switch per miss (minimal M-mode) | 127,861 | 1.36x |
-| Run to completion | 129,676 | 1.38x |
+| Schedule | Chain 8 | vs HW cold / warm | Chain 4 | vs HW cold / warm |
+|---|---|---|---|---|
+| Hardware contexts, cold (1 pre-round) | 69,350 | — | 67,369 | — |
+| Hardware contexts, warm (2 / 3 pre-rounds) | 50,420 / 53,677 | — | 45,133 (2) | — |
+| Software switch per miss (minimal M-mode) | 127,548 | 1.84x / 2.38-2.53x | 85,910 | 1.28x / 1.90x |
+| Run to completion | 128,992 | 1.86x / 2.40-2.56x | 86,956 | 1.29x / 1.93x |
 
 A software switch per miss gains nothing over not overlapping at all; only
-hardware contexts overlap misses across address spaces.
+hardware contexts overlap misses across address spaces. The result holds at
+both chain lengths. The software rows barely moved when the layout was
+staggered (127,861 -> 127,548), while hardware contexts gained 26% (93,796 ->
+69,350): the unstaggered layout penalized the schedule that keeps eight
+tenants' lines live at once. The minimal M-mode switch is a lower bound on a
+real kernel's switch; under seL4 a switch per miss costs a kernel round trip
+(thousands of cycles on this core, see the seL4 RPC results), so real software
+isolation is further behind.
+
+Cold-start cost. A timeline trace with one pre-round shows the pre-round
+hand-offs themselves are fast (~80 cycles), but each context's first resume
+in the timed region pays ~3,250 cycles once (an I-cache miss of ~1,240 cycles,
+then a ~2,000-cycle stall over three instructions). Later hand-offs cost ~11
+cycles. A second pre-round removes most of this; a third does not improve
+further (run-to-run spread ~3k cycles). The switch-only control after 2-3
+pre-rounds is 12,169-17,586 cycles regardless of hand-off count (192 or 384),
+i.e. ~10k of fixed cost remains in every hardware row, which makes the warm
+ratios conservative too.
 
 Cross-address-space switch cost. The first tenant runs (106,749 / 150,361 /
 152,187 cycles) left the 2M data TLB at its default of 2 entries. The shared
@@ -91,15 +112,11 @@ The entire switch-only gap is one-time: the first entry into each of tenants
 **Hardware contexts switch between isolated address spaces at no steady-state
 penalty.**
 
-Caveat — layout sensitivity. Every tenant page holds its hot fields (heads,
-targets, results, stack) at the same page offset, and the L1 D-cache way is
-exactly 4 KiB (64 sets x 64 B, 8-way), so all tenants compete for the same few
-sets. Rerunning with chain length 4 (which moves the hot fields) gives
-inconsistent totals (software switch 315,042 vs 127,861 at length 8; switch-only
-unchanged at ~58k with half the hand-offs), i.e. set conflicts and one-time
-costs, not per-node work, dominate these totals. The 1.36x end-to-end tenant
-ratio is therefore provisional until the benchmark staggers each tenant's hot
-lines across sets (or measures a timed region after every tenant has run once).
+Layout sensitivity (resolved). Before staggering, every tenant's hot fields
+sat at the same page offset; since one L1 D-cache way is exactly 4 KiB, all
+tenants shared the same sets, and chain length 4 gave inconsistent totals
+(software switch 315,042). The staggered layout above gives consistent results
+at both chain lengths.
 
 ## Physical board (PYNQ-Z2, +160-cycle HP0 response delay)
 
@@ -152,5 +169,6 @@ at ~95% LUTs); the accepted route uses the replay endpoint's
   reach for the tenants (`BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16`);
   BlackParrot has no global-page support, so shared code costs one ITLB entry
   per tenant.
-- Make the tenant benchmark layout-robust (stagger hot lines per tenant; start
-  the timer after every tenant's first entry) before quoting an end-to-end ratio.
+- The ~3,250-cycle first-resume cost per hardware context and the residual
+  ~10k fixed cost are not yet attributed in RTL; both count against hardware
+  contexts in every ratio above.
