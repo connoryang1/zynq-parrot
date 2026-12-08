@@ -90,7 +90,10 @@ endif
 # ten-entry fit experiments.
 ifneq ($(filter $(CFG),e_bp_unicore_zynqparrot_prefetch5_cfg e_bp_unicore_zynqparrot_prefetch10_cfg),)
 SYNTH_STRATEGY ?= Flow_AreaOptimized_high
-IMPL_STRATEGY ?= Area_Explore
+# The +160-cycle HP0 delay variant missed timing twice under Area_Explore
+# in the back-end aux-pipe retiming chain (placement variance at ~95% LUTs);
+# use the same timing-focused implementation as the replay endpoint.
+IMPL_STRATEGY ?= Performance_ExplorePostRoutePhysOpt
 endif
 
 include $(COSIM_MK_DIR)/Makefile.master
