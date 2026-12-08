@@ -74,12 +74,55 @@ different ASIDs costs ~224 cycles versus ~64 within one address space
 target (leading hypothesis: the first fetch after a cross-ASID switch looks up
 the ITLB with a stale ASID and refills through the back end).
 
+## Physical board (PYNQ-Z2, +160-cycle HP0 response delay)
+
+Route: top `fpga/nano-delay160` `2d5f5b3fc` (exact Nano top `65f30750` plus a
+static 160-cycle HP0 read/write-response delay) with BlackParrot `6c79a4210`,
+`e_bp_unicore_zynqparrot_prefetch5_cfg` (2 resident banks, 10 logical
+contexts, 5 detached-prefetch slots), job `20261208T065124Z-2d5f5b3fc`,
+WNS +1.304 ns, bit SHA-256 `6084cbe8…`. Every image reports `CORE PASS` and
+`BSG PASS`; checksums match across schedules. Raw rows:
+`results/board-nano-delay160.csv`.
+
+Nano lookup, N=5 (11 useful nodes per lookup), cycles:
+
+| Schedule | Native board latency | +160 cycles |
+|---|---|---|
+| Serial demand | 3,830 | 21,059 |
+| Serial prefetch | 2,169 | 10,973 |
+| Fixed batch | 1,035 | 2,791 |
+| Hardware contexts | 1,720 | **2,360** |
+| Direct C++20 coroutine | 3,270 | 3,278 |
+| Switch-only control | 751 | 751 |
+
+At native board latency the explicit batch beats hardware contexts by 1.66x;
+in the +160-cycle regime (the latency class of a far-memory or CXL-attached
+tier) the order reverses and hardware contexts are fastest: 1.18x over batch,
+1.39x over the direct coroutine, 4.65x over serial prefetch and 8.9x over
+serial demand. The unchanged switch-only control confirms the delay affects
+only memory responses.
+
+Divergent chain probes, 5 workers (capacity of this route's 5 prefetch
+slots), cycles (ratio to hardware contexts):
+
+| CV | Hardware contexts | AMAC | Group batch | C++20 coroutines |
+|---|---|---|---|---|
+| 0.5 | 16,774 | 18,099 (1.08x) | 27,455 (1.64x) | 28,108 (1.68x) |
+| 1.5 | 20,647 | 22,043 (1.07x) | 40,568 (1.96x) | 31,476 (1.52x) |
+
+The board reproduces the simulator ordering: hardware contexts lead every
+software schedule; lockstep batching degrades with divergence; AMAC is the
+closest competitor. The two route attempts before this one missed timing in
+the back-end aux-pipe retiming chain under `Area_Explore` (placement variance
+at ~95% LUTs); the accepted route uses the replay endpoint's
+`Performance_ExplorePostRoutePhysOpt` implementation flow.
+
 ## Limits and next steps
 
-- Simulator results only. The board run in the same latency regime uses
-  `fpga/nano-delay160` (exact Nano top plus a static +160-cycle HP0 response
-  delay); the route is queued on bp1.
-- The tenant experiment needs ASID width ≥ 4 and TLB reach for the tenants
-  (`BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16`); BlackParrot has no
-  global-page support, so shared code costs one ITLB entry per tenant.
+- The board route has five prefetch slots, so board rows use 5 workers; the
+  simulator rows use 8 workers and queue depth 10.
+- The tenant experiment is simulator-only: it needs ASID width >= 4 and TLB
+  reach for the tenants (`BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16`);
+  BlackParrot has no global-page support, so shared code costs one ITLB entry
+  per tenant.
 - The cross-ASID switch penalty needs a traced root cause and RTL fix.
