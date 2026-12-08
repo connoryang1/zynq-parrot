@@ -367,7 +367,7 @@ static void build_page_tables(void)
     roots[t][3] = pte_for((uint64_t)tenant_mid[t], PTE_V);
     tenant_mid[t][0] = pte_for((uint64_t)tenant_leaf[t], PTE_V);
     tenant_leaf[t][0] = pte_for((uint64_t)tenant_pa[t] & ~UINT64_C(0xfff), PTE_FLAGS_RW);
-    tenant_satp[t] = SATP_SV39 | ((uint64_t)(t + 1) << 44) | ((uint64_t)roots[t] >> 12);
+    tenant_satp[t] = SATP_SV39 | ((uint64_t)t << 44) | ((uint64_t)roots[t] >> 12);
   }
 }
 

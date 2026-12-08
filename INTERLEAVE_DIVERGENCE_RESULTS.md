@@ -161,14 +161,30 @@ the back-end aux-pipe retiming chain under `Area_Explore` (placement variance
 at ~95% LUTs); the accepted route uses the replay endpoint's
 `Performance_ExplorePostRoutePhysOpt` implementation flow.
 
+Isolated tenants on the board, 2 tenants (the route's 1-bit ASID and
+two-entry 2M TLBs allow two), 6 requests × 8 nodes each, 2 untimed hardware
+pre-rounds, ASIDs 0 and 1, cycles. All images `BSG PASS` with matching
+checksums; logs `logs/board-tenant2-r1`:
+
+| Schedule | Cycles | vs hardware |
+|---|---|---|
+| Hardware contexts | 10,592 | — |
+| Run to completion | 20,044 | 1.89x |
+| Software switch per miss (minimal M-mode) | 22,961 | 2.17x |
+| Switch-only control, cross-ASID / same AS | 3,182 / 1,222 | — |
+
+With two tenants the overlap is capped at 2x; hardware contexts reach 1.89x
+over run to completion, while a software switch per miss is slower than not
+overlapping at all, as in simulation.
+
 ## Limits and next steps
 
 - The board route has five prefetch slots, so board rows use 5 workers; the
   simulator rows use 8 workers and queue depth 10.
-- The tenant experiment is simulator-only: it needs ASID width >= 4 and TLB
-  reach for the tenants (`BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16`);
-  BlackParrot has no global-page support, so shared code costs one ITLB entry
-  per tenant.
+- The 8-tenant experiment is simulator-only: it needs ASID width >= 4 and TLB
+  reach for the tenants (`BP_ASID_WIDTH=4 BP_DTLB_ELS_4K=16 BP_ITLB_ELS_2M=16
+  BP_DTLB_ELS_2M=16`); the board route supports 2 tenants. BlackParrot has no
+  global-page support, so shared code costs one ITLB entry per tenant.
 - The ~3,250-cycle first-resume cost per hardware context and the residual
   ~10k fixed cost are not yet attributed in RTL; both count against hardware
   contexts in every ratio above.
