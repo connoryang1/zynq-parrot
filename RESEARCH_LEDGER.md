@@ -717,6 +717,10 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Artifacts:** `software/results/persistent/` retains all 432 reports, per-request/whole-lifetime cycles, phases, four raw physical transcripts and controls/recovery, source/toolchain/image hashes, independent checks and standalone figures. Durable exact target/native binaries, firmware and NBFs remain in `logs/protected-library-persistent-20261120/`. The old fresh-worker archive and its complete evidence hashes remain unchanged.
 - **Semantics/limits:** one owner, sequential bounded requests, no concurrency/blocking/nesting/cross-domain callbacks; identical address-space isolation and buffer policies for each reuse comparison. The private zlib arena should plateau after first decode; check allocation usage and exact call counts, and retain every report rather than timing a bare repeated gate.
 
+### BP-RPC-003 follow-up — Cost recovered relative to direct execution
+
+Across the four accepted eight-request board rotations, hardware recovers a median 20.03%/23.91% of the fastest measured IPC premium over direct at 256 KiB/1 MiB. At 64 KiB the median is negative and the range crosses zero. A new native Linux call-density sweep passes 864 complete reports and shows substantial batching sensitivity for the socket worker. Host timings answer a separate question about buffer choice. [Method, measurements and limits](software/results/call-density/README.md)
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration

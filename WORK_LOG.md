@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **Library call granularity — 2026-12-08:** six counterbalanced host trials passed 864 verified log reports. Reanalysis of the separate accepted FPGA rotations finds hardware recovers about 24% of the 1 MiB IPC premium over direct, with a mixed 64 KiB result. See [call-density measurements](software/results/call-density/README.md).
+
 - **Persistent comparison accepted — 2026-11-20:** all 96 lifetimes and 432 complete requests pass, including 24,348 hardware and 26,016 IPC calls; eight-request hardware savings are median 3.79%/4.42% for 256 KiB/1 MiB, while a 64 KiB order regresses 8.49% and reuse saves about 28% for both transports at 1 MiB. `software/results/persistent/` retains totals, reports, hashes and figures; every session recovered and passed its final control before release, with the earlier fresh-worker evidence preserved.
 - **Carrier lifecycle policy clarified — 2026-11-20:** independent static review identifies the test carrier's later-use full 4 MiB pool-reset path, including chunking, preemption checks and a fence, while the first caller skips that reset. Its exact contribution to the observed first-caller timing delta remains uninstrumented; no kernel or benchmark change was made to remove it.
 - **Persistent application pilot passed physically — 2026-11-20:** the first same-image one/eight-request matrix passes all 24 sequences and 108 reports on the accepted FPGA image, with exact routes and constant private allocation. The queued runner waited without board interaction and held the exclusive reservation through recovery/final control; three rotations remained, so no final gain was accepted at this milestone.

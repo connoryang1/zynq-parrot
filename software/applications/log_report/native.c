@@ -29,13 +29,32 @@ static int direct(void *cookie,const prpc_call *request,prpc_result *result)
 }
 int main(int argc,char **argv)
 {
-    assert(argc==3||argc==4);
-    unsigned requests=argc==4&&!strcmp(argv[3],"8")?LOG_REPORT_REPEATS:1;
+    assert(argc==3||argc==4||argc==6);
+    unsigned requests=argc>=4&&!strcmp(argv[3],"8")?LOG_REPORT_REPEATS:1;
     assert(argc==3||!strcmp(argv[3],"1")||!strcmp(argv[3],"8"));
+    /* A matched profile selects one path per invocation for counterbalanced trials. */
+    size_t input_chunk = 0, output_chunk = 0;
+    unsigned selected_mode = 0;
+    if (argc == 6) {
+        assert(!strcmp(argv[4], "direct") || !strcmp(argv[4], "process"));
+        selected_mode = !strcmp(argv[4], "process");
+        if (!strcmp(argv[5], "fine")) {
+            input_chunk = 256;
+            output_chunk = 512;
+        } else if (!strcmp(argv[5], "narrow")) {
+            input_chunk = 1024;
+            output_chunk = 2048;
+        } else {
+            assert(!strcmp(argv[5], "wide"));
+            input_chunk = 8192;
+            output_chunk = 32768;
+        }
+    }
     void *object=dlopen(argv[2],RTLD_NOW|RTLD_LOCAL);assert(object);
     const prpc_plugin *plugin=dlsym(object,"prpc_plugin_v1");assert(plugin);
     const char *names[]={"function-narrow","process-narrow","process-wide"};
     for(size_t i=0;i<log_fixture_count;i++)for(unsigned mode=0;mode<3;mode++){
+        if (argc == 6 && mode != selected_mode) continue;
         char reports[LOG_REPORT_REPEATS][LOG_REPORT_TEXT_MAX];
         uint64_t request_cycles[LOG_REPORT_REPEATS],request_calls[LOG_REPORT_REPEATS];
         uint64_t arena_used[LOG_REPORT_REPEATS],calls=0;
@@ -54,8 +73,8 @@ int main(int argc,char **argv)
         uint64_t initialized=now();
         for(unsigned request=0;request<requests;request++){
             uint64_t request_started=now();
-            assert(!log_report_run(&client,&log_fixtures[i],mode==2?8192:1024,
-                mode==2?32768:2048,&workspace,reports[request],sizeof(reports[request])));
+            assert(!log_report_run(&client,&log_fixtures[i],input_chunk ? input_chunk : (mode==2?8192:1024),
+                output_chunk ? output_chunk : (mode==2?32768:2048),&workspace,reports[request],sizeof(reports[request])));
             assert(!strcmp(reports[request],log_fixtures[i].expected));
             request_calls[request]=workspace.calls;arena_used[request]=workspace.persistent_used;
             request_cycles[request]=now()-request_started;calls+=workspace.calls;
@@ -67,7 +86,7 @@ int main(int argc,char **argv)
         printf("PRPC_APP_NATIVE case=%s path=%s raw=%zu compressed=%zu calls=%" PRIu64
             " requests=%u verified=%u"
             " startup_ns=%" PRIu64 " run_ns=%" PRIu64 " cleanup_ns=%" PRIu64 " total_ns=%" PRIu64 "\n",
-            log_fixtures[i].name,names[mode],log_fixtures[i].original_size,log_fixtures[i].compressed_size,
+            log_fixtures[i].name,argc == 6 ? argv[4] : names[mode],log_fixtures[i].original_size,log_fixtures[i].compressed_size,
             calls,requests,requests,initialized-begin,processed-initialized,finished-processed,finished-begin);
         printf("PRPC_APP_REPORT %s\n",reports[requests-1]);
         for(unsigned request=0;request<requests;request++){
@@ -77,5 +96,7 @@ int main(int argc,char **argv)
             printf("PRPC_APP_REQUEST_REPORT index=%u %s\n",request,reports[request]);
         }
     }
-    dlclose(object);puts("PASS complete access-log reports: direct, process narrow and process wide");
+    dlclose(object);
+    if (argc == 6) puts("PASS matched access-log reports");
+    else puts("PASS complete access-log reports: direct, process narrow and process wide");
 }
