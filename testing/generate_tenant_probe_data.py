@@ -34,7 +34,7 @@ def main():
            "  uint64_t targets[TENANT_QUERIES];",
            "  uint64_t results[2 * TENANT_QUERIES];",
            "} tenant_region_data;",
-           "_Static_assert(sizeof(tenant_region_data) <= 3584, \"tenant data, results and stack share one 4 KiB page\");"]
+           "_Static_assert(sizeof(tenant_region_data) + 7 * 64 <= 0xf10 - 0x40, \"staggered tenant data stays below the lowest stack\");"]
     for t in range(TENANTS):
         total = QUERIES_PER_TENANT * CHAIN_LENGTH
         slots = list(range(total))
@@ -55,7 +55,7 @@ def main():
             heads.append(chain[0])
             targets.append(keys[chain[-1]])
         out.append(f"tenant_region_data tenant_data_{t}")
-        out.append(f"  __attribute__((aligned(4096), section(\".tenant{t}\"), used)) = {{")
+        out.append(f"  __attribute__((aligned(64), section(\".tenant{t}\"), used)) = {{")
         out.append("  {")
         for k, n in zip(keys, nexts):
             out.append(f"    {{0x{k:016x}ULL, 0x{n:08x}ULL, {{0}}}},")

@@ -11,9 +11,9 @@ typedef struct {
   uint64_t targets[TENANT_QUERIES];
   uint64_t results[2 * TENANT_QUERIES];
 } tenant_region_data;
-_Static_assert(sizeof(tenant_region_data) <= 3584, "tenant data, results and stack share one 4 KiB page");
+_Static_assert(sizeof(tenant_region_data) + 7 * 64 <= 0xf10 - 0x40, "staggered tenant data stays below the lowest stack");
 tenant_region_data tenant_data_0
-  __attribute__((aligned(4096), section(".tenant0"), used)) = {
+  __attribute__((aligned(64), section(".tenant0"), used)) = {
   {
     {0x6f2d037fc6adc19dULL, 0x00000023ULL, {0}},
     {0x5ca9de9ab162a607ULL, 0x0000002cULL, {0}},
@@ -69,7 +69,7 @@ tenant_region_data tenant_data_0
   {0},
 };
 tenant_region_data tenant_data_1
-  __attribute__((aligned(4096), section(".tenant1"), used)) = {
+  __attribute__((aligned(64), section(".tenant1"), used)) = {
   {
     {0x3b396fce53dcc6f1ULL, 0x0000001cULL, {0}},
     {0x7e82bfd265594793ULL, 0x0000000dULL, {0}},
@@ -125,7 +125,7 @@ tenant_region_data tenant_data_1
   {0},
 };
 tenant_region_data tenant_data_2
-  __attribute__((aligned(4096), section(".tenant2"), used)) = {
+  __attribute__((aligned(64), section(".tenant2"), used)) = {
   {
     {0x65ff38e1de8b1379ULL, 0x00000025ULL, {0}},
     {0x03de8f0e8bbf1ce5ULL, 0x00000009ULL, {0}},
@@ -181,7 +181,7 @@ tenant_region_data tenant_data_2
   {0},
 };
 tenant_region_data tenant_data_3
-  __attribute__((aligned(4096), section(".tenant3"), used)) = {
+  __attribute__((aligned(64), section(".tenant3"), used)) = {
   {
     {0x3e31fb1697cda70bULL, 0x00000008ULL, {0}},
     {0x2b7ffb7852b4a1f9ULL, 0xffffffffULL, {0}},
@@ -237,7 +237,7 @@ tenant_region_data tenant_data_3
   {0},
 };
 tenant_region_data tenant_data_4
-  __attribute__((aligned(4096), section(".tenant4"), used)) = {
+  __attribute__((aligned(64), section(".tenant4"), used)) = {
   {
     {0x0b769755eb22d37dULL, 0x0000000bULL, {0}},
     {0x3add23f4cd85a287ULL, 0x0000001bULL, {0}},
@@ -293,7 +293,7 @@ tenant_region_data tenant_data_4
   {0},
 };
 tenant_region_data tenant_data_5
-  __attribute__((aligned(4096), section(".tenant5"), used)) = {
+  __attribute__((aligned(64), section(".tenant5"), used)) = {
   {
     {0x191b3f67a3ef39e9ULL, 0x0000001cULL, {0}},
     {0x2e2359b75a049b03ULL, 0x0000000cULL, {0}},
@@ -349,7 +349,7 @@ tenant_region_data tenant_data_5
   {0},
 };
 tenant_region_data tenant_data_6
-  __attribute__((aligned(4096), section(".tenant6"), used)) = {
+  __attribute__((aligned(64), section(".tenant6"), used)) = {
   {
     {0x7cd2c68b1393b851ULL, 0x00000019ULL, {0}},
     {0x119aa98bdd174cbdULL, 0x00000000ULL, {0}},
@@ -405,7 +405,7 @@ tenant_region_data tenant_data_6
   {0},
 };
 tenant_region_data tenant_data_7
-  __attribute__((aligned(4096), section(".tenant7"), used)) = {
+  __attribute__((aligned(64), section(".tenant7"), used)) = {
   {
     {0x16394285eba30439ULL, 0x00000001ULL, {0}},
     {0x75d791c79a4baeffULL, 0xffffffffULL, {0}},

@@ -35,6 +35,15 @@
 #define SHARED_VA   UINT64_C(0x80200000)
 #define TENANT_VA   UINT64_C(0xc0000000)
 #define TENANT_SP   (TENANT_VA + 0xff0)
+/* Layout staggering: every tenant page holds its hot lines at the same offset,
+ * and one L1 D-cache way is exactly 4 KiB, so identical offsets put all tenants
+ * in the same sets. Offset each tenant's data by one line and its stack by
+ * half a line so hot lines spread across sets. */
+#define TENANT_DATA_STRIDE 64
+#define TENANT_SP_STRIDE   32
+#define TENANT_DATA_VA(t)  (TENANT_VA + (uint64_t)(t) * TENANT_DATA_STRIDE)
+#define TENANT_SP_OF(t)    (TENANT_SP - (uint64_t)(t) * TENANT_SP_STRIDE)
+#define SHARED_START_SLOT  3
 #define PTE_FLAGS_RX  (PTE_V | PTE_R | PTE_X | PTE_U | PTE_A)
 #define PTE_FLAGS_RW  (PTE_V | PTE_R | PTE_W | PTE_U | PTE_A | PTE_D)
 #define SATP_SV39   (UINT64_C(8) << 60)
@@ -98,9 +107,22 @@ static inline void user_ecall(uint64_t code)
 void __attribute__((noinline, noreturn, used, aligned(64)))
 tenant_main(uint64_t self, uint64_t run_mode, uint64_t count)
 {
-  tenant_region_data *r = (tenant_region_data *)TENANT_VA;
+  tenant_region_data *r = (tenant_region_data *)TENANT_DATA_VA(self);
   volatile uint64_t *shared = (volatile uint64_t *)SHARED_VA;
   const uint64_t next = self + 1 == count ? 0 : self + 1;
+  if (run_mode == MODE_HW || run_mode == MODE_HW_SWITCH_ONLY
+      || run_mode == MODE_HW_SWITCH_ONLY_SAME_AS) {
+    /* Untimed pre-round: enter every hardware context once so its one-time
+     * first entry (cold context state in its ASID) is excluded, as the
+     * software modes' warm-up already excludes theirs. Tenant 0 resumes last
+     * and stamps the start of the measured region. */
+    __asm__ volatile("csrw 0x800, %0" : : "r"(next) : "memory");
+    if (self == 0) {
+      uint64_t now;
+      __asm__ volatile("csrr %0, 0xcc0" : "=r"(now) : : "memory");
+      shared[SHARED_START_SLOT] = now;
+    }
+  }
   if (run_mode == MODE_HW_SWITCH_ONLY || run_mode == MODE_HW_SWITCH_ONLY_SAME_AS) {
     /* Same number of cross-address-space handoffs, no memory accesses. */
     for (unsigned i = 0; i < TENANT_QUERIES * TENANT_CHAIN_LENGTH; ++i)
@@ -152,8 +174,8 @@ finished:
 void __attribute__((noinline, noreturn, used, aligned(64)))
 tenant_warm(uint64_t self, uint64_t run_mode, uint64_t count)
 {
-  (void)self; (void)run_mode; (void)count;
-  tenant_region_data *r = (tenant_region_data *)TENANT_VA;
+  (void)run_mode; (void)count;
+  tenant_region_data *r = (tenant_region_data *)TENANT_DATA_VA(self);
   volatile uint64_t *shared = (volatile uint64_t *)SHARED_VA;
   volatile uint64_t sink = 0;
   for (unsigned q = 0; q < TENANT_QUERIES; ++q)
@@ -191,6 +213,7 @@ static void __attribute__((noreturn, used, noinline)) machine_finish(void)
   bp_print_string(" tenants="); bp_hprint_uint64(tenants);
   bp_print_string(" queries_per_tenant="); bp_hprint_uint64(TENANT_QUERIES);
   bp_print_string(" chain="); bp_hprint_uint64(TENANT_CHAIN_LENGTH);
+  if (shared_page[SHARED_START_SLOT] != 0) start_cycle = shared_page[SHARED_START_SLOT];
   bp_print_string(" cycles="); bp_hprint_uint64(end_cycle - start_cycle);
   bp_print_string(" checksum="); bp_hprint_uint64(total_checksum);
   bp_print_string("\n");
@@ -211,7 +234,7 @@ static void start_tenant_state(unsigned t)
 {
   saves[t] = (save_area){0};
   saves[t].pc = (uint64_t)tenant_main;
-  saves[t].x[2] = TENANT_SP;
+  saves[t].x[2] = TENANT_SP_OF(t);
   uint64_t gp_value;
   __asm__ volatile("mv %0, gp" : "=r"(gp_value));
   saves[t].x[3] = gp_value;
@@ -247,6 +270,8 @@ save_area *__attribute__((used)) trap_c(save_area *s)
     if (current_tenant + 1 < tenants) {
       current_tenant++;
       saves[current_tenant].pc = (uint64_t)tenant_warm;
+      saves[current_tenant].x[2] = TENANT_SP_OF(current_tenant);
+      saves[current_tenant].x[10] = current_tenant;
     } else {
       /* All tenants warm: start the timed run from fresh tenant state. */
       for (unsigned t = 0; t < tenants; ++t) start_tenant_state(t);
@@ -321,7 +346,7 @@ void __attribute__((naked, aligned(64), used)) tenant_boot(void)
     "la t0, trap_entry\ncsrw mtvec, t0\n"
     "la t0, tenant_main\ncsrw mepc, t0\n"
     "csrr t0, mstatus\nli t1, 0x1800\nnot t1, t1\nand t0, t0, t1\ncsrw mstatus, t0\n"
-    "li sp, 0xc0000ff0\n"
+    "li sp, 0xc0000ff0\nslli t1, a0, 5\nsub sp, sp, t1\n"
     "la t0, mode\nlwu a1, 0(t0)\n"
     "mret\n"
     ".option pop\n");
@@ -336,7 +361,7 @@ static void build_page_tables(void)
     roots[t][2] = pte_for((uint64_t)code_mid, PTE_V);
     roots[t][3] = pte_for((uint64_t)tenant_mid[t], PTE_V);
     tenant_mid[t][0] = pte_for((uint64_t)tenant_leaf[t], PTE_V);
-    tenant_leaf[t][0] = pte_for((uint64_t)tenant_pa[t], PTE_FLAGS_RW);
+    tenant_leaf[t][0] = pte_for((uint64_t)tenant_pa[t] & ~UINT64_C(0xfff), PTE_FLAGS_RW);
     tenant_satp[t] = SATP_SV39 | ((uint64_t)(t + 1) << 44) | ((uint64_t)roots[t] >> 12);
   }
 }
@@ -364,6 +389,7 @@ int main(void)
   }
   build_page_tables();
   shared_page[0] = 0;
+  shared_page[SHARED_START_SLOT] = 0;
   __asm__ volatile("csrw medeleg, zero\ncsrw mideleg, zero\nfence rw, rw\nsfence.vma" ::: "memory");
   __asm__ volatile("csrw mtvec, %0" : : "r"((uint64_t)trap_entry) : "memory");
   for (unsigned t = 0; t < tenants; ++t) start_tenant_state(t);
