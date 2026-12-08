@@ -47,7 +47,7 @@ static const char *const sweep_path_names[SWEEP_PATHS] = {
 static unsigned sweep_failures[SWEEP_PATHS][SEL4_RPC_SWEEP_WORKLOADS];
 static const char *const sweep_names[ADAPTER_SWEEP] = {
     "null", "kv-get", "compute16", "compute64", "compute256", "compute1024",
-    "compute4096"};
+    "compute4096", "btree-get"};
 static uint64_t sweep_samples[SWEEP_PATHS][ADAPTER_SWEEP][ADAPTER_NULL_CALLS];
 static uint64_t lean_samples[ADAPTER_SWEEP][ADAPTER_NULL_CALLS];
 static unsigned lean_failures[ADAPTER_SWEEP];
@@ -58,9 +58,9 @@ static protected_rpc_message_t sweep_request(unsigned workload, size_t sample)
     if (workload == 0) {
         request.length = 1;
         request.words[0] = 41;
-    } else if (workload == 1) {
+    } else if (workload == 1 || workload == 7) {
         request.length = 2;
-        request.words[0] = SEL4_RPC_OP_KV_GET;
+        request.words[0] = workload == 1 ? SEL4_RPC_OP_KV_GET : SEL4_RPC_OP_BTREE_GET;
         request.words[1] = sel4_rpc_kv_key(sample * 37);
     } else {
         request.length = 3;

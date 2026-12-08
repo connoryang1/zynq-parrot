@@ -430,24 +430,11 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
     }
 #ifdef CONFIG_BLACKPARROT_ASID_REUSE
     /* The protected switch changes SATP without a TLB flush, so caller and
-     * server need distinct hardware ASIDs for the whole binding. Pin them. */
-#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
-    if (!bp_hw_asid_pin(caller_asid, 0)) {
-        userError("BlackParrot RPC bind: caller hardware ASID unavailable");
-        return bp_rpc_error(seL4_IllegalOperation);
-    }
-#endif
-    if (!bp_hw_asid_pin(server_asid, 1)) {
-        bp_hw_asid_unpin_all();
-        userError("BlackParrot RPC bind: server hardware ASID unavailable");
-        return bp_rpc_error(seL4_IllegalOperation);
-    }
+     * server need distinct hardware ASIDs for the whole binding: caller slot
+     * 0, server slot 1. The slots are pinned only at commit (below), after
+     * every validation, so a rejected bind never leaves a slot pinned. */
     caller_satp = satp_new(SATP_MODE, 0, addrFromPPtr(caller_root) >> seL4_PageBits).words[0];
     server_satp = satp_new(SATP_MODE, 1, addrFromPPtr(server_root) >> seL4_PageBits).words[0];
-    if (NODE_STATE(ksCurThread) == caller) {
-        /* The live SATP must match the descriptor's caller SATP exactly. */
-        write_satp(caller_satp);
-    }
 #else
     if (((caller_asid ^ server_asid) & BP_HW_ASID_MASK) == 0) {
         /* Equal implemented ASID bits would let the server hit the caller's
@@ -546,12 +533,32 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         region_ppn = caller_ppn;
     }
 
+#ifdef CONFIG_BLACKPARROT_ASID_REUSE
+#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
+    if (!bp_hw_asid_pin(caller_asid, 0)) {
+        userError("BlackParrot RPC bind: caller hardware ASID unavailable");
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+#endif
+    if (!bp_hw_asid_pin(server_asid, 1)) {
+        bp_hw_asid_unpin_all();
+        userError("BlackParrot RPC bind: server hardware ASID unavailable");
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+    if (NODE_STATE(ksCurThread) == caller) {
+        /* The live SATP must match the descriptor's caller SATP exactly. */
+        write_satp(caller_satp);
+    }
+#endif
     bp_rpc_sbi_ret_t result = bp_rpc_sbi_call(
         BP_RPC_SBI_INSTALL, (word_t)&descriptor, 0, 0);
     if (result.error != 0 || (word_t)result.value != descriptor.token) {
         userError("BlackParrot RPC bind: firmware descriptor installation failed (error %ld, value %ld, token %llu)",
                   result.error, result.value,
                   (unsigned long long)descriptor.token);
+#ifdef CONFIG_BLACKPARROT_ASID_REUSE
+        bp_hw_asid_unpin_all();
+#endif
         return bp_rpc_error(seL4_IllegalOperation);
     }
 

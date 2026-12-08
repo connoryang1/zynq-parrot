@@ -32,7 +32,9 @@
 #define SEL4_RPC_SECOND_CLIENT_MAGIC UINT64_C(0xc11e47)
 #define SEL4_RPC_OP_KV_GET UINT64_C(1)
 #define SEL4_RPC_OP_COMPUTE UINT64_C(2)
-#define SEL4_RPC_SWEEP_WORKLOADS 7u
+/* Two-word request like KV GET, served by a server-private B+tree index. */
+#define SEL4_RPC_OP_BTREE_GET UINT64_C(3)
+#define SEL4_RPC_SWEEP_WORKLOADS 8u
 #if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
 /* One untimed ordinary service operation checks expiry of a live hardware
  * lease. It is outside every benchmark loop and absent from QEMU/fault runs. */

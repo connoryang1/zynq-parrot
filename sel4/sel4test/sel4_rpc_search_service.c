@@ -53,9 +53,101 @@ uint64_t sel4_rpc_kv_key(uint64_t index)
     return (1 + index % (SEL4_RPC_KV_SLOTS / 2)) * UINT64_C(0x9e3779b97f4a7c15);
 }
 
+/* Server-private B+tree index over the same 2,048 keys: fanout 16, three
+ * levels (root of 8 separators, 8 inner nodes, 128 leaves of 16 keys and
+ * values). Leaves alone are 32 KiB, so a lookup walks real index memory. A
+ * point lookup in an isolated index is the canonical storage-engine call. */
+#define BT_FANOUT 16u
+#define BT_KEYS (SEL4_RPC_KV_SLOTS / 2)
+#define BT_LEAVES (BT_KEYS / BT_FANOUT)
+#define BT_INNER (BT_LEAVES / BT_FANOUT)
+static uint64_t bt_root[BT_INNER];
+static uint64_t bt_inner[BT_INNER][BT_FANOUT];
+static uint64_t bt_leaf_keys[BT_LEAVES][BT_FANOUT];
+static uint64_t bt_leaf_values[BT_LEAVES][BT_FANOUT];
+static int bt_ready;
+
+static void bt_sift(uint64_t *a, unsigned start, unsigned end)
+{
+    unsigned root = start;
+    while (2 * root + 1 < end) {
+        unsigned child = 2 * root + 1;
+        if (child + 1 < end && a[child] < a[child + 1]) {
+            child++;
+        }
+        if (a[root] >= a[child]) {
+            return;
+        }
+        const uint64_t t = a[root];
+        a[root] = a[child];
+        a[child] = t;
+        root = child;
+    }
+}
+
+static void bt_init(void)
+{
+    uint64_t *keys = &bt_leaf_keys[0][0];
+    for (unsigned i = 0; i < BT_KEYS; i++) {
+        keys[i] = sel4_rpc_kv_key(i);
+    }
+    for (unsigned i = BT_KEYS / 2; i-- > 0;) {
+        bt_sift(keys, i, BT_KEYS);
+    }
+    for (unsigned end = BT_KEYS; end-- > 1;) {
+        const uint64_t t = keys[0];
+        keys[0] = keys[end];
+        keys[end] = t;
+        bt_sift(keys, 0, end);
+    }
+    for (unsigned leaf = 0; leaf < BT_LEAVES; leaf++) {
+        for (unsigned i = 0; i < BT_FANOUT; i++) {
+            bt_leaf_values[leaf][i] = bt_leaf_keys[leaf][i] ^ UINT64_C(0xa5a5a5a5a5a5a5a5);
+        }
+        bt_inner[leaf / BT_FANOUT][leaf % BT_FANOUT] = bt_leaf_keys[leaf][BT_FANOUT - 1];
+    }
+    for (unsigned node = 0; node < BT_INNER; node++) {
+        bt_root[node] = bt_inner[node][BT_FANOUT - 1];
+    }
+    bt_ready = 1;
+}
+
+static protected_rpc_status_t sel4_rpc_btree_get(uint64_t key,
+                                                 protected_rpc_message_t *reply)
+{
+    if (!bt_ready) {
+        bt_init();
+    }
+    /* Each level holds the maximum key of every child; descend into the
+     * first child whose maximum is >= key. */
+    unsigned node = 0;
+    while (node + 1 < BT_INNER && bt_root[node] < key) {
+        node++;
+    }
+    unsigned leaf = 0;
+    while (leaf + 1 < BT_FANOUT && bt_inner[node][leaf] < key) {
+        leaf++;
+    }
+    const uint64_t *leaf_keys = bt_leaf_keys[node * BT_FANOUT + leaf];
+    reply->length = 2;
+    reply->words[0] = 0;
+    reply->words[1] = 0;
+    for (unsigned i = 0; i < BT_FANOUT; i++) {
+        if (leaf_keys[i] == key) {
+            reply->words[0] = 1;
+            reply->words[1] = bt_leaf_values[node * BT_FANOUT + leaf][i];
+            break;
+        }
+    }
+    return PROTECTED_RPC_OK;
+}
+
 protected_rpc_status_t sel4_rpc_kv_get(uint64_t op, uint64_t key,
                                        protected_rpc_message_t *reply)
 {
+    if (op == SEL4_RPC_OP_BTREE_GET) {
+        return sel4_rpc_btree_get(key, reply);
+    }
     if (op != SEL4_RPC_OP_KV_GET) {
         return PROTECTED_RPC_INVALID_ARGUMENT;
     }
