@@ -20,6 +20,9 @@
 #define KD_LINES 32      /* per-task kernel data (2 KiB) */
 #define EV_KIB 160        /* > L1 D (128 KiB in this model) and L2 */
 #define EVC_KIB 40
+#ifndef TC_MIDTRAP
+#define TC_MIDTRAP 0
+#endif
 #define NR_WAKE 1
 #define NR_WAIT 2
 
@@ -64,7 +67,14 @@ static void __attribute__((noinline)) uthread(long t) {
   uint64_t x = 0;
   for (;;) {
     uint64_t c0; __asm__ volatile("csrr %0, 0xc00" : "=r"(c0));
-    for (unsigned i = 0; i < UD_LINES; ++i) ud[t][i * 8] += 1;
+    for (unsigned i = 0; i < UD_LINES; ++i) {
+      ud[t][i * 8] += 1;
+#if TC_MIDTRAP
+      /* A non-ecall trap in the middle of the work, returned to the same
+       * task (like a Linux timer interrupt that does not preempt). */
+      if (i == UD_LINES / 2) __asm__ volatile(".word 0" ::: "memory");
+#endif
+    }
     uint64_t c1; __asm__ volatile("csrr %0, 0xc00" : "=r"(c1) : "r"(ud[t][(UD_LINES - 1) * 8]));
     uw[t][round] = c1 - c0;
     if (thrash) {
@@ -139,6 +149,7 @@ static void finish(void) {
 
 struct task *s_handle(struct task *cur) {
   uint64_t cause = CSRR(scause);
+  if (TC_MIDTRAP && cause == 2) { cur->sepc += 4; return cur; }
   if (cause != 8) { kv("TRAPCTX bad scause=", cause); kv("sepc=", CSRR(sepc)); bp_print_string("\n[BSG-FAIL] hwrec_trapctx\n"); bp_finish(1); }
   struct task *other = &tasks[cur == &tasks[0]];
   uint64_t nr = cur->regs[17], t0 = cycles();
@@ -172,7 +183,7 @@ static void s_main(void) {
 }
 int main(void) {
   leave_debug();
-  CSRW(medeleg, 1 << 8);                    /* U-mode ecall -> S */
+  CSRW(medeleg, (1 << 8) | (TC_MIDTRAP ? 1 << 2 : 0));                    /* U-mode ecall -> S */
   CSRW(mcounteren, 7); CSRW(scounteren, 7); /* U-mode rdcycle */
   CSRW(satp, 0);
   CSRW(mepc, s_main);
