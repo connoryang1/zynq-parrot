@@ -70,6 +70,7 @@ CORRECTNESS_TESTS := \
     mt_protected_rpc_v2_hardware_test \
     mt_protected_rpc_retarget_test \
     mt_protected_rpc_alias_test \
+    mt_satp_asid_itlb_tag_test \
     mt_protected_rpc_budget_recovery_test \
     mt_protected_rpc_thread_resume_test \
     mt_protected_rpc_thread_resume_instruction_fault_test \
