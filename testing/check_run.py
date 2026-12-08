@@ -37,6 +37,7 @@ TEST_MARKERS = {
     "mt_protected_rpc_hardware_test": "[BSG-PASS] atomic protected RPC capability, fixed entry and return",
     "mt_protected_rpc_v2_hardware_test": "[BSG-PASS] atomic protected RPC capability, fixed entry and return",
     "mt_protected_rpc_retarget_test": "[BSG-PASS] atomic protected RPC capability, fixed entry and return",
+    "mt_protected_rpc_alias_test": "[BSG-PASS] protected RPC translation tags isolate same-VA code",
     "mt_protected_rpc_budget_recovery_test": "[BSG-PASS] protected RPC synchronous fault completion",
     "mt_protected_rpc_thread_resume_test": "[BSG-PASS] protected RPC resident thread resume, retained state and lifecycle",
     "mt_protected_rpc_thread_resume_instruction_fault_test": "[BSG-PASS] protected RPC resumed instruction fault at page boundary",
