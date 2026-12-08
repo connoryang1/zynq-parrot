@@ -42,5 +42,5 @@ rm -f $run/prog.mem $run/prog.nbf
 ( cd $run && make prog.nbf "${opts[@]}" ZP_RISCV_DIR=$MODEL/program ) > "$OUT/nbf.log" 2>&1
 cp $run/prog.nbf $OUT/prog.nbf
 flock -u 9
-( cd $OUT && timeout ${SIM_TIMEOUT:-7200} $run/obj_dir/Vbsg_nonsynth_zynq_testbench +c_args=$OUT/prog.nbf ) > "$OUT/run.log" 2>&1 || true
+( cd $OUT && timeout ${SIM_TIMEOUT:-7200} $run/obj_dir/Vbsg_nonsynth_zynq_testbench +c_args=$OUT/prog.nbf ${SIM_PLUSARGS:-} ) > "$OUT/run.log" 2>&1 || true
 grep -aE "FGBG|REPLAY|HYBRID|BSG-PASS|BSG-FAIL|CORE PASS|CORE FAIL" "$OUT/run.log" | head -20

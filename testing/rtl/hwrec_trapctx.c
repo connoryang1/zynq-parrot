@@ -12,7 +12,18 @@
 #include <stdint.h>
 #include "bp_utils.h"
 
+#ifndef TC_REMAP
+#define TC_REMAP 0
+#endif
+/* TC_REMAP=1: thread A moves to a fresh buffer at round TC_REMAP_AT, and the
+ * kernel issues an address-specific sfence.vma for it (as Linux does when a
+ * page fault installs the new page), so A's learned slot is stale. */
+#define TC_REMAP_AT 9
+#if TC_REMAP
+#define TC_ROUNDS 24
+#else
 #define TC_ROUNDS 16        /* thrashed rounds; the first TC_COLD are pre-learning */
+#endif
 #define TC_COLD 2
 #define TC_LEARNED 5        /* last TC_LEARNED thrashed rounds */
 #define TC_WARM 4           /* then unthrashed rounds */
@@ -41,6 +52,7 @@ static struct task tasks[2] __attribute__((aligned(4096)));
 static uint8_t kstack[2][4096] __attribute__((aligned(64)));
 static uint8_t ustack[2][4096] __attribute__((aligned(64)));
 static volatile uint64_t ud[2][UD_LINES * 8] __attribute__((aligned(4096)));
+static volatile uint64_t ud2[UD_LINES * 8] __attribute__((aligned(4096)));
 static volatile uint64_t ev[EV_KIB * 128] __attribute__((aligned(4096)));
 volatile int thrash = 1;
 static uint64_t rt[TC_ROUNDS + TC_WARM], kt[TC_ROUNDS + TC_WARM];
@@ -66,16 +78,17 @@ static inline long sys(long nr) {
 static void __attribute__((noinline)) uthread(long t) {
   uint64_t x = 0;
   for (;;) {
+    volatile uint64_t *b = (TC_REMAP && t == 0 && round >= TC_REMAP_AT) ? ud2 : ud[t];
     uint64_t c0; __asm__ volatile("csrr %0, 0xc00" : "=r"(c0));
     for (unsigned i = 0; i < UD_LINES; ++i) {
-      ud[t][i * 8] += 1;
+      b[i * 8] += 1;
 #if TC_MIDTRAP
       /* A non-ecall trap in the middle of the work, returned to the same
        * task (like a Linux timer interrupt that does not preempt). */
       if (i == UD_LINES / 2) __asm__ volatile(".word 0" ::: "memory");
 #endif
     }
-    uint64_t c1; __asm__ volatile("csrr %0, 0xc00" : "=r"(c1) : "r"(ud[t][(UD_LINES - 1) * 8]));
+    uint64_t c1; __asm__ volatile("csrr %0, 0xc00" : "=r"(c1) : "r"(b[(UD_LINES - 1) * 8]));
     uw[t][round] = c1 - c0;
     if (thrash) {
       for (unsigned i = 0; i < EV_KIB * 128; i += 8) x += ev[i];
@@ -136,6 +149,7 @@ static void finish(void) {
   bp_print_string("\nTRAPCTX_R "); kv("cold=", cold); kv("learned=", lrn); kv("warm=", warm);
   bp_print_string("\nTRAPCTX_K "); kv("kcold=", kcold); kv("klearned=", klrn); kv("kwarm=", kwarm);
   bp_print_string("\nTRAPCTX_U "); kv("ucold=", ucold); kv("ulearned=", ulrn); kv("uwarm=", uwarm); kv("bcold=", bcold); kv("blearned=", blrn);
+  if (TC_REMAP) { bp_print_string("\nUA:"); for (unsigned i = 0; i < TC_ROUNDS + TC_WARM; ++i) kv(" ", uw[0][i]); }
   bp_print_string("\nTRAPCTX_S ");
   kv("dst=", CSRR(0x9c3)); kv("ist=", CSRR(0x5c0)); bp_print_string("\n");
   if (!(ulrn * 2 < ucold)) fail |= 1;        /* thread A's user data replayed at switch-in */
@@ -147,6 +161,7 @@ static void finish(void) {
   bp_finish(0);
 }
 
+static int remapped;
 struct task *s_handle(struct task *cur) {
   uint64_t cause = CSRR(scause);
   if (TC_MIDTRAP && cause == 2) { cur->sepc += 4; return cur; }
@@ -155,6 +170,10 @@ struct task *s_handle(struct task *cur) {
   uint64_t nr = cur->regs[17], t0 = cycles();
   cur->sepc += 4;
   kwork(cur, KD_LINES);
+  if (TC_REMAP && nr == NR_WAKE && cur == &tasks[0] && round == TC_REMAP_AT && !remapped) {
+    remapped = 1;
+    __asm__ volatile("sfence.vma %0" :: "r"((uint64_t)ud2) : "memory");
+  }
   if (nr == NR_WAKE) { kwork(other, 8); kstart += cycles() - t0; return cur; }
   /* NR_WAIT: switch to the other task; task 0's WAIT closes a round */
   if (cur == &tasks[0]) {
