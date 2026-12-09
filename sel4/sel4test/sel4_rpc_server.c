@@ -57,6 +57,22 @@ static protected_rpc_status_t serve_notifications(
 }
 
 #ifdef CONFIG_PLAT_BLACKPARROT
+static _Thread_local volatile uint64_t library_counter;
+static protected_rpc_blackparrot_library_entry_t library_entry;
+
+static protected_rpc_status_t count_in_library_tls(
+    const protected_rpc_call_context_t *context, const protected_rpc_message_t *request,
+    protected_rpc_message_t *reply, void *cookie)
+{
+    (void)cookie;
+    if (protected_rpc_caller_badge(context) != server_expected_badge[0] ||
+        request->length != 1 || request->words[0] != 1) return PROTECTED_RPC_INVALID_ARGUMENT;
+    reply->length = 1;
+    reply->words[0] = ++library_counter;
+    return PROTECTED_RPC_OK;
+}
+static const protected_rpc_server_config_t library_config = {.handler = count_in_library_tls};
+
 /* Lean protected handler for the same operations as the sweep (null, KV GET,
  * compute): identical service code, no message structs or per-call config
  * validation; the badge check stays on every call. */
@@ -208,7 +224,14 @@ int main(int argc, char **argv)
     }
     /* Both word paths use the same protected trampoline. */
     seL4_SetMR(6, word_runtime.server_tp);
-    const seL4_Word control_words = 7;
+    protected_rpc_blackparrot_server_runtime_t library_runtime;
+    library_counter = 73;
+    if (protected_rpc_blackparrot_server_prepare_library(
+            &library_config, &library_entry, &library_runtime) != PROTECTED_RPC_OK)
+        return PROTECTED_RPC_BACKEND_ERROR;
+    seL4_SetMR(7, library_runtime.server_entry);
+    seL4_SetMR(8, library_runtime.server_tp);
+    const seL4_Word control_words = 9;
 #else
     seL4_SetMR(0, 0);
     seL4_SetMR(1, 0);
