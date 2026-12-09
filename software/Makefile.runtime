@@ -37,6 +37,14 @@ test: all
 bench: all
 	$(BUILD)/runtime-bench $(BUILD)/prpc-worker $(BUILD)/text-plugin.so
 clean:
-	rm -f $(BUILD)/prpc-worker $(BUILD)/text-plugin.so $(BUILD)/runtime-test $(BUILD)/core-test $(BUILD)/runtime-bench $(BUILD)/bad-worker $(BUILD)/text-client $(BUILD)/prpc-rv64.o $(BUILD)/prpc-blackparrot-rv64.o $(BUILD)/prpc-entry-rv64.o $(BUILD)/v2-test $(BUILD)/library-bench $(LIBRARY_PLUGINS)
+	rm -f $(BUILD)/prpc-worker $(BUILD)/text-plugin.so $(BUILD)/runtime-test $(BUILD)/core-test $(BUILD)/runtime-bench $(BUILD)/bad-worker $(BUILD)/text-client $(BUILD)/prpc-rv64.o $(BUILD)/prpc-blackparrot-rv64.o $(BUILD)/prpc-entry-rv64.o $(BUILD)/v2-test $(BUILD)/library-bench $(LIBRARY_PLUGINS) $(BUILD)/json-quote $(BUILD)/quote-plugin.so
 
 include Makefile.libraries
+
+JSON_QUOTE = applications/json_quote
+$(BUILD)/quote-plugin.so: $(JSON_QUOTE)/plugin.c $(JSON_QUOTE)/quote.h vendor/jsmn/jsmn.h $(HEADERS) | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -shared -fPIC $< -o $@
+$(BUILD)/json-quote: $(JSON_QUOTE)/native.c $(JSON_QUOTE)/quote.c $(JSON_QUOTE)/quote.h tests/library_workloads.c tests/library_workloads.h $(CORE) runtime/prpc_process.c include/prpc_process.h $(HEADERS) | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) $(INC) -Itests -rdynamic $(CORE) runtime/prpc_process.c tests/library_workloads.c $(JSON_QUOTE)/quote.c $(JSON_QUOTE)/native.c -ldl -o $@
+.PHONY: json-quote
+json-quote: $(BUILD)/json-quote $(BUILD)/prpc-worker $(BUILD)/quote-plugin.so
