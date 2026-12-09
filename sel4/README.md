@@ -489,6 +489,14 @@ is accepted only from the recorded caller through the recorded endpoint.
 
 The trusted wrapper in `src/protected_rpc_blackparrot_sel4.c` converts that
 token into the backend-private association used by `protected_rpc_call()`.
+For fixed-entry libraries that use language TLS, the server can call
+`protected_rpc_blackparrot_server_prepare_library` in its ordinary startup
+thread. It supplies service-owned bootstrap storage that stays live for the
+lease. The entry stub reads the saved configuration and restores the original
+RV64 thread pointer before entering C, so the library can reach the same TLS
+objects it initialized at startup. This entry uses the existing fixed-service
+budget, dispatcher and argument checks.
+
 The seL4 client stores its endpoint and token in thread-local storage. The
 kernel admits and retargets each client TCB individually, including siblings
 sharing a VSpace and CSpace. A thread joining or detaching a service therefore

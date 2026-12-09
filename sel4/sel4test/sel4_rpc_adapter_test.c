@@ -691,7 +691,7 @@ static int test_blackparrot_hardware_binding(env_t env)
     seL4_Word badge = 0;
     seL4_MessageInfo_t ready = seL4_Recv(control_endpoint.cptr, &badge);
     test_eq(seL4_MessageInfo_get_label(ready), 0);
-    test_eq(seL4_MessageInfo_get_length(ready), 7);
+    test_eq(seL4_MessageInfo_get_length(ready), 9);
     const seL4_Word hardware_entry = seL4_GetMR(0);
     const seL4_Word hardware_gp = seL4_GetMR(1);
     const seL4_Word hardware_state = seL4_GetMR(2);
@@ -699,6 +699,8 @@ static int test_blackparrot_hardware_binding(env_t env)
     const seL4_Word lean_entry = seL4_GetMR(4);
     const seL4_Word lean_state = seL4_GetMR(5);
     const seL4_Word word_state = seL4_GetMR(6);
+    const seL4_Word library_entry = seL4_GetMR(7);
+    const seL4_Word library_state = seL4_GetMR(8);
     test_assert(lean_entry != 0 && lean_state != 0 && word_state != 0);
     test_assert(hardware_entry != 0);
     test_assert(hardware_gp != 0);
@@ -1700,6 +1702,22 @@ static int test_blackparrot_hardware_binding(env_t env)
                 rpc_endpoint, &binding, hardware_thread_entry, &request), 0);
 #endif
 
+    /* Each invocation starts at the fixed entry. Verify that ordinary worker
+     * startup and both protected calls address the same language TLS object. */
+    protected_rpc_blackparrot_binding_t library_binding = binding;
+    library_binding.server_entry = library_entry;
+    library_binding.server_tp = library_state;
+    test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &library_binding), PROTECTED_RPC_OK);
+    for (unsigned i = 0; i < 2; i++) {
+        protected_rpc_message_t tick = {.length = 1, .words = {1}};
+        test_eq(protected_rpc_call(rpc_endpoint, &tick, &hardware, &result), PROTECTED_RPC_OK);
+        test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+        test_eq(result.reply.length, 1);
+        test_eq(result.reply.words[0], 74 + i);
+    }
+    test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+    printf("SEL4_RPC_LIBRARY_TLS initialized=73 replies=74,75\n");
+
     /* With the binding revoked, AUTO must make one precise non-executed
      * hardware attempt and then reach the same service through ordinary IPC. */
     const protected_rpc_call_options_t fallback = {
@@ -1889,7 +1907,7 @@ static int test_dedicated_search_server_software(env_t env)
     seL4_MessageInfo_t ready = seL4_Recv(control_endpoint.cptr, &badge);
     test_eq(seL4_MessageInfo_get_label(ready), 0);
 #if defined(CONFIG_PLAT_BLACKPARROT)
-    test_eq(seL4_MessageInfo_get_length(ready), 7);
+    test_eq(seL4_MessageInfo_get_length(ready), 9);
 #else
     test_eq(seL4_MessageInfo_get_length(ready), 3);
 #endif

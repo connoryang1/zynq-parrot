@@ -79,6 +79,18 @@ protected_rpc_status_t protected_rpc_blackparrot_server_prepare(
     const protected_rpc_server_config_t *config,
     protected_rpc_blackparrot_server_runtime_t *runtime);
 
+/* Bootstrap storage belongs to the service VSpace and must outlive this
+ * fixed-entry binding. The handler runs with the preparing thread's TLS. */
+typedef struct {
+    uintptr_t thread_pointer;
+    const protected_rpc_server_config_t *config;
+} protected_rpc_blackparrot_library_entry_t;
+
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_library(
+    const protected_rpc_server_config_t *config,
+    protected_rpc_blackparrot_library_entry_t *entry,
+    protected_rpc_blackparrot_server_runtime_t *runtime);
+
 /* Opt into a passive resident thread whose reply suspends until the next
  * request. Copy runtime.binding_flags into the trusted BIND configuration. */
 protected_rpc_status_t protected_rpc_blackparrot_server_prepare_thread(
