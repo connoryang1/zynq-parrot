@@ -5,8 +5,15 @@
 #include "protected_rpc_backend.h"
 #include "protected_rpc_blackparrot.h"
 
-static protected_rpc_endpoint_t bound_endpoint;
-static uint64_t bound_token;
+/* seL4 schedules and retargets by TCB. Each calling thread needs its own
+ * matching userspace lease. The freestanding single-caller probes have no TLS. */
+#ifdef PROTECTED_RPC_CLIENT_TLS
+#define RPC_CLIENT_STORAGE _Thread_local
+#else
+#define RPC_CLIENT_STORAGE
+#endif
+static RPC_CLIENT_STORAGE protected_rpc_endpoint_t bound_endpoint;
+static RPC_CLIENT_STORAGE uint64_t bound_token;
 
 static void clear_binding(void)
 {
@@ -219,7 +226,7 @@ uint64_t protected_rpc_blackparrot_raw_call(uint64_t words[BP_RPC_MAX_WORDS],
         if (outcome != BP_RPC_OUTCOME_NOT_STARTED) {
             return outcome;
         }
-        protected_rpc_blackparrot_raw_retries++;
+        __atomic_fetch_add(&protected_rpc_blackparrot_raw_retries, 1, __ATOMIC_RELAXED);
         words[0] = saved[0];
         words[1] = saved[1];
         words[2] = saved[2];

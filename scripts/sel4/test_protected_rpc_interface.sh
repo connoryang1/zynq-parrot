@@ -55,6 +55,7 @@ ${CC:-cc} -std=c11 -Wall -Wextra -Werror -pedantic \
 
 ${CC:-cc} -std=c11 -Wall -Wextra -Werror -pedantic \
     -DPROTECTED_RPC_BLACKPARROT_TEST_HOOK \
+    -DPROTECTED_RPC_CLIENT_TLS=1 -pthread \
     "$internal_include" \
     -I"$project_root/sel4/include" \
     "$project_root/sel4/src/protected_rpc.c" \

@@ -148,10 +148,11 @@ bp_rpc_install(const bp_rpc_descriptor_v1_t *supervisor_descriptor,
     control_status = bp_rpc_stage(
         descriptor.slot, BP_RPC_FIELD_CONFIG,
         descriptor.version == BP_RPC_ABI_VERSION_V3
-        ? bp_rpc_config_word_v3(descriptor.request_words,
+        ? (bp_rpc_config_word_v3(descriptor.request_words,
                                 descriptor.reply_words,
                                 descriptor.caller_context,
                                 descriptor.server_context)
+           | bp_rpc_config_budget(descriptor.reserved0))
         : descriptor.version == BP_RPC_ABI_VERSION_V2
         ? (bp_rpc_config_word_v2(descriptor.request_words,
                                  descriptor.reply_words,

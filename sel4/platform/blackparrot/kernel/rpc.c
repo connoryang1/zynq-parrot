@@ -40,6 +40,9 @@ typedef struct bp_rpc_binding {
     word_t region_server_base;
     word_t region_size;
     word_t region_access;
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    word_t server_arguments[BP_RPC_SEL4_BIND_ARGUMENTS];
+#endif
 } bp_rpc_binding_t;
 
 static bp_rpc_binding_t bp_rpc_binding;
@@ -288,6 +291,12 @@ static bool_t bp_rpc_has_clients(void)
  * is parked first so its token can never start again. */
 static void bp_rpc_remove_client(int index)
 {
+    /* An endpoint-only delegation ends with the trusted owner's lease. */
+    if ((bp_rpc_binding.server_arguments[4] & BP_RPC_SEL4_COUNTS_ALLOW_JOIN)
+        && bp_rpc_clients[index].tcb == bp_rpc_binding.caller) {
+        bp_rpc_revoke();
+        return;
+    }
     if (bp_rpc_live == index && !bp_rpc_retarget_to(BP_RPC_PARKED)) {
         bp_rpc_revoke();
         return;
@@ -320,6 +329,57 @@ static bool_t bp_rpc_pair_eligible(tcb_t *caller, tcb_t *server,
               == endpoint;
 }
 
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+/* The server and its bootstrap state always come from the installed lease. */
+static exception_t bp_rpc_add_caller(cap_t endpoint_cap)
+{
+    tcb_t *caller = NODE_STATE(ksCurThread);
+    tcb_t *server = bp_rpc_binding.server;
+    endpoint_t *endpoint = EP_PTR(cap_endpoint_cap_get_capEPPtr(endpoint_cap));
+    int slot = BP_RPC_PARKED;
+    for (int i = 0; i < BP_RPC_MAX_CLIENTS; i++) {
+        if (bp_rpc_clients[i].tcb == NULL) {
+            slot = i;
+            break;
+        }
+    }
+    word_t client_satp, server_satp_check;
+    asid_t client_asid, server_asid_check;
+    pte_t *client_root, *server_root_check;
+    if (bp_rpc_binding.region_token != 0 ||
+        (bp_rpc_binding.server_arguments[4] & BP_RPC_SEL4_COUNTS_THREAD_RESUME) ||
+        bp_rpc_binding.endpoint != endpoint
+        || slot == BP_RPC_PARKED
+        || bp_rpc_client_of(caller) != BP_RPC_PARKED
+        || !bp_rpc_pair_eligible(caller, server, endpoint)
+        || !bp_rpc_tcb_satp(caller, &client_satp, &client_asid, &client_root)
+        || !bp_rpc_tcb_satp(server, &server_satp_check, &server_asid_check,
+                            &server_root_check)
+        || client_root == server_root_check) {
+        return bp_rpc_error(seL4_DeleteFirst);
+    }
+#ifdef CONFIG_BLACKPARROT_ASID_REUSE
+    client_satp = satp_new(SATP_MODE, 0,
+                           addrFromPPtr(client_root) >> seL4_PageBits).words[0];
+#else
+    if (((client_asid ^ server_asid_check) & BP_HW_ASID_MASK) == 0) {
+        userError("BlackParrot RPC bind: client and server share a hardware ASID");
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+#endif
+    bp_rpc_clients[slot] = (bp_rpc_client_t) {
+        .tcb = caller,
+        .asid = client_asid,
+        .satp = client_satp,
+        .badge = cap_endpoint_cap_get_capEPBadge(endpoint_cap),
+        .token = bp_rpc_next_token(),
+    };
+    /* Kernel exit retargets the live identity to this caller. */
+    bp_rpc_reply_word(bp_rpc_clients[slot].token);
+    return EXCEPTION_NONE;
+}
+#endif
+
 static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
                                word_t *buffer)
 {
@@ -342,47 +402,15 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
     tcb_t *server = TCB_PTR(cap_thread_cap_get_capTCBPtr(server_cap));
 #ifdef CONFIG_BLACKPARROT_RPC_RETARGET
     if (bp_rpc_binding.token != 0) {
-        /* Additional client of the already prepared server. Shared-region
-         * bindings remain single-client in this version. */
-        int slot = BP_RPC_PARKED;
-        for (int i = 0; i < BP_RPC_MAX_CLIENTS; i++) {
-            if (bp_rpc_clients[i].tcb == NULL) {
-                slot = i;
-                break;
-            }
-        }
-        word_t client_satp, server_satp_check;
-        asid_t client_asid, server_asid_check;
-        pte_t *client_root, *server_root_check;
-        if (bp_rpc_binding.endpoint != endpoint || bp_rpc_binding.server != server
-            || length != BP_RPC_SEL4_BIND_ARGUMENTS || slot == BP_RPC_PARKED
-            || bp_rpc_client_of(caller) != BP_RPC_PARKED
-            || !bp_rpc_pair_eligible(caller, server, endpoint)
-            || !bp_rpc_tcb_satp(caller, &client_satp, &client_asid, &client_root)
-            || !bp_rpc_tcb_satp(server, &server_satp_check, &server_asid_check,
-                                &server_root_check)
-            || client_root == server_root_check) {
+        if (server != bp_rpc_binding.server || length != BP_RPC_SEL4_BIND_ARGUMENTS) {
             return bp_rpc_error(seL4_DeleteFirst);
         }
-#ifdef CONFIG_BLACKPARROT_ASID_REUSE
-        client_satp = satp_new(SATP_MODE, 0,
-                               addrFromPPtr(client_root) >> seL4_PageBits).words[0];
-#else
-        if (((client_asid ^ server_asid_check) & BP_HW_ASID_MASK) == 0) {
-            userError("BlackParrot RPC bind: client and server share a hardware ASID");
-            return bp_rpc_error(seL4_IllegalOperation);
+        for (unsigned i = 0; i < BP_RPC_SEL4_BIND_ARGUMENTS; i++) {
+            if (getSyscallArg(i, buffer) != bp_rpc_binding.server_arguments[i]) {
+                return bp_rpc_error(seL4_DeleteFirst);
+            }
         }
-#endif
-        bp_rpc_clients[slot] = (bp_rpc_client_t) {
-            .tcb = caller,
-            .asid = client_asid,
-            .satp = client_satp,
-            .badge = cap_endpoint_cap_get_capEPBadge(endpoint_cap),
-            .token = bp_rpc_next_token(),
-        };
-        /* Kernel exit retargets the live identity to this caller. */
-        bp_rpc_reply_word(bp_rpc_clients[slot].token);
-        return EXCEPTION_NONE;
+        return bp_rpc_add_caller(endpoint_cap);
     }
 #else
     if (bp_rpc_binding.token != 0) {
@@ -448,7 +476,13 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
     uint8_t request_words = counts;
     uint8_t reply_words = counts >> 8;
     bool_t thread_resume = (counts & BP_RPC_SEL4_COUNTS_THREAD_RESUME) != 0;
-    if ((counts & ~(UINT64_C(0xffff) | BP_RPC_SEL4_COUNTS_THREAD_RESUME)) != 0
+    word_t allowed_counts = UINT64_C(0xffff) | BP_RPC_SEL4_COUNTS_THREAD_RESUME;
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    if (!thread_resume && length == BP_RPC_SEL4_BIND_ARGUMENTS) {
+        allowed_counts |= BP_RPC_SEL4_COUNTS_ALLOW_JOIN;
+    }
+#endif
+    if ((counts & ~allowed_counts) != 0
         || request_words > BP_RPC_MAX_WORDS
         || reply_words > BP_RPC_MAX_WORDS) {
         current_syscall_error.invalidArgumentNumber = 4;
@@ -478,9 +512,7 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
 #if defined(CONFIG_BLACKPARROT_RPC_BUDGET_UNITS) && CONFIG_BLACKPARROT_RPC_BUDGET_UNITS > 0
     /* Hardware call budget: a stuck server is unwound as a synchronous fault
      * (cause 10) instead of holding the core with interrupts deferred. */
-    if (!thread_resume) {
-        descriptor.reserved0 = CONFIG_BLACKPARROT_RPC_BUDGET_UNITS;
-    }
+    descriptor.reserved0 = CONFIG_BLACKPARROT_RPC_BUDGET_UNITS;
 #endif
     if (!bp_rpc_descriptor_v2_valid(&descriptor)
         && !bp_rpc_descriptor_v3_valid(&descriptor)) {
@@ -569,6 +601,10 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         .caller_asid = caller_asid,
         .server_asid = server_asid,
         .token = descriptor.token,
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+        .server_arguments = {descriptor.server_entry, descriptor.server_sp,
+                             descriptor.server_gp, descriptor.server_tp, counts},
+#endif
         .region_token = region_token,
         .region_ppn = region_ppn,
         .region_caller_base = region_caller_base,
@@ -593,7 +629,7 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
 bool_t bp_rpc_is_endpoint_invocation(word_t label)
 {
     return label == BP_RPC_SEL4_BIND_LABEL
-           || label == BP_RPC_SEL4_UNBIND_LABEL;
+           || label == BP_RPC_SEL4_UNBIND_LABEL || label == BP_RPC_SEL4_JOIN_LABEL;
 }
 
 exception_t bp_rpc_decode_endpoint_invocation(word_t label, word_t length,
@@ -601,6 +637,24 @@ exception_t bp_rpc_decode_endpoint_invocation(word_t label, word_t length,
                                                word_t *buffer)
 {
     if (!call) {
+        return bp_rpc_error(seL4_IllegalOperation);
+    }
+    if (label == BP_RPC_SEL4_JOIN_LABEL) {
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+        if (length != 0 || current_extra_caps.excaprefs[0] != NULL) {
+            return bp_rpc_error(seL4_InvalidArgument);
+        }
+        if (!cap_endpoint_cap_get_capCanSend(endpoint_cap)
+            || !(cap_endpoint_cap_get_capCanGrant(endpoint_cap)
+                 || cap_endpoint_cap_get_capCanGrantReply(endpoint_cap))) {
+            current_syscall_error.invalidCapNumber = 0;
+            return bp_rpc_error(seL4_InvalidCapability);
+        }
+        if (bp_rpc_binding.token != 0
+            && (bp_rpc_binding.server_arguments[4] & BP_RPC_SEL4_COUNTS_ALLOW_JOIN)) {
+            return bp_rpc_add_caller(endpoint_cap);
+        }
+#endif
         return bp_rpc_error(seL4_IllegalOperation);
     }
     if (label == BP_RPC_SEL4_BIND_LABEL) {
@@ -684,7 +738,11 @@ void bp_rpc_kernel_exit(void)
                                  bp_rpc_binding.endpoint)) {
         desired = BP_RPC_PARKED;
     }
-    if (desired != bp_rpc_live && !bp_rpc_retarget_to(desired)) {
+    /* Parking changes the hardware generation and discards a suspended
+     * continuation. End a passive binding explicitly before that happens. */
+    if (desired != bp_rpc_live &&
+        ((bp_rpc_binding.server_arguments[4] & BP_RPC_SEL4_COUNTS_THREAD_RESUME)
+         || !bp_rpc_retarget_to(desired))) {
         bp_rpc_revoke();
     }
     return;

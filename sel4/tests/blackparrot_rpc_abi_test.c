@@ -105,6 +105,11 @@ int main(void)
     bp_rpc_descriptor_v3_t descriptor_v3 = descriptor_v2;
     descriptor_v3.version = BP_RPC_ABI_VERSION_V3;
     assert(bp_rpc_descriptor_v3_valid(&descriptor_v3));
+    descriptor_v3.reserved0 = BP_RPC_CONFIG_BUDGET_MAX;
+    assert(bp_rpc_descriptor_v3_valid(&descriptor_v3));
+    descriptor_v3.reserved0++;
+    assert(!bp_rpc_descriptor_v3_valid(&descriptor_v3));
+    descriptor_v3.reserved0 = 0;
     assert(!bp_rpc_descriptor_v1_valid(&descriptor_v3));
     assert(!bp_rpc_descriptor_v2_valid(&descriptor_v3));
     descriptor_v3.flags = BP_RPC_DESCRIPTOR_FLAG_THREAD_RESUME;

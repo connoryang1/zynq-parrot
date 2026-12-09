@@ -28,6 +28,7 @@ bp_rpc_sbi_ret_t bp_rpc_test_sbi_call6(word_t op, word_t a0, word_t token,
     if (op == BP_RPC_SBI_INSTALL) {
         const bp_rpc_descriptor_v2_t *d = (void *)a0;
         assert(live_token == 0);
+        assert(d->reserved0 == CONFIG_BLACKPARROT_RPC_BUDGET_UNITS);
         live_token = d->token;
         live_satp = d->caller_satp;
         live_badge = d->caller_badge;
@@ -170,6 +171,103 @@ static void test_two_clients(void)
     assert(revokes == 1 && bp_rpc_binding.token == 0);
 }
 
+static exception_t join_as(tcb_t *thread, cap_t cap)
+{
+    ksCurThread = thread;
+    return bp_rpc_decode_endpoint_invocation(BP_RPC_SEL4_JOIN_LABEL, 0, cap, true, NULL);
+}
+
+static void test_endpoint_only_join(void)
+{
+    fixture();
+    endpoint_cap2.mapped = TEST_EP_SEND | TEST_EP_GRANT_REPLY;
+    current_extra_caps.excaprefs[0] = NULL;
+    assert(join_as(&client2, endpoint_cap2) == EXCEPTION_SYSCALL_ERROR);
+    current_extra_caps.excaprefs[0] = &server_cap;
+    bind_as(&caller, endpoint_cap);
+    current_extra_caps.excaprefs[0] = NULL;
+    assert(join_as(&client2, endpoint_cap2) == EXCEPTION_SYSCALL_ERROR);
+    assert(installs == 1 && retargets == 0);
+
+    fixture();
+    arguments[4] |= BP_RPC_SEL4_COUNTS_ALLOW_JOIN;
+    const word_t owner_token = bind_as(&caller, endpoint_cap);
+    assert(join_as(&client2, endpoint_cap2) == EXCEPTION_SYSCALL_ERROR);
+    current_extra_caps.excaprefs[0] = NULL;
+    for (unsigned rights = 0; rights <= TEST_EP_GRANT; rights++) {
+        if (rights == (TEST_EP_SEND | TEST_EP_GRANT_REPLY)) {
+            continue;
+        }
+        endpoint_cap2.mapped = rights;
+        assert(join_as(&client2, endpoint_cap2) == EXCEPTION_SYSCALL_ERROR);
+    }
+    endpoint_cap2.mapped = TEST_EP_SEND | TEST_EP_GRANT_REPLY;
+    cap_t wrong = endpoint_cap2;
+    wrong.ptr = (word_t)&caller;
+    assert(join_as(&client2, wrong) == EXCEPTION_SYSCALL_ERROR);
+    assert(bp_rpc_decode_endpoint_invocation(BP_RPC_SEL4_JOIN_LABEL, 1,
+            endpoint_cap2, true, arguments) == EXCEPTION_SYSCALL_ERROR);
+    assert(bp_rpc_decode_endpoint_invocation(BP_RPC_SEL4_JOIN_LABEL, 0,
+            endpoint_cap2, false, NULL) == EXCEPTION_SYSCALL_ERROR);
+    assert(join_as(&client2, endpoint_cap2) == EXCEPTION_NONE);
+    const word_t second_token = bp_rpc_clients[bp_rpc_client_of(&client2)].token;
+    assert(second_token != owner_token);
+    assert(join_as(&client2, endpoint_cap2) == EXCEPTION_SYSCALL_ERROR);
+    run(&client2);
+    assert(live_badge == 777 && live_token == second_token && installs == 1);
+    run(&caller);
+    assert(live_badge == 24090 && live_token == owner_token);
+    /* Grant is also sufficient for an ordinary Call with Send. */
+    run(&client2);
+    assert(bp_rpc_decode_endpoint_invocation(BP_RPC_SEL4_UNBIND_LABEL, 0,
+           endpoint_cap2, true, NULL) == EXCEPTION_NONE);
+    endpoint_cap2.mapped = TEST_EP_SEND | TEST_EP_GRANT;
+    assert(join_as(&client2, endpoint_cap2) == EXCEPTION_NONE);
+    assert(bp_rpc_clients[bp_rpc_client_of(&client2)].token != second_token);
+    run(&client2);
+    assert(live_badge == 777);
+    bp_rpc_finalise_tcb(&caller);
+    assert(live_token == 0 && revokes == 1);
+    assert(join_as(&client2, endpoint_cap2) == EXCEPTION_SYSCALL_ERROR);
+
+    fixture();
+    arguments[4] |= BP_RPC_SEL4_COUNTS_ALLOW_JOIN | BP_RPC_SEL4_COUNTS_THREAD_RESUME;
+    assert(bp_rpc_bind(BP_RPC_SEL4_BIND_ARGUMENTS, endpoint_cap, arguments)
+           == EXCEPTION_SYSCALL_ERROR);
+    arguments[4] &= ~BP_RPC_SEL4_COUNTS_THREAD_RESUME;
+    assert(bp_rpc_bind(BP_RPC_SEL4_BIND_REGION_ARGUMENTS, endpoint_cap, arguments)
+           == EXCEPTION_SYSCALL_ERROR);
+    assert(installs == 0);
+}
+
+static void test_compatible_binding_modes(void)
+{
+    fixture();
+    bind_as(&caller, endpoint_cap);
+    ksCurThread = &client2;
+    for (unsigned i = 0; i < BP_RPC_SEL4_BIND_ARGUMENTS; i++) {
+        arguments[i] ^= 1;
+        assert(bp_rpc_bind(BP_RPC_SEL4_BIND_ARGUMENTS, endpoint_cap2, arguments)
+               == EXCEPTION_SYSCALL_ERROR);
+        arguments[i] ^= 1;
+    }
+    bp_rpc_binding.region_token = 1;
+    assert(bp_rpc_bind(BP_RPC_SEL4_BIND_ARGUMENTS, endpoint_cap2, arguments)
+           == EXCEPTION_SYSCALL_ERROR);
+    assert(installs == 1 && retargets == 0);
+
+    fixture();
+    arguments[4] |= BP_RPC_SEL4_COUNTS_THREAD_RESUME;
+    bind_as(&caller, endpoint_cap);
+    ksCurThread = &client2;
+    assert(bp_rpc_bind(BP_RPC_SEL4_BIND_ARGUMENTS, endpoint_cap2, arguments)
+           == EXCEPTION_SYSCALL_ERROR);
+    run(&caller);
+    assert(live_token != 0 && revokes == 0);
+    run(&sibling);
+    assert(live_token == 0 && revokes == 1 && retargets == 0);
+}
+
 static void test_faulted_retarget(void)
 {
     fixture();
@@ -196,6 +294,8 @@ int main(void)
 {
     test_park_and_resume();
     test_two_clients();
+    test_endpoint_only_join();
+    test_compatible_binding_modes();
     test_faulted_retarget();
     test_server_teardown();
     puts("protected RPC kernel park/retarget and multiple clients: PASS");

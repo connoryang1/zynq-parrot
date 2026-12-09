@@ -33,9 +33,11 @@
 #define BP_RPC_FAILURE_META_CLASS_MASK UINT64_C(0xff)
 #define BP_RPC_SEL4_BIND_LABEL UINT64_C(0x42505201)
 #define BP_RPC_SEL4_UNBIND_LABEL UINT64_C(0x42505202)
+#define BP_RPC_SEL4_JOIN_LABEL UINT64_C(0x42505203)
 #define BP_RPC_SEL4_BIND_ARGUMENTS 5u
 #define BP_RPC_SEL4_BIND_REGION_ARGUMENTS 10u
 #define BP_RPC_SEL4_COUNTS_THREAD_RESUME (UINT64_C(1) << 16)
+#define BP_RPC_SEL4_COUNTS_ALLOW_JOIN (UINT64_C(1) << 17)
 #define BP_RPC_REGION_ACCESS_READ (1u << 0)
 #define BP_RPC_REGION_ACCESS_WRITE (1u << 1)
 
@@ -310,6 +312,7 @@ static inline int bp_rpc_descriptor_v3_valid(
            && descriptor->version == BP_RPC_ABI_VERSION_V3
            && descriptor->flags == (BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION
                                       | BP_RPC_DESCRIPTOR_FLAG_THREAD_RESUME)
+           && descriptor->reserved0 <= BP_RPC_CONFIG_BUDGET_MAX
            && bp_rpc_descriptor_fields_valid(descriptor);
 }
 
