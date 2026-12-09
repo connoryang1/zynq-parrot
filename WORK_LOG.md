@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **Adjacent RPC metadata write verified on r3** — The controlled PYNQ-Z2 guest at `42b39b04b` verified 16/16 one-word calls with zero intervening instructions and 16/16 with eight, at the same call PC, then passed the 3-test suite and both terminal markers. RL-073 records the archived synthetic-failure correction and the exact current board manifest.
+
 - **Checked-word benchmark built with RETARGET and the watchdog** — The fresh RV64 guest enables ASID reuse, local fences, the IPC fastpath, and budget 255. It records each workload’s first call and steady-state p95/max and checks cleared results on endpoint revocation. The ELF includes the controlled operand-order call and a separately linked second caller. Physical acceptance remains pending.
 
 - **B+tree key storage corrected** — The point-lookup benchmark now sorts one flat key array, avoiding C pointer arithmetic across separately declared leaf subarrays. All 2,048 hits and 4,098 misses pass the independent host oracle before and after this source correction; direct, IPC and hardware paths in the new RV64 image share the corrected implementation.
