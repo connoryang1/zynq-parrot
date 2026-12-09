@@ -40,6 +40,9 @@ typedef struct bp_rpc_binding {
     word_t region_server_base;
     word_t region_size;
     word_t region_access;
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    word_t server_arguments[BP_RPC_SEL4_BIND_ARGUMENTS];
+#endif
 } bp_rpc_binding_t;
 
 static bp_rpc_binding_t bp_rpc_binding;
@@ -354,7 +357,9 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         word_t client_satp, server_satp_check;
         asid_t client_asid, server_asid_check;
         pte_t *client_root, *server_root_check;
-        if (bp_rpc_binding.endpoint != endpoint || bp_rpc_binding.server != server
+        if (bp_rpc_binding.region_token != 0 ||
+            (bp_rpc_binding.server_arguments[4] & BP_RPC_SEL4_COUNTS_THREAD_RESUME) ||
+            bp_rpc_binding.endpoint != endpoint || bp_rpc_binding.server != server
             || length != BP_RPC_SEL4_BIND_ARGUMENTS || slot == BP_RPC_PARKED
             || bp_rpc_client_of(caller) != BP_RPC_PARKED
             || !bp_rpc_pair_eligible(caller, server, endpoint)
@@ -363,6 +368,11 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
                                 &server_root_check)
             || client_root == server_root_check) {
             return bp_rpc_error(seL4_DeleteFirst);
+        }
+        for (unsigned i = 0; i < BP_RPC_SEL4_BIND_ARGUMENTS; i++) {
+            if (getSyscallArg(i, buffer) != bp_rpc_binding.server_arguments[i]) {
+                return bp_rpc_error(seL4_DeleteFirst);
+            }
         }
 #ifdef CONFIG_BLACKPARROT_ASID_REUSE
         client_satp = satp_new(SATP_MODE, 0,
@@ -478,9 +488,7 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
 #if defined(CONFIG_BLACKPARROT_RPC_BUDGET_UNITS) && CONFIG_BLACKPARROT_RPC_BUDGET_UNITS > 0
     /* Hardware call budget: a stuck server is unwound as a synchronous fault
      * (cause 10) instead of holding the core with interrupts deferred. */
-    if (!thread_resume) {
-        descriptor.reserved0 = CONFIG_BLACKPARROT_RPC_BUDGET_UNITS;
-    }
+    descriptor.reserved0 = CONFIG_BLACKPARROT_RPC_BUDGET_UNITS;
 #endif
     if (!bp_rpc_descriptor_v2_valid(&descriptor)
         && !bp_rpc_descriptor_v3_valid(&descriptor)) {
@@ -569,6 +577,10 @@ static exception_t bp_rpc_bind(word_t length, cap_t endpoint_cap,
         .caller_asid = caller_asid,
         .server_asid = server_asid,
         .token = descriptor.token,
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+        .server_arguments = {descriptor.server_entry, descriptor.server_sp,
+                             descriptor.server_gp, descriptor.server_tp, counts},
+#endif
         .region_token = region_token,
         .region_ppn = region_ppn,
         .region_caller_base = region_caller_base,
@@ -684,7 +696,11 @@ void bp_rpc_kernel_exit(void)
                                  bp_rpc_binding.endpoint)) {
         desired = BP_RPC_PARKED;
     }
-    if (desired != bp_rpc_live && !bp_rpc_retarget_to(desired)) {
+    /* Parking changes the hardware generation and discards a suspended
+     * continuation. End a passive binding explicitly before that happens. */
+    if (desired != bp_rpc_live &&
+        ((bp_rpc_binding.server_arguments[4] & BP_RPC_SEL4_COUNTS_THREAD_RESUME)
+         || !bp_rpc_retarget_to(desired))) {
         bp_rpc_revoke();
     }
     return;

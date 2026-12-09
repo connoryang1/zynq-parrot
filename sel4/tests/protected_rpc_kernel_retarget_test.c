@@ -28,6 +28,7 @@ bp_rpc_sbi_ret_t bp_rpc_test_sbi_call6(word_t op, word_t a0, word_t token,
     if (op == BP_RPC_SBI_INSTALL) {
         const bp_rpc_descriptor_v2_t *d = (void *)a0;
         assert(live_token == 0);
+        assert(d->reserved0 == CONFIG_BLACKPARROT_RPC_BUDGET_UNITS);
         live_token = d->token;
         live_satp = d->caller_satp;
         live_badge = d->caller_badge;
@@ -170,6 +171,34 @@ static void test_two_clients(void)
     assert(revokes == 1 && bp_rpc_binding.token == 0);
 }
 
+static void test_compatible_binding_modes(void)
+{
+    fixture();
+    bind_as(&caller, endpoint_cap);
+    ksCurThread = &client2;
+    for (unsigned i = 0; i < BP_RPC_SEL4_BIND_ARGUMENTS; i++) {
+        arguments[i] ^= 1;
+        assert(bp_rpc_bind(BP_RPC_SEL4_BIND_ARGUMENTS, endpoint_cap2, arguments)
+               == EXCEPTION_SYSCALL_ERROR);
+        arguments[i] ^= 1;
+    }
+    bp_rpc_binding.region_token = 1;
+    assert(bp_rpc_bind(BP_RPC_SEL4_BIND_ARGUMENTS, endpoint_cap2, arguments)
+           == EXCEPTION_SYSCALL_ERROR);
+    assert(installs == 1 && retargets == 0);
+
+    fixture();
+    arguments[4] |= BP_RPC_SEL4_COUNTS_THREAD_RESUME;
+    bind_as(&caller, endpoint_cap);
+    ksCurThread = &client2;
+    assert(bp_rpc_bind(BP_RPC_SEL4_BIND_ARGUMENTS, endpoint_cap2, arguments)
+           == EXCEPTION_SYSCALL_ERROR);
+    run(&caller);
+    assert(live_token != 0 && revokes == 0);
+    run(&sibling);
+    assert(live_token == 0 && revokes == 1 && retargets == 0);
+}
+
 static void test_faulted_retarget(void)
 {
     fixture();
@@ -196,6 +225,7 @@ int main(void)
 {
     test_park_and_resume();
     test_two_clients();
+    test_compatible_binding_modes();
     test_faulted_retarget();
     test_server_teardown();
     puts("protected RPC kernel park/retarget and multiple clients: PASS");

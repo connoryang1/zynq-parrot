@@ -20,6 +20,7 @@ done
 
 ${CC:-cc} -std=gnu11 -Wall -Wextra -Werror ${CFLAGS:-} \
     -I"$project_root/sel4/internal" -I"$project_root/sel4/tests" \
+    -DCONFIG_BLACKPARROT_RPC_BUDGET_UNITS=255 \
     "$project_root/sel4/tests/protected_rpc_kernel_retarget_test.c" \
     -o "$build_dir/kernel-retarget-test"
 "$build_dir/kernel-retarget-test"

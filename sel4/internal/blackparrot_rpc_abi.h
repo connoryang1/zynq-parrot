@@ -310,6 +310,7 @@ static inline int bp_rpc_descriptor_v3_valid(
            && descriptor->version == BP_RPC_ABI_VERSION_V3
            && descriptor->flags == (BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION
                                       | BP_RPC_DESCRIPTOR_FLAG_THREAD_RESUME)
+           && descriptor->reserved0 <= BP_RPC_CONFIG_BUDGET_MAX
            && bp_rpc_descriptor_fields_valid(descriptor);
 }
 
