@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **Request-level protected parser prepared.** Native trials verify 4,096 quote replies across two batch-size comparisons. The original and restricted r3 seL4 carriers each pass four QEMU application cases with 256 verified quotes. The checked-word r3 FPGA build includes same-image fault, budget, authority and recovery tests. See [quote results](software/results/json-quote/README.md) for scope and pending physical evidence.
+
 - **Library call granularity — 2026-12-08:** six counterbalanced host trials passed 864 verified log reports. Reanalysis of the separate accepted FPGA rotations finds hardware recovers about 24% of the 1 MiB IPC premium over direct, with a mixed 64 KiB result. See [call-density measurements](software/results/call-density/README.md).
 
 - **Persistent comparison accepted — 2026-11-20:** all 96 lifetimes and 432 complete requests pass, including 24,348 hardware and 26,016 IPC calls; eight-request hardware savings are median 3.79%/4.42% for 256 KiB/1 MiB, while a 64 KiB order regresses 8.49% and reuse saves about 28% for both transports at 1 MiB. `software/results/persistent/` retains totals, reports, hashes and figures; every session recovered and passed its final control before release, with the earlier fresh-worker evidence preserved.

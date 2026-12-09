@@ -721,6 +721,10 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 
 Across the four accepted eight-request board rotations, hardware recovers a median 20.03%/23.91% of the fastest measured IPC premium over direct at 256 KiB/1 MiB. At 64 KiB the median is negative and the range crosses zero. A new native Linux call-density sweep passes 864 complete reports and shows substantial batching sensitivity for the socket worker. Host timings answer a separate question about buffer choice. [Method, measurements and limits](software/results/call-density/README.md)
 
+### BP-RPC-003 follow-up — A dependent request stream
+
+A protected parser returns SKU and quantity used by the client to check, price and answer each incoming request. Eight order-balanced native trials per condition verified 2,048 quotes for one-vs-sixteen requests per library invocation and another 2,048 for one-vs-sixty-four. Batching substantially improved native process throughput when the whole stream was available. Independent full QEMU runs on the descriptor-v1 and restricted checked-word r3 carriers each verified 256 replies and 136 intervals. The r3 build contains binding, synchronous fault and budget-expiry gates on the same image as the six timing conditions. Hardware enforcement and timing require serialized physical evidence. [Application, counterbalanced data and scope](software/results/json-quote/README.md).
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration

@@ -1,0 +1,231 @@
+/dev/shm/prpc-json-quote/qual-virt-build/simulate: QEMU command: qemu-system-riscv64 -machine virt -cpu rv64 -nographic  -m size=3072 -bios none -kernel images/sel4test-driver-image-riscv-qemu-riscv-virt 
+OpenSBI v0.9
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name             : riscv-virtio,qemu
+Platform Features         : timer,mfdeleg
+Platform HART Count       : 1
+Firmware Base             : 0x80000000
+Firmware Size             : 100 KB
+Runtime SBI Version       : 0.2
+
+Domain0 Name              : root
+Domain0 Boot HART         : 0
+Domain0 HARTs             : 0*
+Domain0 Region00          : 0x0000000080000000-0x000000008001ffff ()
+Domain0 Region01          : 0x0000000000000000-0xffffffffffffffff (R,W,X)
+Domain0 Next Address      : 0x0000000080200000
+Domain0 Next Arg1         : 0x0000000082200000
+Domain0 Next Mode         : S-mode
+Domain0 SysReset          : yes
+
+Boot HART ID              : 0
+Boot HART Domain          : root
+Boot HART ISA             : rv64imafdcsuh
+Boot HART Features        : scounteren,mcounteren,time
+Boot HART PMP Count       : 16
+Boot HART PMP Granularity : 4
+Boot HART PMP Address Bits: 54
+Boot HART MHPM Count      : 0
+Boot HART MHPM Count      : 0
+Boot HART MIDELEG         : 0x0000000000001666
+Boot HART MEDELEG         : 0x0000000000f0b509
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[81000000..810ccfff]
+Looking for DTB in CPIO archive...found at 81019188.
+Loaded DTB from 81019188.
+   paddr=[80219000..8021afff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80218fff]
+  vaddr=[ffffffff80200000..ffffffff80218fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 8021b000
+  paddr=[8021b000..80310fff]
+  vaddr=[10000..105fff]
+  virt_entry=14e26
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+Bootstrapping kernel
+Initializing PLIC...
+Available phys memory regions: 1
+  [80200000..140000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080219000)
+  [ffffffc080219000..ffffffc08021a3ab)
+  [ffffffc08021b000..ffffffc080311000)
+Booting all finished, dropped to user space
+Switching to a safer, bigger stack... 
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: JSONQUOTE0
+Running test JSONQUOTE0 (Verified JSON quote request and batch control)
+JSON_QUOTE pos=0 mode=0 batch=1 requests=64 calls=64 software=0 hardware=0 in=384 out=512 digest=14352273844991147341 setup=284340 init=783746 run=7357817 fini=422782 cleanup=81985 body=9533481
+JSON_QUOTE_INTERVAL pos=0 call=0 cycles=5448523
+JSON_QUOTE_INTERVAL pos=0 call=1 cycles=128252
+JSON_QUOTE_INTERVAL pos=0 call=2 cycles=35050
+JSON_QUOTE_INTERVAL pos=0 call=3 cycles=25436
+JSON_QUOTE_INTERVAL pos=0 call=4 cycles=24611
+JSON_QUOTE_INTERVAL pos=0 call=5 cycles=24342
+JSON_QUOTE_INTERVAL pos=0 call=6 cycles=24220
+JSON_QUOTE_INTERVAL pos=0 call=7 cycles=24380
+JSON_QUOTE_INTERVAL pos=0 call=8 cycles=24800
+JSON_QUOTE_INTERVAL pos=0 call=9 cycles=24299
+JSON_QUOTE_INTERVAL pos=0 call=10 cycles=24523
+JSON_QUOTE_INTERVAL pos=0 call=11 cycles=24287
+JSON_QUOTE_INTERVAL pos=0 call=12 cycles=24182
+JSON_QUOTE_INTERVAL pos=0 call=13 cycles=24139
+JSON_QUOTE_INTERVAL pos=0 call=14 cycles=24022
+JSON_QUOTE_INTERVAL pos=0 call=15 cycles=24278
+JSON_QUOTE_INTERVAL pos=0 call=16 cycles=24220
+JSON_QUOTE_INTERVAL pos=0 call=17 cycles=24232
+JSON_QUOTE_INTERVAL pos=0 call=18 cycles=24211
+JSON_QUOTE_INTERVAL pos=0 call=19 cycles=24695
+JSON_QUOTE_INTERVAL pos=0 call=20 cycles=24080
+JSON_QUOTE_INTERVAL pos=0 call=21 cycles=24007
+JSON_QUOTE_INTERVAL pos=0 call=22 cycles=24803
+JSON_QUOTE_INTERVAL pos=0 call=23 cycles=24112
+JSON_QUOTE_INTERVAL pos=0 call=24 cycles=24325
+JSON_QUOTE_INTERVAL pos=0 call=25 cycles=24357
+JSON_QUOTE_INTERVAL pos=0 call=26 cycles=23776
+JSON_QUOTE_INTERVAL pos=0 call=27 cycles=24564
+JSON_QUOTE_INTERVAL pos=0 call=28 cycles=23928
+JSON_QUOTE_INTERVAL pos=0 call=29 cycles=24051
+JSON_QUOTE_INTERVAL pos=0 call=30 cycles=24089
+JSON_QUOTE_INTERVAL pos=0 call=31 cycles=24083
+JSON_QUOTE_INTERVAL pos=0 call=32 cycles=24328
+JSON_QUOTE_INTERVAL pos=0 call=33 cycles=24439
+JSON_QUOTE_INTERVAL pos=0 call=34 cycles=24062
+JSON_QUOTE_INTERVAL pos=0 call=35 cycles=24290
+JSON_QUOTE_INTERVAL pos=0 call=36 cycles=24039
+JSON_QUOTE_INTERVAL pos=0 call=37 cycles=24144
+JSON_QUOTE_INTERVAL pos=0 call=38 cycles=24179
+JSON_QUOTE_INTERVAL pos=0 call=39 cycles=24174
+JSON_QUOTE_INTERVAL pos=0 call=40 cycles=24229
+JSON_QUOTE_INTERVAL pos=0 call=41 cycles=24098
+JSON_QUOTE_INTERVAL pos=0 call=42 cycles=24395
+JSON_QUOTE_INTERVAL pos=0 call=43 cycles=24211
+JSON_QUOTE_INTERVAL pos=0 call=44 cycles=24185
+JSON_QUOTE_INTERVAL pos=0 call=45 cycles=24398
+JSON_QUOTE_INTERVAL pos=0 call=46 cycles=24095
+JSON_QUOTE_INTERVAL pos=0 call=47 cycles=24013
+JSON_QUOTE_INTERVAL pos=0 call=48 cycles=24308
+JSON_QUOTE_INTERVAL pos=0 call=49 cycles=24258
+JSON_QUOTE_INTERVAL pos=0 call=50 cycles=24144
+JSON_QUOTE_INTERVAL pos=0 call=51 cycles=23978
+JSON_QUOTE_INTERVAL pos=0 call=52 cycles=23987
+JSON_QUOTE_INTERVAL pos=0 call=53 cycles=23922
+JSON_QUOTE_INTERVAL pos=0 call=54 cycles=23981
+JSON_QUOTE_INTERVAL pos=0 call=55 cycles=23984
+JSON_QUOTE_INTERVAL pos=0 call=56 cycles=23998
+JSON_QUOTE_INTERVAL pos=0 call=57 cycles=23820
+JSON_QUOTE_INTERVAL pos=0 call=58 cycles=24284
+JSON_QUOTE_INTERVAL pos=0 call=59 cycles=24261
+JSON_QUOTE_INTERVAL pos=0 call=60 cycles=24080
+JSON_QUOTE_INTERVAL pos=0 call=61 cycles=24436
+JSON_QUOTE_INTERVAL pos=0 call=62 cycles=24106
+JSON_QUOTE_INTERVAL pos=0 call=63 cycles=24147
+Test JSONQUOTE0 passed
+Starting test 2: JSONQUOTE1
+Running test JSONQUOTE1 (Verified JSON quote request and batch control)
+JSON_QUOTE pos=1 mode=0 batch=16 requests=64 calls=4 software=0 hardware=0 in=384 out=512 digest=14352273844991147341 setup=298851 init=1123167 run=28000356 fini=951236 cleanup=185488 body=32082161
+JSON_QUOTE_INTERVAL pos=1 call=0 cycles=25965765
+JSON_QUOTE_INTERVAL pos=1 call=1 cycles=586145
+JSON_QUOTE_INTERVAL pos=1 call=2 cycles=486290
+JSON_QUOTE_INTERVAL pos=1 call=3 cycles=478838
+Test JSONQUOTE1 passed
+Starting test 3: JSONQUOTE2
+Running test JSONQUOTE2 (Verified JSON quote request and batch control)
+JSON_QUOTE pos=2 mode=1 batch=16 requests=64 calls=4 software=6 hardware=0 in=384 out=512 digest=14352273844991147341 setup=191444482 init=13032072 run=34421173 fini=1712326 cleanup=171900222 body=413743447
+JSON_QUOTE_INTERVAL pos=2 call=0 cycles=22468515
+JSON_QUOTE_INTERVAL pos=2 call=1 cycles=8303502
+JSON_QUOTE_INTERVAL pos=2 call=2 cycles=1825381
+JSON_QUOTE_INTERVAL pos=2 call=3 cycles=1332284
+Test JSONQUOTE2 passed
+Starting test 4: JSONQUOTE3
+Running test JSONQUOTE3 (Verified JSON quote request and batch control)
+JSON_QUOTE pos=3 mode=1 batch=1 requests=64 calls=64 software=66 hardware=0 in=384 out=512 digest=14352273844991147341 setup=370920885 init=12840984 run=135739832 fini=1605281 cleanup=82636505 body=605009764
+JSON_QUOTE_INTERVAL pos=3 call=0 cycles=34789918
+JSON_QUOTE_INTERVAL pos=3 call=1 cycles=1129316
+JSON_QUOTE_INTERVAL pos=3 call=2 cycles=821077
+JSON_QUOTE_INTERVAL pos=3 call=3 cycles=833965
+JSON_QUOTE_INTERVAL pos=3 call=4 cycles=820893
+JSON_QUOTE_INTERVAL pos=3 call=5 cycles=912590
+JSON_QUOTE_INTERVAL pos=3 call=6 cycles=828100
+JSON_QUOTE_INTERVAL pos=3 call=7 cycles=810002
+JSON_QUOTE_INTERVAL pos=3 call=8 cycles=781728
+JSON_QUOTE_INTERVAL pos=3 call=9 cycles=867985
+JSON_QUOTE_INTERVAL pos=3 call=10 cycles=891494
+JSON_QUOTE_INTERVAL pos=3 call=11 cycles=6924794
+JSON_QUOTE_INTERVAL pos=3 call=12 cycles=930974
+JSON_QUOTE_INTERVAL pos=3 call=13 cycles=832895
+JSON_QUOTE_INTERVAL pos=3 call=14 cycles=788681
+JSON_QUOTE_INTERVAL pos=3 call=15 cycles=1178637
+JSON_QUOTE_INTERVAL pos=3 call=16 cycles=793188
+JSON_QUOTE_INTERVAL pos=3 call=17 cycles=823110
+JSON_QUOTE_INTERVAL pos=3 call=18 cycles=788457
+JSON_QUOTE_INTERVAL pos=3 call=19 cycles=818037
+JSON_QUOTE_INTERVAL pos=3 call=20 cycles=798472
+JSON_QUOTE_INTERVAL pos=3 call=21 cycles=778998
+JSON_QUOTE_INTERVAL pos=3 call=22 cycles=790434
+JSON_QUOTE_INTERVAL pos=3 call=23 cycles=823431
+JSON_QUOTE_INTERVAL pos=3 call=24 cycles=909892
+JSON_QUOTE_INTERVAL pos=3 call=25 cycles=772587
+JSON_QUOTE_INTERVAL pos=3 call=26 cycles=924420
+JSON_QUOTE_INTERVAL pos=3 call=27 cycles=6982182
+JSON_QUOTE_INTERVAL pos=3 call=28 cycles=3684963
+JSON_QUOTE_INTERVAL pos=3 call=29 cycles=1890178
+JSON_QUOTE_INTERVAL pos=3 call=30 cycles=993058
+JSON_QUOTE_INTERVAL pos=3 call=31 cycles=944510
+JSON_QUOTE_INTERVAL pos=3 call=32 cycles=874875
+JSON_QUOTE_INTERVAL pos=3 call=33 cycles=5627542
+JSON_QUOTE_INTERVAL pos=3 call=34 cycles=5421439
+JSON_QUOTE_INTERVAL pos=3 call=35 cycles=828001
+JSON_QUOTE_INTERVAL pos=3 call=36 cycles=789291
+JSON_QUOTE_INTERVAL pos=3 call=37 cycles=773226
+JSON_QUOTE_INTERVAL pos=3 call=38 cycles=761635
+JSON_QUOTE_INTERVAL pos=3 call=39 cycles=774731
+JSON_QUOTE_INTERVAL pos=3 call=40 cycles=2680697
+JSON_QUOTE_INTERVAL pos=3 call=41 cycles=801978
+JSON_QUOTE_INTERVAL pos=3 call=42 cycles=755886
+JSON_QUOTE_INTERVAL pos=3 call=43 cycles=712690
+JSON_QUOTE_INTERVAL pos=3 call=44 cycles=781118
+JSON_QUOTE_INTERVAL pos=3 call=45 cycles=3128921
+JSON_QUOTE_INTERVAL pos=3 call=46 cycles=605832
+JSON_QUOTE_INTERVAL pos=3 call=47 cycles=1519907
+JSON_QUOTE_INTERVAL pos=3 call=48 cycles=805359
+JSON_QUOTE_INTERVAL pos=3 call=49 cycles=823197
+JSON_QUOTE_INTERVAL pos=3 call=50 cycles=1078362
+JSON_QUOTE_INTERVAL pos=3 call=51 cycles=4933775
+JSON_QUOTE_INTERVAL pos=3 call=52 cycles=860501
+JSON_QUOTE_INTERVAL pos=3 call=53 cycles=834549
+JSON_QUOTE_INTERVAL pos=3 call=54 cycles=766952
+JSON_QUOTE_INTERVAL pos=3 call=55 cycles=8237174
+JSON_QUOTE_INTERVAL pos=3 call=56 cycles=834286
+JSON_QUOTE_INTERVAL pos=3 call=57 cycles=791327
+JSON_QUOTE_INTERVAL pos=3 call=58 cycles=801745
+JSON_QUOTE_INTERVAL pos=3 call=59 cycles=5889619
+JSON_QUOTE_INTERVAL pos=3 call=60 cycles=1516351
+JSON_QUOTE_INTERVAL pos=3 call=61 cycles=719799
+JSON_QUOTE_INTERVAL pos=3 call=62 cycles=736741
+JSON_QUOTE_INTERVAL pos=3 call=63 cycles=764065
+Test JSONQUOTE3 passed
+Starting test 6: Test all tests ran
+Test suite passed. 6 tests passed. 0 tests disabled.
+All is well in the universe
+
+
+QEMU: Terminated
+
