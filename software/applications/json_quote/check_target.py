@@ -10,6 +10,12 @@ parser.add_argument("--r3-controls", action="store_true")
 parser.add_argument("--trial", type=int, required=True)
 args = parser.parse_args()
 text = args.log.read_text(errors="replace").replace("\r", "")
+# In foreground mode the serialized board runner prints the full transcript,
+# its exit status, then a tail of the same transcript. Count only the first.
+runner = re.search(r"^RUNNER_EXIT=(\d+)$", text, re.MULTILINE)
+if runner:
+    assert runner.group(1) == "0", f"board runner exited {runner.group(1)}"
+    text = text[:runner.start()]
 fpga = args.platform == "fpga"
 order = [0, 1, 5, 2, 4, 3] if fpga else [0, 1, 3, 2]
 if not 0 <= args.trial < len(order):
