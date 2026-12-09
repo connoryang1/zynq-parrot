@@ -455,9 +455,11 @@ a message with up to four words. It can check the badge and set the reply
 through ordinary C fields. The trusted binding code prepares the handler
 with `protected_rpc_blackparrot_server_prepare_words`; the service, its
 entry storage, and cookie must remain live throughout the binding. The
-checked-words sweep exercises this route alongside the earlier raw lean
-sweep. Their separately labeled rows measure the cost of the actual
-interfaces. Historical raw-lean cycle counts describe the earlier path.
+checked-words sweep reports the first call for each workload and a
+post-warmup distribution on both kernel configurations. The RETARGET
+configuration also checks the disposition and cleared reply after
+revocation and exercises the API from an independent second caller.
+Historical raw-lean cycle counts describe the earlier path.
 
 The standalone B+tree oracle checks all 2,048 inserted keys and 4,098
 absent neighbors and extremes. For a native run, GCC link-time optimization

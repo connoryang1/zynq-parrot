@@ -1332,15 +1332,11 @@ static int test_blackparrot_hardware_binding(env_t env)
         }
     }
     print_sweep();
-#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
-    /* The lean server entry still hangs on KV GET (RL-073); keep it out of
-     * images whose later phases must run. */
     {
-        /* Lean protected path: rebind the same server to its lean entry,
-         * call through the register-only client, then restore the normal
-         * binding for the remaining lifecycle probes. */
         protected_rpc_blackparrot_binding_t lean_binding = binding;
         lean_binding.server_entry = lean_entry;
+#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
+        /* The legacy register-only sweep has stalled on KV GET (RL-073). */
         lean_binding.server_tp = lean_state;
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding),
@@ -1370,12 +1366,23 @@ static int test_blackparrot_hardware_binding(env_t env)
                 }
             }
         }
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            char name[64];
+            snprintf(name, sizeof(name), "sweep/%s/lean-final",
+                     sweep_names[workload]);
+            print_cycle_distribution(name, lean_samples[workload],
+                                     ADAPTER_NULL_CALLS);
+            printf("SEL4_RPC_SWEEP_FAILURES path=lean-final workload=%s failed=%u\n",
+                   sweep_names[workload], lean_failures[workload]);
+        }
+#endif
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         lean_binding.server_tp = word_state;
         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding),
                 PROTECTED_RPC_OK);
         for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
             uint64_t samples[ADAPTER_NULL_CALLS];
+            uint64_t first = 0;
             for (size_t i = 0; i < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; i++) {
                 protected_rpc_message_t message = sweep_request(workload, i);
                 const uint64_t expected = sweep_expect(&message);
@@ -1388,28 +1395,22 @@ static int test_blackparrot_hardware_binding(env_t env)
                 test_eq(call.status, PROTECTED_RPC_OK);
                 test_assert(message.length > index);
                 test_eq(message.words[index], expected);
+                if (i == 0) {
+                    first = elapsed;
+                }
                 if (i >= ADAPTER_WARMUP_CALLS) {
                     samples[i - ADAPTER_WARMUP_CALLS] = elapsed;
                 }
             }
             char name[64];
             snprintf(name, sizeof(name), "sweep/%s/checked-words", sweep_names[workload]);
+            printf("SEL4_RPC_FIRST_SAMPLE path=%s cycles=%" PRIu64 "\n", name, first);
             print_cycle_distribution(name, samples, ADAPTER_NULL_CALLS);
         }
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
                 PROTECTED_RPC_OK);
-        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
-            char name[64];
-            snprintf(name, sizeof(name), "sweep/%s/lean-final",
-                     sweep_names[workload]);
-            print_cycle_distribution(name, lean_samples[workload],
-                                     ADAPTER_NULL_CALLS);
-            printf("SEL4_RPC_SWEEP_FAILURES path=lean-final workload=%s failed=%u\n",
-                   sweep_names[workload], lean_failures[workload]);
-        }
     }
-#endif
     for (size_t sample = 0; sample < ADAPTER_L1D_COLD_CALLS; sample++) {
         flush_l1_data_cache();
         const uint64_t sample_start = read_cycles();
@@ -1484,6 +1485,16 @@ static int test_blackparrot_hardware_binding(env_t env)
             test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware,
                                        &result), PROTECTED_RPC_OK);
             test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+        } else if (probe == 2) {
+            protected_rpc_message_t message = request;
+            const protected_rpc_word_result_t call =
+                protected_rpc_call_words(rpc_endpoint, &message);
+            test_eq(call.disposition, PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE);
+            test_eq(call.status, PROTECTED_RPC_REVOKED);
+            test_eq(message.length, 0);
+            for (size_t i = 0; i < PROTECTED_RPC_MAX_WORDS; i++) {
+                test_eq(message.words[i], 0);
+            }
         } else {
             test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware,
                                        &result), PROTECTED_RPC_REVOKED);
