@@ -191,10 +191,20 @@ package bp_common_pkg;
       ,l2_banks: `BP_ZP_L2_BANKS
       ,dcache_prefetch_full_line: `BP_ZP_DCACHE_PF_FULL
       ,dcache_prefetch_els: `BP_ZP_DCACHE_PF_ELS
+`ifdef BP_ZP_MT
+      // Replay + hardware contexts: two resident register banks and four
+      // logical contexts (BP_REPLAY_CTXSLOT gives each context a replay slot).
+      ,num_threads: 2
+      ,num_contexts: 4
+      ,branch_metadata_fwd_width: bp_default_cfg_p.branch_metadata_fwd_width
+                                  - $clog2(bp_default_cfg_p.num_threads)
+                                  + 1
+`else
       ,num_threads: 1
       ,num_contexts: 1
       ,branch_metadata_fwd_width: bp_default_cfg_p.branch_metadata_fwd_width
                                   - $clog2(bp_default_cfg_p.num_threads)
+`endif
 `ifdef BP_ZP_LEAN
       // FPGA fit (replay experiment): drop the catch-up integer pipe and the
       // two-bit-per-iteration dividers. ISA-neutral; changes timing only, so
