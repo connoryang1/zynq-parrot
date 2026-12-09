@@ -9,6 +9,7 @@ import subprocess
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("build", type=Path)
 parser.add_argument("output", type=Path)
+parser.add_argument("--batch-size", type=int, choices=(16, 64), default=16)
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 build = args.build.resolve()
@@ -28,7 +29,7 @@ for i in range(64):
         digest = (31 * digest + byte) % (1 << 64)
     index = (i + 1 + cents) % len(items)
 
-conditions = list(itertools.product(("direct", "process"), (1, 16)))
+conditions = list(itertools.product(("direct", "process"), (1, args.batch_size)))
 with (args.output / "native.csv").open("x") as trials, (args.output / "intervals.csv").open("x") as times:
     totals = csv.writer(trials, lineterminator="\n")
     intervals = csv.writer(times, lineterminator="\n")

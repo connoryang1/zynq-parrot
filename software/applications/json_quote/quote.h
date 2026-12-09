@@ -3,7 +3,12 @@
 #include "prpc.h"
 
 #define QUOTE_RECORDS 64u
+#ifndef QUOTE_BATCH
 #define QUOTE_BATCH 16u
+#endif
+#if QUOTE_BATCH != 16 && QUOTE_BATCH != 64
+#error Unsupported offline batch size
+#endif
 #define QUOTE_TEXT_MAX 32u
 
 /* Fixed-width wire result; both sides copy through byte-aligned buffers. */
@@ -15,6 +20,6 @@ typedef struct {
 } quote_stats;
 
 /* batch=1 releases each input only after checking and formatting the prior
- * reply. batch=16 replays the identical known-ahead request stream. */
+ * reply. batch=QUOTE_BATCH replays the identical known-ahead request stream. */
 int quote_run(const prpc_client *, unsigned batch, quote_clock, quote_stats *);
 #endif

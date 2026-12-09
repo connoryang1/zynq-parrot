@@ -24,8 +24,10 @@ static uint64_t now(void)
 int main(int argc, char **argv)
 {
     if (argc != 5) return 2;
-    unsigned batch = !strcmp(argv[4], "1") ? 1 : QUOTE_BATCH;
-    if (batch != 1 && strcmp(argv[4], "16")) return 2;
+    char batch_arg[8];
+    snprintf(batch_arg, sizeof(batch_arg), "%u", (unsigned)QUOTE_BATCH);
+    if (strcmp(argv[4], "1") && strcmp(argv[4], batch_arg)) return 2;
+    unsigned batch = strcmp(argv[4], "1") ? QUOTE_BATCH : 1;
     prpc_client client;
     prpc_direct direct;
     prpc_process *process = NULL;
