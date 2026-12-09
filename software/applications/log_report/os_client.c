@@ -61,7 +61,14 @@ uint64_t prpc_test_gate(uint64_t endpoint,uint64_t offset,uint64_t capacity,
         protected_rpc_word_result_t result = protected_rpc_call_words(
             (protected_rpc_endpoint_t){endpoint}, &request);
         if (result.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED ||
-            result.status != PROTECTED_RPC_OK || request.length != 1) return 3;
+            result.status != PROTECTED_RPC_OK || request.length != 1) {
+#ifdef PRPC_JSON_QUOTE
+            printf("JSON_QUOTE_CHECKED_FAILURE disposition=%u status=%u words=%u capacity=%" PRIu64 "\n",
+                   (unsigned)result.disposition, (unsigned)result.status,
+                   (unsigned)request.length, capacity);
+#endif
+            return 3;
+        }
         hardware_calls++;
         *reply = request.words[0];
         *meta = 1;
