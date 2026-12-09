@@ -1,5 +1,11 @@
+#ifdef PRPC_JSON_QUOTE
+#include "quote.h"
+#include <inttypes.h>
+#include <stdio.h>
+#else
 #include "log_report.h"
 #include "os_result.h"
+#endif
 #include "prpc_blackparrot.h"
 #include "protected_rpc.h"
 #include <sel4/config.h>
@@ -19,7 +25,11 @@
 #define APP_BADGE UINT64_C(0x61707002)
 #define SHADOW_PAGES 4
 extern const prpc_plugin prpc_plugin_v1;
+#ifdef PRPC_JSON_QUOTE
+static quote_stats quotes;
+#else
 static log_workspace workspace;
+#endif
 static prpc_packet lifecycle;
 static alignas(max_align_t) unsigned char persistent[65536],scratch[4096];
 static protected_rpc_route_t route;
@@ -69,6 +79,7 @@ static int direct(void *cookie,const prpc_call *request,prpc_result *result)
 }
 static int application(env_t env,unsigned fixture,unsigned mode,unsigned requests)
 {
+#ifndef PRPC_JSON_QUOTE
     test_init_data_t *input=env->simple.data;
     const log_fixture selected={.compressed=(const void *)input->app_input,
         .compressed_size=input->app_compressed_size,.original_size=input->app_original_size,
@@ -76,6 +87,7 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
     prpc_app_os_result *stats=&input->app_result;
     memset(stats,0,sizeof(*stats));stats->fixture=fixture;stats->mode=mode;
     test_assert(requests==1||requests==LOG_REPORT_REPEATS);stats->requests=requests;
+#endif
     software_calls=hardware_calls=0;
     const uint64_t begin=cycles();
     sel4utils_process_t worker={0};vka_object_t control={0},endpoint={0};
@@ -136,6 +148,16 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
     test_eq(lifecycle.status,0);test_eq(lifecycle.service_status,0);
     uint64_t initialized=cycles();
     uint64_t call_count=2; /* INIT and CLOSE surround the entire sequence. */
+#ifdef PRPC_JSON_QUOTE
+    unsigned batch = requests;
+    test_eq(quote_run(&client, batch, cycles, &quotes), PRPC_OK);
+    test_eq(quotes.requests, QUOTE_RECORDS);
+    test_eq(quotes.calls, QUOTE_RECORDS / batch);
+    test_eq(quotes.digest, UINT64_C(14352273844991147341));
+    test_eq(quotes.input_bytes, UINT64_C(384));
+    test_eq(quotes.output_bytes, UINT64_C(512));
+    call_count += quotes.calls;
+#else
     for(unsigned request=0;request<requests;request++){
         uint64_t request_started=cycles();
         test_eq(log_report_run(&client,&selected,mode==3?8192:1024,
@@ -149,6 +171,7 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
         stats->request_cycles[request]=cycles()-request_started;
         call_count+=workspace.calls;
     }
+#endif
     uint64_t processed=cycles();
     memset(&lifecycle,0,sizeof(prpc_header));lifecycle.abi=PRPC_WIRE_ABI;lifecycle.kind=PRPC_CLOSE;
     if(mode)test_eq(prpc_blackparrot_exchange(&binding,&lifecycle),0);
@@ -174,12 +197,51 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
         vka_free_object(&env->vka,&control);vka_free_object(&env->vka,&endpoint);
     }
     uint64_t finished=cycles();
+#ifdef PRPC_JSON_QUOTE
+    test_eq(software_calls, mode == 1 ? call_count : 0);
+    test_eq(hardware_calls, mode == 2 ? call_count : 0);
+    printf("JSON_QUOTE pos=%u mode=%u batch=%u requests=%" PRIu64
+           " calls=%" PRIu64 " software=%" PRIu64 " hardware=%" PRIu64
+           " in=%" PRIu64 " out=%" PRIu64 " digest=%" PRIu64 " setup=%" PRIu64
+           " init=%" PRIu64 " run=%" PRIu64 " fini=%" PRIu64 " cleanup=%" PRIu64
+           " body=%" PRIu64 "\n", fixture, mode, batch, quotes.requests, quotes.calls,
+           software_calls, hardware_calls, quotes.input_bytes, quotes.output_bytes,
+           quotes.digest, prepared-begin, initialized-prepared, quotes.elapsed,
+           finalized-processed, finished-finalized, finished-begin);
+    for (unsigned i = 0; i < quotes.calls; ++i)
+        printf("JSON_QUOTE_INTERVAL pos=%u call=%u cycles=%" PRIu64 "\n",
+               fixture, i, quotes.call_intervals[i]);
+    return sel4test_get_result();
+#else
     stats->setup=prepared-begin;stats->init=initialized-prepared;stats->run=processed-initialized;
     stats->fini=finalized-processed;stats->cleanup=finished-finalized;stats->body=finished-begin;
     stats->calls=call_count;stats->software_calls=software_calls;stats->hardware_calls=hardware_calls;
     if(mode)test_eq(stats->calls,software_calls+hardware_calls);
     stats->magic=PRPC_APP_RESULT_MAGIC;return sel4test_get_result();
+#endif
 }
+#ifdef PRPC_JSON_QUOTE
+/* Initialized data word supports rotations without changing executable code. */
+volatile uint64_t quote_order __attribute__((section(".data"))) = UINT64_C(0x51554f5400000000);
+static int run_quote_position(env_t env, unsigned pos)
+{
+#ifdef CONFIG_PLAT_BLACKPARROT
+    const unsigned offsets[] = {0, 1, 5, 2, 4, 3};
+#else
+    const unsigned offsets[] = {0, 1, 3, 2};
+#endif
+    unsigned n = sizeof(offsets) / sizeof(offsets[0]);
+    unsigned condition = (offsets[pos] + (uint32_t)quote_order) % n;
+    return application(env, pos, condition / 2, condition % 2 ? QUOTE_BATCH : 1);
+}
+#define QUOTE_TEST(name, pos) static int name(env_t env){return run_quote_position(env, pos);} \
+    DEFINE_TEST(name, "Verified JSON quote request and batch control", name, true)
+QUOTE_TEST(JSONQUOTE0, 0); QUOTE_TEST(JSONQUOTE1, 1);
+QUOTE_TEST(JSONQUOTE2, 2); QUOTE_TEST(JSONQUOTE3, 3);
+#ifdef CONFIG_PLAT_BLACKPARROT
+QUOTE_TEST(JSONQUOTE4, 4); QUOTE_TEST(JSONQUOTE5, 5);
+#endif
+#else
 #define APP_TEST(name,index,mode,count) static int name(env_t env){return application(env,index,mode,count);} \
     DEFINE_TEST(name,"Complete isolated-library access-log report",name,true)
 APP_TEST(PRPCLOG00A,0,0,1); APP_TEST(PRPCLOG00B,1,0,1); APP_TEST(PRPCLOG00C,2,0,1);
@@ -194,3 +256,4 @@ APP_TEST(PRPCLOG11A,0,1,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG11B,1,1,LOG_REPORT_
 APP_TEST(PRPCLOG12A,0,2,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG12B,1,2,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG12C,2,2,LOG_REPORT_REPEATS);
 #endif
 APP_TEST(PRPCLOG13A,0,3,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG13B,1,3,LOG_REPORT_REPEATS); APP_TEST(PRPCLOG13C,2,3,LOG_REPORT_REPEATS);
+#endif

@@ -1,0 +1,45 @@
+"""Validate a complete target transcript and its measured route for each case."""
+import argparse
+from pathlib import Path
+import re
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("log", type=Path)
+parser.add_argument("--platform", choices=("qemu", "fpga"), required=True)
+parser.add_argument("--trial", type=int, required=True)
+args = parser.parse_args()
+text = args.log.read_text(errors="replace").replace("\r", "")
+fpga = args.platform == "fpga"
+order = [0, 1, 5, 2, 4, 3] if fpga else [0, 1, 3, 2]
+if not 0 <= args.trial < len(order):
+    raise ValueError("Invalid trial index")
+assert "All is well in the universe" in text
+assert not re.search(r"(FAILURES DETECTED|CORE(?:\[\d+\])? FAIL|BSG FAIL|Test JSONQUOTE\d failed)", text)
+if fpga:
+    assert re.search(r"CORE(?:\[\d+\])? PASS", text) and "BSG PASS" in text
+    assert re.search(r"Returning from ps_main with RC: 0", text)
+def records(marker):
+    for line in text.splitlines():
+        if line.startswith(marker + " "):
+            fields = dict(field.split("=", 1) for field in line.split()[1:])
+            yield {key: int(value) for key, value in fields.items()}
+
+summaries = list(records("JSON_QUOTE"))
+assert [r["pos"] for r in summaries] == list(range(len(order)))
+intervals = list(records("JSON_QUOTE_INTERVAL"))
+assert all(0 <= r["pos"] < len(order) for r in intervals)
+for pos, row in enumerate(summaries):
+    condition = (order[pos] + args.trial) % len(order)
+    mode, batch = condition // 2, (16 if condition % 2 else 1)
+    calls = 64 // batch
+    assert (row["mode"], row["batch"], row["requests"], row["calls"]) == (mode, batch, 64, calls)
+    assert row["software"] == (calls + 2 if mode == 1 else 0)
+    assert row["hardware"] == (calls + 2 if mode == 2 else 0)
+    assert (row["in"], row["out"], row["digest"]) == (384, 512, 14352273844991147341)
+    samples = [r for r in intervals if r["pos"] == pos]
+    assert [r["call"] for r in samples] == list(range(calls))
+    assert all(r["cycles"] > 0 for r in samples)
+    assert sum(r["cycles"] for r in samples) <= row["run"]
+    assert sum(row[k] for k in ("setup", "init", "run", "fini", "cleanup")) <= row["body"]
+print(f"PASS {args.platform} trial {args.trial}: {len(order)} routes/profiles, "
+      f"{64 * len(order)} verified quotes and {len(intervals)} timing brackets")

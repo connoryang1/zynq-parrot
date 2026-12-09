@@ -14,10 +14,18 @@ parser.add_argument('--checkout',type=Path,default=Path('/dev/shm/prpc-applicati
 parser.add_argument('--build',type=Path,default=Path('/dev/shm/prpc-application-build'))
 parser.add_argument('--package',type=Path,default=Path('/dev/shm/prpc-application-package'))
 parser.add_argument('--output',type=Path,help='fresh evidence path; never overwrite accepted images')
-parser.add_argument('--persistent',action='store_true')
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--persistent',action='store_true')
+mode.add_argument('--json-quote',action='store_true')
+parser.add_argument('--nbf-tool',type=Path)
 parser.add_argument('--firmware-prefix',default='/home/coyang/zynq-parrot-sel4-integration/artifacts/opensbi-tools/bin/riscv64-opensbi-')
 args=parser.parse_args();root=Path(__file__).resolve().parents[1]
-out=args.output or root/'logs/protected-library-application-20261120';out.mkdir(parents=True,exist_ok=True)
+if args.json_quote and not args.output: parser.error('--json-quote requires a fresh --output')
+out=args.output or root/'logs/protected-library-application-20261120'
+out.mkdir(parents=True,exist_ok=True)
+if args.json_quote and any(out.iterdir()): parser.error('--output must be empty for JSON quotes')
+stem='json-quote' if args.json_quote else 'log-report'
+rotations=6 if args.json_quote else 4
 prefix=Path('/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-')
 server=args.build/'apps/sel4test-driver/sel4test-tests/sel4-rpc-server'
 dis=subprocess.check_output([str(prefix)+'objdump','-d',str(server)],text=True)
@@ -28,11 +36,11 @@ text=text[:start]+'# Application server has no per-service timestamp instrumenta
 text=text.replace('set -- --skip_zeros --config','set -- --skip_zeros --keep_mem_zeros --config')
 helper=original.with_name('package_log_report_nbf.sh');helper.write_text(text);helper.chmod(0o755)
 env=os.environ.copy();env.update(SEL4_CROSS_PREFIX=str(prefix),OPENSBI_CROSS_PREFIX=args.firmware_prefix,
-    OPENSBI_RISCV_ISA='rv64imafdc',NBF_TOOL=str(root/'import/black-parrot/bp_common/software/py/nbf.py'))
-base=args.package/'log-report-base.nbf'
+    OPENSBI_RISCV_ISA='rv64imafdc',NBF_TOOL=str(args.nbf_tool or root/'import/black-parrot/bp_common/software/py/nbf.py'))
+base=args.package/(stem+'-base.nbf')
 subprocess.run([str(helper),str(args.build),str(args.checkout/'tools/opensbi'),str(args.package),str(base)],env=env,check=True)
 firmware=args.package/'opensbi-build/platform/generic/blackparrot/firmware/fw_payload.elf'
-data=firmware.read_bytes();magic=struct.pack('<Q',0x5052504300000000)
+data=firmware.read_bytes();magic=struct.pack('<Q',0x51554f5400000000 if args.json_quote else 0x5052504300000000)
 positions=[i for i in range(len(data)) if data.startswith(magic,i)]
 assert len(positions)==1, f'ambiguous trial-order word in firmware: {positions}'
 offset=positions[0];assert data[:6]==b'\x7fELF\x02\x01'
@@ -51,11 +59,11 @@ assert record
 index,op,addr,value=record;shift=(address-addr)*8
 assert ((value>>shift)&255)==0
 images=[]
-for trial in range(4):
+for trial in range(rotations):
     changed=list(lines);new=value|(trial<<shift)
     changed[index]=f'{op:02x}_{addr:016x}_{new:016x}'
     assert sum(a!=b for a,b in zip(lines,changed))==(trial!=0)
-    path=out/f'prpc-log-report-order{trial}.nbf';path.write_text('\n'.join(changed)+'\n')
+    path=out/f'prpc-{stem}-order{trial}.nbf';path.write_text('\n'.join(changed)+'\n')
     images.append({'trial':trial,'nbf':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
 manifest={'source_checkpoint':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
     'carrier_checkpoint':'a0d6756c0fd81f1b4f6b0ff9c714be24e20dc727','trial_order_address':hex(address),
@@ -64,5 +72,9 @@ manifest={'source_checkpoint':subprocess.check_output(['git','rev-parse','HEAD']
     'persistent':args.persistent,'requests_per_sequence':[1,8] if args.persistent else [1],
     'profiles':{'direct':{'input':1024,'output':2048},'ipc-narrow':{'input':1024,'output':2048},
                 'hardware':{'input':1024,'output':2048},'ipc-wide':{'input':8192,'output':32768}}}
+if args.json_quote:
+    manifest.update(timing='service setup through cleanup; sequential input-to-verified-reply intervals and full offline block intervals retained',
+                    cases=6,trials=6,requests_per_sequence=[64],
+                    profiles=['direct','ordinary seL4 IPC','protected hardware'],batch_sizes=[1,16])
 (out/'images.json').write_text(json.dumps(manifest,indent=2)+'\n')
-print('PACKAGED four same-code images; only trial-order initialized data differs')
+print(f'PACKAGED {rotations} same-code images; only trial-order initialized data differs')
