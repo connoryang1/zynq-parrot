@@ -72,6 +72,54 @@ int main(void)
     assert(protected_rpc_blackparrot_attach(other, expected_token)
            == PROTECTED_RPC_DENIED);
 
+    /* Public word calls never retry. Only a completed, valid reply is exposed. */
+    protected_rpc_message_t words = request;
+    reset_arch(BP_RPC_OUTCOME_COMPLETED, bp_rpc_reply_meta(2, PROTECTED_RPC_OK));
+    protected_rpc_word_result_t word_call = protected_rpc_call_words(endpoint, &words);
+    assert(word_call.disposition == PROTECTED_RPC_ATTEMPT_COMPLETED);
+    assert(word_call.status == PROTECTED_RPC_OK && words.length == 2);
+    assert(words.words[0] == 0x10a && words.words[1] == 0x115);
+    assert(words.words[2] == 0 && words.words[3] == 0);
+    assert(arch_calls == 1 && software_calls == 0);
+
+    reset_arch(BP_RPC_OUTCOME_NOT_STARTED, 0);
+    words = request;
+    word_call = protected_rpc_call_words(other, &words);
+    assert(word_call.disposition == PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE);
+    assert(word_call.status == PROTECTED_RPC_UNSUPPORTED && arch_calls == 0);
+    words.length = PROTECTED_RPC_MAX_WORDS + 1;
+    word_call = protected_rpc_call_words(endpoint, &words);
+    assert(word_call.disposition == PROTECTED_RPC_ATTEMPT_REJECTED);
+    assert(word_call.status == PROTECTED_RPC_INVALID_ARGUMENT && words.length == 0);
+    assert(arch_calls == 0 && software_calls == 0);
+    words = request;
+    word_call = protected_rpc_call_words(endpoint, &words);
+    assert(word_call.disposition == PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE);
+    assert(word_call.status == PROTECTED_RPC_UNSUPPORTED && words.length == 0);
+    assert(arch_calls == 1 && software_calls == 0);
+
+    reset_arch(BP_RPC_OUTCOME_COMPLETED, UINT64_MAX);
+    words = request;
+    word_call = protected_rpc_call_words(endpoint, &words);
+    assert(word_call.disposition == PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED);
+    assert(word_call.status == PROTECTED_RPC_BACKEND_ERROR && !words.length);
+    assert(arch_calls == 1 && software_calls == 0);
+    assert(protected_rpc_blackparrot_detach(endpoint) == PROTECTED_RPC_OK);
+    assert(protected_rpc_blackparrot_attach(endpoint, ++expected_token) == PROTECTED_RPC_OK);
+
+    reset_arch(BP_RPC_OUTCOME_COMMITTED_FAILED, bp_rpc_failure_meta(BP_RPC_FAILURE_SERVER_FAULT));
+    words = request;
+    word_call = protected_rpc_call_words(endpoint, &words);
+    assert(word_call.disposition == PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED);
+    assert(word_call.status == PROTECTED_RPC_SERVER_FAULT && !words.length);
+    assert(arch_calls == 1 && software_calls == 0);
+    words = request;
+    word_call = protected_rpc_call_words(endpoint, &words);
+    assert(word_call.disposition == PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE);
+    assert(word_call.status == PROTECTED_RPC_REVOKED && arch_calls == 1);
+    assert(protected_rpc_blackparrot_detach(endpoint) == PROTECTED_RPC_OK);
+    assert(protected_rpc_blackparrot_attach(endpoint, ++expected_token) == PROTECTED_RPC_OK);
+
     reset_arch(BP_RPC_OUTCOME_COMPLETED,
                bp_rpc_reply_meta(2, PROTECTED_RPC_OK));
     assert(protected_rpc_call(endpoint, &request, &options, &result)

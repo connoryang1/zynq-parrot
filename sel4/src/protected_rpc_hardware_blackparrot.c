@@ -96,6 +96,44 @@ protected_rpc_status_t protected_rpc_blackparrot_detach(
     return PROTECTED_RPC_OK;
 }
 
+static protected_rpc_word_result_t decode_outcome(uint64_t outcome, uint64_t reply_meta)
+{
+    switch (outcome) {
+    case BP_RPC_OUTCOME_COMPLETED:
+        if (!bp_rpc_reply_meta_valid(reply_meta)
+            || bp_rpc_reply_status(reply_meta) > PROTECTED_RPC_BACKEND_ERROR) {
+            retire_binding();
+            return (protected_rpc_word_result_t){PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED,
+                                                 PROTECTED_RPC_BACKEND_ERROR};
+        }
+        return (protected_rpc_word_result_t){PROTECTED_RPC_ATTEMPT_COMPLETED,
+                                             (protected_rpc_status_t)bp_rpc_reply_status(reply_meta)};
+
+    case BP_RPC_OUTCOME_NOT_STARTED:
+        return (protected_rpc_word_result_t){PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE,
+                                             PROTECTED_RPC_UNSUPPORTED};
+
+    case BP_RPC_OUTCOME_REVOKED:
+        /* Kernel-side lifetime hooks can revoke without an explicit client
+         * UNBIND.  REVOKED is authoritative proof that this token can never
+         * start again, so release the local association and permit a fresh
+         * kernel binding.  Do not do this for transient NOT_STARTED. */
+        clear_binding();
+        return (protected_rpc_word_result_t){PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE,
+                                             PROTECTED_RPC_REVOKED};
+
+    case BP_RPC_OUTCOME_COMMITTED_FAILED:
+        retire_binding();
+        return (protected_rpc_word_result_t){PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED,
+                                             failure_status(reply_meta)};
+
+    default:
+        retire_binding();
+        return (protected_rpc_word_result_t){PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED,
+                                             PROTECTED_RPC_BACKEND_ERROR};
+    }
+}
+
 static protected_rpc_status_t blackparrot_try_call(
     protected_rpc_endpoint_t endpoint,
     const protected_rpc_message_t *request,
@@ -124,50 +162,16 @@ static protected_rpc_status_t blackparrot_try_call(
     const uint64_t outcome = protected_rpc_blackparrot_arch_call(
         bound_token, words, bp_rpc_request_meta(request->length), &reply_meta);
 
-    switch (outcome) {
-    case BP_RPC_OUTCOME_COMPLETED:
-        if (!bp_rpc_reply_meta_valid(reply_meta)
-            || bp_rpc_reply_status(reply_meta) > PROTECTED_RPC_BACKEND_ERROR) {
-            retire_binding();
-            result->disposition = PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED;
-            result->status = PROTECTED_RPC_BACKEND_ERROR;
-            return result->status;
-        }
+    const protected_rpc_word_result_t checked = decode_outcome(outcome, reply_meta);
+    result->disposition = checked.disposition;
+    result->status = checked.status;
+    if (checked.disposition == PROTECTED_RPC_ATTEMPT_COMPLETED) {
         result->reply.length = bp_rpc_reply_length(reply_meta);
         for (size_t word = 0; word < result->reply.length; word++) {
             result->reply.words[word] = words[word];
         }
-        result->disposition = PROTECTED_RPC_ATTEMPT_COMPLETED;
-        result->status = (protected_rpc_status_t)bp_rpc_reply_status(reply_meta);
-        return result->status;
-
-    case BP_RPC_OUTCOME_NOT_STARTED:
-        result->disposition = PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE;
-        result->status = PROTECTED_RPC_UNSUPPORTED;
-        return result->status;
-
-    case BP_RPC_OUTCOME_REVOKED:
-        /* Kernel-side lifetime hooks can revoke without an explicit client
-         * UNBIND.  REVOKED is authoritative proof that this token can never
-         * start again, so release the local association and permit a fresh
-         * kernel binding.  Do not do this for transient NOT_STARTED. */
-        clear_binding();
-        result->disposition = PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE;
-        result->status = PROTECTED_RPC_REVOKED;
-        return result->status;
-
-    case BP_RPC_OUTCOME_COMMITTED_FAILED:
-        retire_binding();
-        result->disposition = PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED;
-        result->status = failure_status(reply_meta);
-        return result->status;
-
-    default:
-        retire_binding();
-        result->disposition = PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED;
-        result->status = PROTECTED_RPC_BACKEND_ERROR;
-        return result->status;
     }
+    return result->status;
 }
 
 /* Experiment-only raw client: the same atomic call CSR without the generic
@@ -257,6 +261,37 @@ uint64_t protected_rpc_blackparrot_call_fast(
         bound_token, words, bp_rpc_request_meta((uint8_t)length), reply_meta);
 }
 #endif
+
+protected_rpc_word_result_t protected_rpc_call_words(
+    protected_rpc_endpoint_t endpoint, protected_rpc_message_t *message)
+{
+    protected_rpc_word_result_t checked;
+    uint64_t reply_meta = 0;
+    if (!protected_rpc_message_valid(message) || !endpoint.opaque) {
+        checked = (protected_rpc_word_result_t){PROTECTED_RPC_ATTEMPT_REJECTED,
+                                                PROTECTED_RPC_INVALID_ARGUMENT};
+    } else if (!bound_token || endpoint.opaque != bound_endpoint.opaque) {
+        checked = (protected_rpc_word_result_t){
+            PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE,
+            endpoint.opaque == bound_endpoint.opaque ? PROTECTED_RPC_REVOKED
+                                                     : PROTECTED_RPC_UNSUPPORTED};
+    } else {
+        for (size_t word = message->length; word < PROTECTED_RPC_MAX_WORDS; word++) {
+            message->words[word] = 0;
+        }
+        uint64_t outcome = protected_rpc_blackparrot_call_fast(
+            message->words, message->length, &reply_meta);
+        checked = decode_outcome(outcome, reply_meta);
+    }
+    if (message) {
+        message->length = checked.disposition == PROTECTED_RPC_ATTEMPT_COMPLETED
+                          ? bp_rpc_reply_length(reply_meta) : 0;
+        for (size_t word = message->length; word < PROTECTED_RPC_MAX_WORDS; word++) {
+            message->words[word] = 0;
+        }
+    }
+    return checked;
+}
 
 const protected_rpc_backend_t protected_rpc_hardware_backend = {
     .try_call = blackparrot_try_call,

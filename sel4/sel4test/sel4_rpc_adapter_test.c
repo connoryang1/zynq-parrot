@@ -672,14 +672,15 @@ static int test_blackparrot_hardware_binding(env_t env)
     seL4_Word badge = 0;
     seL4_MessageInfo_t ready = seL4_Recv(control_endpoint.cptr, &badge);
     test_eq(seL4_MessageInfo_get_label(ready), 0);
-    test_eq(seL4_MessageInfo_get_length(ready), 6);
+    test_eq(seL4_MessageInfo_get_length(ready), 7);
     const seL4_Word hardware_entry = seL4_GetMR(0);
     const seL4_Word hardware_gp = seL4_GetMR(1);
     const seL4_Word hardware_state = seL4_GetMR(2);
     const seL4_Word hardware_thread_entry = seL4_GetMR(3);
     const seL4_Word lean_entry = seL4_GetMR(4);
     const seL4_Word lean_state = seL4_GetMR(5);
-    test_assert(lean_entry != 0 && lean_state != 0);
+    const seL4_Word word_state = seL4_GetMR(6);
+    test_assert(lean_entry != 0 && lean_state != 0 && word_state != 0);
     test_assert(hardware_entry != 0);
     test_assert(hardware_gp != 0);
     test_assert(hardware_state != 0);
@@ -1370,6 +1371,32 @@ static int test_blackparrot_hardware_binding(env_t env)
             }
         }
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+        lean_binding.server_tp = word_state;
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding),
+                PROTECTED_RPC_OK);
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            uint64_t samples[ADAPTER_NULL_CALLS];
+            for (size_t i = 0; i < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; i++) {
+                protected_rpc_message_t message = sweep_request(workload, i);
+                const uint64_t expected = sweep_expect(&message);
+                const unsigned index = sweep_reply_index(&message);
+                const uint64_t start = read_cycles();
+                const protected_rpc_word_result_t call =
+                    protected_rpc_call_words(rpc_endpoint, &message);
+                const uint64_t elapsed = read_cycles() - start;
+                test_eq(call.disposition, PROTECTED_RPC_ATTEMPT_COMPLETED);
+                test_eq(call.status, PROTECTED_RPC_OK);
+                test_assert(message.length > index);
+                test_eq(message.words[index], expected);
+                if (i >= ADAPTER_WARMUP_CALLS) {
+                    samples[i - ADAPTER_WARMUP_CALLS] = elapsed;
+                }
+            }
+            char name[64];
+            snprintf(name, sizeof(name), "sweep/%s/checked-words", sweep_names[workload]);
+            print_cycle_distribution(name, samples, ADAPTER_NULL_CALLS);
+        }
+        test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
                 PROTECTED_RPC_OK);
         for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
@@ -1808,7 +1835,7 @@ static int test_dedicated_search_server_software(env_t env)
     seL4_MessageInfo_t ready = seL4_Recv(control_endpoint.cptr, &badge);
     test_eq(seL4_MessageInfo_get_label(ready), 0);
 #if defined(CONFIG_PLAT_BLACKPARROT)
-    test_eq(seL4_MessageInfo_get_length(ready), 6);
+    test_eq(seL4_MessageInfo_get_length(ready), 7);
 #else
     test_eq(seL4_MessageInfo_get_length(ready), 3);
 #endif

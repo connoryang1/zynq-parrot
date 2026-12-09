@@ -8,20 +8,6 @@
  * eligibility probe: checking and committing must not race revocation,
  * scheduling changes, or endpoint state.
  */
-typedef enum {
-    /* Service definitely did not begin; AUTO must invoke software exactly once. */
-    PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE = 0,
-
-    /* Service completed and reply is valid. */
-    PROTECTED_RPC_ATTEMPT_COMPLETED,
-
-    /* Service did not begin, but policy/arguments forbid fallback. */
-    PROTECTED_RPC_ATTEMPT_REJECTED,
-
-    /* Service crossed its commit point and failed; it must never be retried. */
-    PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED,
-} protected_rpc_attempt_disposition_t;
-
 typedef struct {
     protected_rpc_attempt_disposition_t disposition;
     protected_rpc_status_t status;

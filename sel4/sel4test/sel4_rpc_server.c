@@ -86,6 +86,34 @@ static uint64_t lean_handler(void *cookie, uint64_t badge, uint64_t meta,
     words[3] = 0;
     return bp_rpc_reply_meta(reply.length, (uint8_t)status);
 }
+/* The checked adapter passes an ordinary bounded C message to this service.
+ * The caller badge is authenticated by the binding. */
+static protected_rpc_status_t word_handler(
+    void *cookie, uint64_t badge, protected_rpc_message_t *message)
+{
+    const uint64_t *allowed = cookie;
+    if (badge != allowed[0] && (allowed[1] == 0 || badge != allowed[1])) {
+        message->length = 0;
+        return PROTECTED_RPC_DENIED;
+    }
+    if (message->length == 1) {
+        message->words[0]++;
+        return PROTECTED_RPC_OK;
+    }
+    const uint8_t length = message->length;
+    message->length = 0;
+    if (length == 2) {
+        return sel4_rpc_kv_get(message->words[0], message->words[1], message);
+    }
+    if (length == 3) {
+        return sel4_rpc_compute(message->words[0], message->words[1], message);
+    }
+    return PROTECTED_RPC_INVALID_ARGUMENT;
+}
+static protected_rpc_word_service_t word_service = {
+    .handler = word_handler, .cookie = server_expected_badge,
+};
+static protected_rpc_blackparrot_lean_server_t word_entry;
 static const protected_rpc_blackparrot_lean_server_t lean_server = {
     .handler = lean_handler,
     .cookie = server_expected_badge,
@@ -112,16 +140,12 @@ int main(int argc, char **argv)
         const seL4_CPtr done = (seL4_CPtr)strtoull(argv[3], NULL, 0);
         uint64_t ok = 0;
         if (protected_rpc_blackparrot_bind(ep, &client_binding) == PROTECTED_RPC_OK) {
-            const protected_rpc_call_options_t hardware = {
-                .route = PROTECTED_RPC_ROUTE_HARDWARE,
-            };
             for (uint64_t call = 0; call < calls; call++) {
                 protected_rpc_message_t request = {.length = 1, .words = {41}};
-                protected_rpc_call_result_t result;
-                if (protected_rpc_call(ep, &request, &hardware, &result)
-                        == PROTECTED_RPC_OK
-                    && result.path == PROTECTED_RPC_PATH_HARDWARE
-                    && result.reply.words[0] == 42) {
+                const protected_rpc_word_result_t result = protected_rpc_call_words(ep, &request);
+                if (result.disposition == PROTECTED_RPC_ATTEMPT_COMPLETED
+                    && result.status == PROTECTED_RPC_OK
+                    && request.length == 1 && request.words[0] == 42) {
                     ok++;
                 }
                 seL4_Yield();
@@ -184,7 +208,14 @@ int main(int argc, char **argv)
     }
     seL4_SetMR(4, lean_runtime.server_entry);
     seL4_SetMR(5, lean_runtime.server_tp);
-    const seL4_Word control_words = 6;
+    protected_rpc_blackparrot_server_runtime_t word_runtime;
+    if (protected_rpc_blackparrot_server_prepare_words(
+            &word_service, &word_entry, &word_runtime) != PROTECTED_RPC_OK) {
+        return PROTECTED_RPC_BACKEND_ERROR;
+    }
+    /* Both word paths use the same protected trampoline. */
+    seL4_SetMR(6, word_runtime.server_tp);
+    const seL4_Word control_words = 7;
 #else
     seL4_SetMR(0, 0);
     seL4_SetMR(1, 0);
