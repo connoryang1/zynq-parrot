@@ -67,6 +67,12 @@ uint64_t prpc_test_gate(uint64_t endpoint,uint64_t offset,uint64_t capacity,
                    (unsigned)result.disposition, (unsigned)result.status,
                    (unsigned)request.length, capacity);
 #endif
+            /* Only the trusted transport disposition can authorize a retry.
+             * An application reply with the same status cannot do so. */
+            if (result.disposition == PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE) {
+                if (result.status == PROTECTED_RPC_UNSUPPORTED) return 1;
+                if (result.status == PROTECTED_RPC_REVOKED) return 2;
+            }
             return 3;
         }
         hardware_calls++;
