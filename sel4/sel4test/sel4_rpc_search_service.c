@@ -63,7 +63,9 @@ uint64_t sel4_rpc_kv_key(uint64_t index)
 #define BT_INNER (BT_LEAVES / BT_FANOUT)
 static uint64_t bt_root[BT_INNER];
 static uint64_t bt_inner[BT_INNER][BT_FANOUT];
-static uint64_t bt_leaf_keys[BT_LEAVES][BT_FANOUT];
+/* Initial sorting spans all leaf keys. Keep them in a single C array so
+ * both sorting and per-leaf lookup index the same array object. */
+static uint64_t bt_leaf_keys[BT_KEYS];
 static uint64_t bt_leaf_values[BT_LEAVES][BT_FANOUT];
 static int bt_ready;
 
@@ -87,24 +89,24 @@ static void bt_sift(uint64_t *a, unsigned start, unsigned end)
 
 static void bt_init(void)
 {
-    uint64_t *keys = &bt_leaf_keys[0][0];
     for (unsigned i = 0; i < BT_KEYS; i++) {
-        keys[i] = sel4_rpc_kv_key(i);
+        bt_leaf_keys[i] = sel4_rpc_kv_key(i);
     }
     for (unsigned i = BT_KEYS / 2; i-- > 0;) {
-        bt_sift(keys, i, BT_KEYS);
+        bt_sift(bt_leaf_keys, i, BT_KEYS);
     }
     for (unsigned end = BT_KEYS; end-- > 1;) {
-        const uint64_t t = keys[0];
-        keys[0] = keys[end];
-        keys[end] = t;
-        bt_sift(keys, 0, end);
+        const uint64_t t = bt_leaf_keys[0];
+        bt_leaf_keys[0] = bt_leaf_keys[end];
+        bt_leaf_keys[end] = t;
+        bt_sift(bt_leaf_keys, 0, end);
     }
     for (unsigned leaf = 0; leaf < BT_LEAVES; leaf++) {
+        const uint64_t *keys = &bt_leaf_keys[leaf * BT_FANOUT];
         for (unsigned i = 0; i < BT_FANOUT; i++) {
-            bt_leaf_values[leaf][i] = bt_leaf_keys[leaf][i] ^ UINT64_C(0xa5a5a5a5a5a5a5a5);
+            bt_leaf_values[leaf][i] = keys[i] ^ UINT64_C(0xa5a5a5a5a5a5a5a5);
         }
-        bt_inner[leaf / BT_FANOUT][leaf % BT_FANOUT] = bt_leaf_keys[leaf][BT_FANOUT - 1];
+        bt_inner[leaf / BT_FANOUT][leaf % BT_FANOUT] = keys[BT_FANOUT - 1];
     }
     for (unsigned node = 0; node < BT_INNER; node++) {
         bt_root[node] = bt_inner[node][BT_FANOUT - 1];
@@ -128,7 +130,7 @@ static protected_rpc_status_t sel4_rpc_btree_get(uint64_t key,
     while (leaf + 1 < BT_FANOUT && bt_inner[node][leaf] < key) {
         leaf++;
     }
-    const uint64_t *leaf_keys = bt_leaf_keys[node * BT_FANOUT + leaf];
+    const uint64_t *leaf_keys = &bt_leaf_keys[(node * BT_FANOUT + leaf) * BT_FANOUT];
     reply->length = 2;
     reply->words[0] = 0;
     reply->words[1] = 0;

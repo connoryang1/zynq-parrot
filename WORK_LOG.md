@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **B+tree key storage corrected** — The point-lookup benchmark now sorts one flat key array, avoiding C pointer arithmetic across separately declared leaf subarrays. All 2,048 hits and 4,098 misses pass the independent host oracle before and after this source correction; direct, IPC and hardware paths in the new RV64 image share the corrected implementation.
+
 - **Checked register-call interface** — Added a public single-attempt word call and typed fixed-entry server adapter. The host contract tests cover reply validation, safe fallback, rejection, and terminal faults. The independent second-client path uses the new API, and the tagged RV64 benchmark rows await physical acceptance.
 
 - **RPC operand evidence corrected** — The disabled immediate-client probe in RL-073 counted 72 synthetic failures per workload. The harness now labels the skipped probe and can execute a matched, single-attempt metadata-order control.

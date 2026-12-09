@@ -459,6 +459,20 @@ checked-words sweep exercises this route alongside the earlier raw lean
 sweep. Their separately labeled rows measure the cost of the actual
 interfaces. Historical raw-lean cycle counts describe the earlier path.
 
+The standalone B+tree oracle checks all 2,048 inserted keys and 4,098
+absent neighbors and extremes. For a native run, GCC link-time optimization
+discards the unrelated RISC-V cycle-counter function before host assembly.
+
+```sh
+scratch=$(mktemp -d)
+mkdir -p "$scratch/sel4"
+touch "$scratch/sel4/config.h"
+gcc -flto -O2 -fsanitize=address,undefined -I"$scratch" -Isel4/include \
+    -Isel4/sel4test sel4/sel4test/sel4_rpc_search_service.c \
+    sel4/tests/protected_rpc_btree_test.c -o "$scratch/btree-test"
+"$scratch/btree-test"
+```
+
 ## Experimental seL4 kernel binding
 
 The pinned kernel patch in
