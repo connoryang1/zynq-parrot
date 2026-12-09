@@ -2,11 +2,14 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **Checked register ABI passed on r3** — The qualified seL4 guest passed all eight 64-sample workloads, the controlled operand regression, authority checks and two clients. Checked/generic/IPC median cycles were 427/548/1799 for null, 598/736/2067 for KV, and 770/820/2136 for flat B-tree. First and tail metrics and the raw board manifest are in `sel4/results/checked-words-r3/`.
+
 - **Guest verdict enforcement.** The seL4 board wrapper now requires an ordered core and host PASS even when control-program exits zero. The operand-order FPGA transcript passed the guard. Injected guest failure, reversed verdicts and missing output failed it.
 
 - **ASID-fix physical validation:** on `34d3f78c…` both the ASID-reuse kernel and stock kernel pass the full service sweep. Measured ASID-reuse speedups are 17.06× null, 7.87× KV GET and 6.48× B+tree in this session. [Results](sel4/results/asidtag-r3/medians.csv)
 
 - **Board recovery guard:** the seL4 runner used the readiness check even after a failed power cycle. It now propagates the power-control error before staging. Isolated shell stubs verified both failure and success paths.
+
 - **Adjacent RPC metadata write verified on r3** — The controlled PYNQ-Z2 guest at `42b39b04b` verified 16/16 one-word calls with zero intervening instructions and 16/16 with eight, at the same call PC, then passed the 3-test suite and both terminal markers. RL-073 records the archived synthetic-failure correction and the exact current board manifest.
 
 - **Checked-word benchmark built with RETARGET and the watchdog** — The fresh RV64 guest enables ASID reuse, local fences, the IPC fastpath, and budget 255. It records each workload’s first call and steady-state p95/max and checks cleared results on endpoint revocation. The ELF includes the controlled operand-order call and a separately linked second caller. Physical acceptance remains pending.
