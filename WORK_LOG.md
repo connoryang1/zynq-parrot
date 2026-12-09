@@ -2,9 +2,11 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **RPC operand evidence corrected** — The disabled immediate-client probe in RL-073 counted 72 synthetic failures per workload. The harness now labels the skipped probe and can execute a matched, single-attempt metadata-order control.
+
 - **RETARGET multi-client protected RPC qualified on FPGA — 2026-12-07:** the routed RETARGET+budget image (WNS +1.807 ns, 47,551 LUTs) passes the full seL4 suite: bindings park instead of revoking when other threads run, two differently badged clients share one prepared server (32/32 calls each), and authority changes still revoke (RL-074).
 
-- **Protected-call crossover measured on FPGA — 2026-12-07:** a register-only client cuts the protected null call to 261 cycles (generic 516, ordinary IPC 2,317, direct 33) and gives 6.4x over IPC for a server-private KV GET; speedup falls to 1.24x at ~8k cycles of service work (RL-073). Writing `a5` immediately before the call CSR fails every call on the board, so the client keeps the metadata write early; the lean server entry is still open.
+- **Protected-call crossover measured on FPGA — 2026-12-07:** a register-only client cuts the protected null call to 261 cycles (generic 516, ordinary IPC 2,317, direct 33) and gives 6.4x over IPC for a server-private KV GET; speedup falls to 1.24x at ~8k cycles of service work (RL-073). The passing client keeps its metadata write early. The later operand audit withdrew the 72-failure claim for the disabled immediate probe.
 
 - **seL4 IPC baseline validated — 2026-12-07:** kernel counters show 100% IPC fastpath hits; stock/ASID-reuse cross-VSpace round trips are 1,739/1,452 cycles on the PYNQ-Z2, and the protected null call is 520–536 cycles versus 2,336–2,372 through ordinary IPC (RL-072). Bind now rejects caller/server pairs whose implemented one-bit hardware ASIDs collide, closing a TLB-aliasing gap across the flush-free protected switch.
 
