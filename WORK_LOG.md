@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **Guest verdict enforcement.** The seL4 board wrapper now requires an ordered core and host PASS even when control-program exits zero. The operand-order FPGA transcript passed the guard. Injected guest failure, reversed verdicts and missing output failed it.
+
 - **ASID-fix physical validation:** on `34d3f78c…` both the ASID-reuse kernel and stock kernel pass the full service sweep. Measured ASID-reuse speedups are 17.06× null, 7.87× KV GET and 6.48× B+tree in this session. [Results](sel4/results/asidtag-r3/medians.csv)
 
 - **Board recovery guard:** the seL4 runner used the readiness check even after a failed power cycle. It now propagates the power-control error before staging. Isolated shell stubs verified both failure and success paths.

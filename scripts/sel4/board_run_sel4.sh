@@ -42,6 +42,17 @@ for nbf in "$@"; do
     PYNQ_CONTROL_PROGRAM_TIMEOUT_MS=${RUN_TIMEOUT_MS:-600000} \
         "$S/run_pynq_serial.sh" "$HOST" "$nbf" > "$out/$name.log" 2>&1
     rc=$?
+    # control-program can exit zero after a guest failure. Require the target
+    # and host verdicts in order. The foreground runner echoes its log tail.
+    if [[ $rc -eq 0 ]] && ! awk '
+        /CORE(\[0\])? FAIL|BSG FAIL|Test suite failed/ { failed=1 }
+        /CORE(\[0\])? PASS/ { core=1 }
+        /BSG PASS/ && core { done=1 }
+        END { exit !(done && !failed) }
+    ' "$out/$name.log"; then
+        echo "BOARD_FAIL missing or failed guest verdict for $name" | tee -a "$out/board.log"
+        rc=1
+    fi
     pass=$(grep -c "All is well\|Test suite passed\|_DONE" "$out/$name.log")
     echo "RUN $name rc=$rc markers=$pass" | tee -a "$out/board.log"
     if [[ $rc -ne 0 ]]; then
