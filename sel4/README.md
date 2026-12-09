@@ -487,6 +487,13 @@ is accepted only from the recorded caller through the recorded endpoint.
 
 The trusted wrapper in `src/protected_rpc_blackparrot_sel4.c` converts that
 token into the backend-private association used by `protected_rpc_call()`.
+The seL4 client stores its endpoint and token in thread-local storage. The
+kernel admits and retargets each client TCB individually, including siblings
+sharing a VSpace and CSpace. A thread joining or detaching a service therefore
+updates its own runtime association. Shared-address-space threads still trust
+one another with their process memory. Freestanding single-caller tests use
+static storage because their startup code supplies no TLS block.
+
 Applications still name only their ordinary endpoint; SATPs, hardware context
 IDs, slots, and tokens are not application inputs. Endpoint/TCB finalization,
 TCB VSpace replacement, ASID and ASID-pool deletion, and page/page-table

@@ -396,6 +396,25 @@ static int test_thread_resume_operations(
 }
 #endif
 
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+static int joined_sibling_calls(seL4_Word trigger, seL4_Word cap,
+                                seL4_Word count, seL4_Word unused)
+{
+    (void)unused;
+    const protected_rpc_endpoint_t ep = {.opaque = cap};
+    (void)seL4_Recv(trigger, NULL);
+    if (protected_rpc_blackparrot_join(ep) != PROTECTED_RPC_OK) return 1;
+    for (unsigned i = 0; i < count; i++) {
+        protected_rpc_message_t msg = {.length = 1, .words = {41}};
+        protected_rpc_word_result_t r = protected_rpc_call_words(ep, &msg);
+        if (r.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED ||
+            r.status != PROTECTED_RPC_OK || msg.length != 1 || msg.words[0] != 42) return 2;
+        seL4_Yield();
+    }
+    return protected_rpc_blackparrot_unbind(ep) == PROTECTED_RPC_OK ? 0 : 3;
+}
+#endif
+
 /* Deliberately bypass the caller runtime: a same-VSpace TCB must not gain
  * authority from either the token or the shared SATP. A zero-word request is
  * admissible to the transport; unauthorized entry would return COMPLETED
@@ -464,7 +483,7 @@ static void print_sweep(void)
 {
 #ifdef SEL4_RPC_IMMEDIATE_META_PROBE
     printf("SEL4_RPC_RAW_RETRIES total=%" PRIu64 "\n",
-           protected_rpc_blackparrot_raw_retries);
+           __atomic_load_n(&protected_rpc_blackparrot_raw_retries, __ATOMIC_RELAXED));
 #else
     printf("SEL4_RPC_SWEEP_SKIPPED path=hardware-raw-client reason=probe-disabled\n");
 #endif
@@ -1581,6 +1600,37 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         sel4utils_destroy_process(&client2, &env->vka);
         vka_free_object(&env->vka, &c2control);
+
+        /* Two TCBs now share both CSpace and VSpace. Finish creating their
+         * mappings before publishing the lease, then alternate checked calls. */
+        helper_thread_t sibling;
+        vka_object_t trigger;
+        test_eq(vka_alloc_endpoint(&env->vka, &trigger), 0);
+        create_helper_thread(env, &sibling);
+        set_helper_priority(env, &sibling, OUR_PRIO);
+        start_helper(env, &sibling, (helper_fn_t)joined_sibling_calls, trigger.cptr,
+                     rpc_endpoint.opaque, ADAPTER_MULTI_CLIENT_CALLS, 0);
+        seL4_Yield();
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &offered), PROTECTED_RPC_OK);
+        seL4_Send(trigger.cptr, seL4_MessageInfo_new(0, 0, 0, 0));
+        for (unsigned call = 0; call < ADAPTER_MULTI_CLIENT_CALLS; call++) {
+            protected_rpc_message_t msg = null_request;
+            protected_rpc_word_result_t r = protected_rpc_call_words(rpc_endpoint, &msg);
+            test_eq(r.disposition, PROTECTED_RPC_ATTEMPT_COMPLETED);
+            test_eq(r.status, PROTECTED_RPC_OK);
+            test_eq(msg.length, 1);
+            test_eq(msg.words[0], 42);
+            seL4_Yield();
+        }
+        test_eq(wait_for_helper(&sibling), 0);
+        test_eq(protected_rpc_call(rpc_endpoint, &null_request, &hardware, &result), PROTECTED_RPC_OK);
+        test_eq(result.reply.words[0], 42);
+        test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+        cleanup_helper(env, &sibling);
+        vka_free_object(&env->vka, &trigger);
+        printf("SEL4_RPC_SHARED_VSPACE clients=2 calls_each=%u owner-after-detach=42\n",
+               (unsigned)ADAPTER_MULTI_CLIENT_CALLS);
+
         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding), PROTECTED_RPC_OK);
         printf("SEL4_RPC_ENDPOINT_JOIN owner-opt-in=1 endpoint-rights=send+grant-reply "
                "server-tcb-transferred=0 calls=%u\n", (unsigned)ADAPTER_MULTI_CLIENT_CALLS);

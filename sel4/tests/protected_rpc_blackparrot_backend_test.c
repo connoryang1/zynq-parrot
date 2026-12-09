@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdint.h>
+#include <pthread.h>
 
 #include "blackparrot_rpc_abi.h"
 #include "protected_rpc_backend.h"
@@ -53,8 +54,40 @@ static void reset_arch(uint64_t outcome, uint64_t meta)
     software_calls = 0;
 }
 
+/* The owning caller stays attached while a sibling attaches and detaches.
+ * pthread_join orders the two mock invocations and all accesses to the mock. */
+static void *sibling_call(void *unused)
+{
+    (void)unused;
+    protected_rpc_endpoint_t endpoint = {.opaque = 12};
+    assert(protected_rpc_blackparrot_attach(endpoint, 102) == PROTECTED_RPC_OK);
+    expected_token = 102;
+    reset_arch(BP_RPC_OUTCOME_COMPLETED, bp_rpc_reply_meta(1, 0));
+    protected_rpc_message_t msg = {.length = 1};
+    assert(protected_rpc_call_words(endpoint, &msg).status == PROTECTED_RPC_OK);
+    assert(arch_calls == 1);
+    assert(protected_rpc_blackparrot_detach(endpoint) == PROTECTED_RPC_OK);
+    return NULL;
+}
+
+static void check_thread_bindings(void)
+{
+    protected_rpc_endpoint_t owner = {.opaque = 11};
+    assert(protected_rpc_blackparrot_attach(owner, 101) == PROTECTED_RPC_OK);
+    pthread_t sibling;
+    assert(pthread_create(&sibling, NULL, sibling_call, NULL) == 0);
+    assert(pthread_join(sibling, NULL) == 0);
+    expected_token = 101;
+    reset_arch(BP_RPC_OUTCOME_COMPLETED, bp_rpc_reply_meta(1, 0));
+    protected_rpc_message_t msg = {.length = 1};
+    assert(protected_rpc_call_words(owner, &msg).status == PROTECTED_RPC_OK);
+    assert(arch_calls == 1);
+    assert(protected_rpc_blackparrot_detach(owner) == PROTECTED_RPC_OK);
+}
+
 int main(void)
 {
+    check_thread_bindings();
     const protected_rpc_endpoint_t endpoint = {.opaque = 7};
     const protected_rpc_endpoint_t other = {.opaque = 8};
     const protected_rpc_message_t request = {
