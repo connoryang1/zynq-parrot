@@ -770,6 +770,14 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 
 The earlier ASID-reuse service ratios were projections. On bit `34d3f78c…`, top `20403e75d`, BlackParrot `e232bc1cf`, the exact previously failing ASID-reuse guest and its stock control both complete all three tests with CORE/BSG PASS and checked NBF identities. For 64 warm samples per service, the reuse-kernel IPC / lean service medians are 1,808 / 106 (null), 2,189 / 278 (KV), 2,215 / 342 (B+tree) and 10,050 / 8,336 (compute1024). These are measured 17.06×, 7.87×, 6.48× and 1.21× ratios for one board session. The stock control on the same image gives 23.32×, 9.12×, 7.94× and 1.28×. The raw-immediate-client diagnostic was disabled in these guests and is excluded. This suite qualifies the fixed-ASID service workload. It has no independent fastpath counters for every call, and it predates the checked public word API and B+tree C array cleanup. [Raw logs and medians](sel4/results/asidtag-r3/medians.csv)
 
+### Checked calls, shared clients, and callback cost on r3
+
+The reusable checked-word interface completed eight FPGA workloads. On its own image, same-run ordinary IPC versus checked medians were 1,799 versus 427 cycles for null, 2,067 versus 598 for KV GET, and 2,136 versus 770 for B+tree. A separate reverse-order boot reproduced the specialized client's 106-cycle null and 342-cycle B+tree medians. Distinguish the API path from the specialized call when quoting a result. [Checked guest](sel4/results/checked-words-r3/) · [Reverse-order boot](sel4/results/asidtag-reverse-r2/medians.csv)
+
+The endpoint-only delegation guest completed 32 hardware calls from each of two processes. An additional guest exercised two TCBs sharing an address space with independent thread-local client associations. Both checked 32 replies. The owner completed its final call after the sibling detached. The tests cover a fixed register service on one core. [Endpoint delegation](sel4/results/endpoint-join-r3/endpoint-join.log) · [Same-VSpace clients](sel4/results/shared-vspace-r3/thread-client.log)
+
+In a protected lookup with a private caller load, an early hint reduced the post-call interval in every paired sample. The median post-call savings were 46 cycles against no hint and 42 against a hint issued after the call. Median paired complete-interval savings were 22 and 15 cycles respectively, with 18/24 and 16/24 wins. The experiment shows that some memory cost can move off the caller's critical path. The size of the whole-request benefit depends on when the hint is issued and how much work the handoff already hides. [All 72 calls and paired results](sel4/results/compose-r3-0/checked.json)
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration
