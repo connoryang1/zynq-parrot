@@ -1,0 +1,12 @@
+--- a/sel4_rpc_server.c
++++ b/sel4_rpc_server.c
+@@ -57,7 +57,8 @@
+     config=(protected_rpc_server_config_t){.handler=bridge,.regions=&region,.region_count=1};
+ #ifdef CONFIG_PLAT_BLACKPARROT
+     protected_rpc_blackparrot_server_runtime_t runtime;
+-    if(protected_rpc_blackparrot_server_prepare(&config,&runtime))return 1;
++    static protected_rpc_blackparrot_library_entry_t entry;
++    if(protected_rpc_blackparrot_server_prepare_library(&config,&entry,&runtime))return 1;
+     seL4_SetMR(0,runtime.server_entry);seL4_SetMR(1,runtime.server_gp);seL4_SetMR(2,runtime.server_tp);
+ #else
+     seL4_SetMR(0,0);seL4_SetMR(1,0);seL4_SetMR(2,0);

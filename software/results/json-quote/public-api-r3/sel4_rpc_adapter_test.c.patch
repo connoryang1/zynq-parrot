@@ -1,0 +1,34 @@
+--- a/sel4_rpc_adapter_test.c
++++ b/sel4_rpc_adapter_test.c
+@@ -56,31 +56,6 @@
+     protected_rpc_buffer_ref_t ref={.region={APP_REGION},.offset=offset,.length=capacity};
+     if(!protected_rpc_encode_buffer(&request,0,ref))return 3;
+     request.length=4;request.words[3]=PRPC_WIRE_ABI;
+-#if defined(CONFIG_PLAT_BLACKPARROT) && defined(PRPC_CHECKED_WORDS)
+-    if (route == PROTECTED_RPC_ROUTE_HARDWARE) {
+-        protected_rpc_word_result_t result = protected_rpc_call_words(
+-            (protected_rpc_endpoint_t){endpoint}, &request);
+-        if (result.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED ||
+-            result.status != PROTECTED_RPC_OK || request.length != 1) {
+-#ifdef PRPC_JSON_QUOTE
+-            printf("JSON_QUOTE_CHECKED_FAILURE disposition=%u status=%u words=%u capacity=%" PRIu64 "\n",
+-                   (unsigned)result.disposition, (unsigned)result.status,
+-                   (unsigned)request.length, capacity);
+-#endif
+-            /* Only the trusted transport disposition can authorize a retry.
+-             * An application reply with the same status cannot do so. */
+-            if (result.disposition == PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE) {
+-                if (result.status == PROTECTED_RPC_UNSUPPORTED) return 1;
+-                if (result.status == PROTECTED_RPC_REVOKED) return 2;
+-            }
+-            return 3;
+-        }
+-        hardware_calls++;
+-        *reply = request.words[0];
+-        *meta = 1;
+-        return 0;
+-    }
+-#endif
+     protected_rpc_call_result_t result;
+     const protected_rpc_call_options_t options={.route=route};
+     if(protected_rpc_call((protected_rpc_endpoint_t){endpoint},&request,&options,&result)!=PROTECTED_RPC_OK||
