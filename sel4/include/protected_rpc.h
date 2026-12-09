@@ -86,6 +86,43 @@ protected_rpc_status_t protected_rpc_call(
     const protected_rpc_call_options_t *options,
     protected_rpc_call_result_t *result);
 
+typedef enum {
+    /* Service definitely did not begin; the caller may choose another transport. */
+    PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE = 0,
+
+    /* Service completed and reply is valid. */
+    PROTECTED_RPC_ATTEMPT_COMPLETED,
+
+    /* Service did not begin, but policy/arguments forbid fallback. */
+    PROTECTED_RPC_ATTEMPT_REJECTED,
+
+    /* Service crossed its commit point and failed; it must never be retried. */
+    PROTECTED_RPC_ATTEMPT_COMMITTED_FAILED,
+} protected_rpc_attempt_disposition_t;
+
+typedef struct {
+    protected_rpc_attempt_disposition_t disposition;
+    protected_rpc_status_t status;
+} protected_rpc_word_result_t;
+
+/* Try one bounded register call on a bound endpoint. Set the request length
+ * (0..4) and initialize that many words. On completion, message holds the reply.
+ * On other outcomes it is cleared. This entry never falls back or retries.
+ * Keep the original request if the caller intends to handle FALLBACK_SAFE. */
+protected_rpc_word_result_t protected_rpc_call_words(
+    protected_rpc_endpoint_t endpoint, protected_rpc_message_t *message);
+
+/* A fixed-entry service receives the kernel-installed caller badge and the
+ * request words. Set the reply length and words before returning the service
+ * status. Exclude undeclared words from both request and reply. */
+typedef protected_rpc_status_t (*protected_rpc_word_handler_t)(
+    void *cookie, uint64_t caller_badge, protected_rpc_message_t *message);
+
+typedef struct {
+    protected_rpc_word_handler_t handler;
+    void *cookie;
+} protected_rpc_word_service_t;
+
 /* Authenticated per-call state owned by the transport runtime. Handlers may
  * pass it to accessors and buffer resolution but cannot construct or inspect
  * its trusted region-table representation. */

@@ -439,6 +439,42 @@ decodes hardware request metadata, invokes the common dispatcher, and consumes
 the protected continuation. Service code supplies only its ordinary server
 configuration and never reads transport registers or emits `preturn`.
 
+## Bounded register calls
+
+A client that requires a hardware path can use
+`protected_rpc_call_words(endpoint, &message)` through the public header.
+The function attempts one call, checks the endpoint association and returned
+metadata, and replaces the input message with the verified-length reply. A
+non-completed result clears the message. Keep a copy of the request if the
+application may select a different transport after FALLBACK_SAFE. A rejected
+request or a committed failure requires the application to handle that
+outcome. A completed call carries the service's individual status.
+
+The typed `protected_rpc_word_service_t` handler receives a caller badge and
+a message with up to four words. It can check the badge and set the reply
+through ordinary C fields. The trusted binding code prepares the handler
+with `protected_rpc_blackparrot_server_prepare_words`; the service, its
+entry storage, and cookie must remain live throughout the binding. The
+checked-words sweep reports the first call for each workload and a
+post-warmup distribution on both kernel configurations. The RETARGET
+configuration also checks the disposition and cleared reply after
+revocation and exercises the API from an independent second caller.
+Historical raw-lean cycle counts describe the earlier path.
+
+The standalone B+tree oracle checks all 2,048 inserted keys and 4,098
+absent neighbors and extremes. For a native run, GCC link-time optimization
+discards the unrelated RISC-V cycle-counter function before host assembly.
+
+```sh
+scratch=$(mktemp -d)
+mkdir -p "$scratch/sel4"
+touch "$scratch/sel4/config.h"
+gcc -flto -O2 -fsanitize=address,undefined -I"$scratch" -Isel4/include \
+    -Isel4/sel4test sel4/sel4test/sel4_rpc_search_service.c \
+    sel4/tests/protected_rpc_btree_test.c -o "$scratch/btree-test"
+"$scratch/btree-test"
+```
+
 ## Experimental seL4 kernel binding
 
 The pinned kernel patch in

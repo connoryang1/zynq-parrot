@@ -7,10 +7,19 @@ This file records major accepted milestones and new engineering progress. Detail
 - **ASID-fix physical validation:** on `34d3f78c…` both the ASID-reuse kernel and stock kernel pass the full service sweep. Measured ASID-reuse speedups are 17.06× null, 7.87× KV GET and 6.48× B+tree in this session. [Results](sel4/results/asidtag-r3/medians.csv)
 
 - **Board recovery guard:** the seL4 runner used the readiness check even after a failed power cycle. It now propagates the power-control error before staging. Isolated shell stubs verified both failure and success paths.
+- **Adjacent RPC metadata write verified on r3** — The controlled PYNQ-Z2 guest at `42b39b04b` verified 16/16 one-word calls with zero intervening instructions and 16/16 with eight, at the same call PC, then passed the 3-test suite and both terminal markers. RL-073 records the archived synthetic-failure correction and the exact current board manifest.
+
+- **Checked-word benchmark built with RETARGET and the watchdog** — The fresh RV64 guest enables ASID reuse, local fences, the IPC fastpath, and budget 255. It records each workload’s first call and steady-state p95/max and checks cleared results on endpoint revocation. The ELF includes the controlled operand-order call and a separately linked second caller. Physical acceptance remains pending.
+
+- **B+tree key storage corrected** — The point-lookup benchmark now sorts one flat key array, avoiding C pointer arithmetic across separately declared leaf subarrays. All 2,048 hits and 4,098 misses pass the independent host oracle before and after this source correction; direct, IPC and hardware paths in the new RV64 image share the corrected implementation.
+
+- **Checked register-call interface** — Added a public single-attempt word call and typed fixed-entry server adapter. The host contract tests cover reply validation, safe fallback, rejection, and terminal faults. The independent second-client path uses the new API, and the tagged RV64 benchmark rows await physical acceptance.
+
+- **RPC operand evidence corrected** — The disabled immediate-client probe in RL-073 counted 72 synthetic failures per workload. The harness now labels the skipped probe and can execute a matched, single-attempt metadata-order control.
 
 - **RETARGET multi-client protected RPC qualified on FPGA — 2026-12-07:** the routed RETARGET+budget image (WNS +1.807 ns, 47,551 LUTs) passes the full seL4 suite: bindings park instead of revoking when other threads run, two differently badged clients share one prepared server (32/32 calls each), and authority changes still revoke (RL-074).
 
-- **Protected-call crossover measured on FPGA — 2026-12-07:** a register-only client cuts the protected null call to 261 cycles (generic 516, ordinary IPC 2,317, direct 33) and gives 6.4x over IPC for a server-private KV GET; speedup falls to 1.24x at ~8k cycles of service work (RL-073). Writing `a5` immediately before the call CSR fails every call on the board, so the client keeps the metadata write early; the lean server entry is still open.
+- **Protected-call crossover measured on FPGA — 2026-12-07:** a register-only client cuts the protected null call to 261 cycles (generic 516, ordinary IPC 2,317, direct 33) and gives 6.4x over IPC for a server-private KV GET; speedup falls to 1.24x at ~8k cycles of service work (RL-073). The passing client keeps its metadata write early. The later operand audit withdrew the 72-failure claim for the disabled immediate probe.
 
 - **seL4 IPC baseline validated — 2026-12-07:** kernel counters show 100% IPC fastpath hits; stock/ASID-reuse cross-VSpace round trips are 1,739/1,452 cycles on the PYNQ-Z2, and the protected null call is 520–536 cycles versus 2,336–2,372 through ordinary IPC (RL-072). Bind now rejects caller/server pairs whose implemented one-bit hardware ASIDs collide, closing a TLB-aliasing gap across the flush-free protected switch.
 

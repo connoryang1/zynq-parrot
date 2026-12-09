@@ -220,3 +220,42 @@ protected_rpc_status_t protected_rpc_blackparrot_server_prepare_lean(
     runtime->server_tp = (uint64_t)(uintptr_t)lean;
     return PROTECTED_RPC_OK;
 }
+
+static uint64_t dispatch_words(
+    void *cookie, uint64_t caller_badge, uint64_t request_meta,
+    uint64_t words[PROTECTED_RPC_MAX_WORDS])
+{
+    const protected_rpc_word_service_t *service = cookie;
+    protected_rpc_message_t message = {0};
+    protected_rpc_status_t status = PROTECTED_RPC_INVALID_ARGUMENT;
+    if (bp_rpc_request_meta_valid(request_meta)) {
+        message.length = bp_rpc_request_length(request_meta);
+        for (size_t i = 0; i < message.length; i++) {
+            message.words[i] = words[i];
+        }
+        status = service->handler(service->cookie, caller_badge, &message);
+        if (!protected_rpc_message_valid(&message)
+            || (unsigned)status > PROTECTED_RPC_BACKEND_ERROR) {
+            status = PROTECTED_RPC_BACKEND_ERROR;
+            message.length = 0;
+        }
+    }
+    for (size_t i = 0; i < PROTECTED_RPC_MAX_WORDS; i++) {
+        words[i] = i < message.length ? message.words[i] : 0;
+    }
+    return bp_rpc_reply_meta(message.length, status);
+}
+
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_words(
+    protected_rpc_word_service_t *service,
+    protected_rpc_blackparrot_lean_server_t *entry,
+    protected_rpc_blackparrot_server_runtime_t *runtime)
+{
+    if (!entry || !service || !service->handler) {
+        return protected_rpc_blackparrot_server_prepare_lean(NULL, runtime);
+    }
+    *entry = (protected_rpc_blackparrot_lean_server_t){
+        .handler = dispatch_words, .cookie = service,
+    };
+    return protected_rpc_blackparrot_server_prepare_lean(entry, runtime);
+}

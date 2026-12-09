@@ -61,6 +61,13 @@ typedef struct {
 protected_rpc_status_t protected_rpc_blackparrot_server_prepare_lean(
     const protected_rpc_blackparrot_lean_server_t *lean,
     protected_rpc_blackparrot_server_runtime_t *runtime);
+/* service and entry must outlive the binding. The adapter converts hardware
+ * metadata to the public word API before invoking the handler. */
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_words(
+    protected_rpc_word_service_t *service,
+    protected_rpc_blackparrot_lean_server_t *entry,
+    protected_rpc_blackparrot_server_runtime_t *runtime);
+
 /* Lean client: one call with no message marshalling. Returns the hardware
  * outcome; NOT_STARTED means the service never ran (safe to fall back). */
 uint64_t protected_rpc_blackparrot_call_fast(
