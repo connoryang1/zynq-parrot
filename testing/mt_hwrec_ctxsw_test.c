@@ -1,6 +1,7 @@
 /* Replay driven by hardware context switches (BP_REPLAY_CTXSLOT).
  * Three logical hardware contexts on two resident banks: U-mode user
- * contexts A (0) and B (1) and an M-mode kernel-service context S (2). Each
+ * contexts A (0) and B (1) and an S-mode kernel-service context S (2), as a
+ * Linux kernel runs (CS_SERVICE_M=1 keeps it in M mode). Each
  * user turn works on its
  * own data and code, thrashes L1 I/D, then "calls" the service with a
  * hardware switch (CSR 0x800); the service touches shared and per-caller
@@ -78,17 +79,19 @@ static void __attribute__((noreturn)) user_loop(void) {
   }
 }
 
-/* Drop this context to U mode at user_loop. */
+/* Drop this context to privilege mode mpp (0 = U, 1 = S) at entry. */
 static void __attribute__((noreturn)) trap_fail(void);
-static void __attribute__((noreturn)) to_user(void) {
+static void __attribute__((noreturn)) drop_to(uint64_t entry, uint64_t mpp) {
   uint64_t st;
   __asm__ volatile("csrw mtvec, %0" :: "r"((uint64_t)trap_fail));
   __asm__ volatile("csrw mcounteren, %0" :: "r"(-1ull));
-  __asm__ volatile("csrw mepc, %0" :: "r"((uint64_t)user_loop));
+  __asm__ volatile("csrw scounteren, %0" :: "r"(-1ull));
+  __asm__ volatile("csrw mepc, %0" :: "r"(entry));
   __asm__ volatile("csrr %0, mstatus" : "=r"(st));
-  __asm__ volatile("csrw mstatus, %0\n mret" :: "r"(st & ~(3ull << 11)) : "memory");
+  __asm__ volatile("csrw mstatus, %0\n mret" :: "r"((st & ~(3ull << 11)) | (mpp << 11)) : "memory");
   __builtin_unreachable();
 }
+static void __attribute__((noreturn)) to_user(void) { drop_to((uint64_t)user_loop, 0); }
 
 static void __attribute__((noreturn)) trap_fail(void) {
   uint64_t c, e; __asm__ volatile("csrr %0, mcause\n csrr %1, mepc" : "=r"(c), "=r"(e));
@@ -121,6 +124,15 @@ static void __attribute__((noreturn)) report(void) {
   for (;;) ;
 }
 
+#ifndef CS_SERVICE_M
+#define CS_SERVICE_M 0
+#endif
+static void __attribute__((noreturn)) service(void);
+static void __attribute__((noreturn)) to_service(void) {
+  if (CS_SERVICE_M) service();
+  drop_to((uint64_t)service, 1);
+}
+
 static void __attribute__((noreturn)) service(void) {
   for (;;) {
     unsigned c = caller;
@@ -145,6 +157,6 @@ int main(void) {
                    "la t0, 1f\n csrw dpc, t0\n dret\n1:" ::: "t0", "memory");
   __asm__ volatile("csrw mtvec, %0" :: "r"((uint64_t)trap_fail));
   seed_thread(1, &b_stack[512], (uint64_t)to_user);
-  seed_thread(2, &s_stack[512], (uint64_t)service);
+  seed_thread(2, &s_stack[512], (uint64_t)to_service);
   to_user();
 }
