@@ -24,7 +24,7 @@ export PYNQ_CONTROL_PROGRAM_SHA256=${PYNQ_CONTROL_PROGRAM_SHA256:-2dd9c411614af2
 POWER_URL=$(grep -o "http[^ \"']*" /home/coyang/power_cycle.sh | head -1)
 
 recover() {
-    PYNQ_POWER_STATE_URL=$POWER_URL "$S/power_cycle_pynq.sh" "$HOST" >> "$out/board.log" 2>&1
+    PYNQ_POWER_STATE_URL=$POWER_URL "$S/power_cycle_pynq.sh" "$HOST" >> "$out/board.log" 2>&1 || return 1
     "$S/wait_pynq_ready.sh" "$HOST" >> "$out/board.log" 2>&1
 }
 stage_and_load() {
