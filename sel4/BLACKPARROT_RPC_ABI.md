@@ -42,6 +42,30 @@ provide a server virtual address in a request. Zero region size retains the
 scalar-only binding. Larger regions, multiple regions, read-only caller maps,
 and selective rather than whole-binding revocation remain later ABI versions.
 
+## Endpoint-only participation in a prepared register service
+
+On RETARGET kernels a trusted owner can set
+`PROTECTED_RPC_BLACKPARROT_BIND_ALLOW_JOIN` during the initial BIND. The owner
+must still hold the server TCB capability and choose a fixed entry, explicit
+word bounds, and no shared region. The service can apply its per-call badge
+policy in its handler. The kernel rejects this option for passive continuations
+and shared-region descriptors.
+
+A participant calls `protected_rpc_blackparrot_join(endpoint)`. Its seL4 Call
+has label `BP_RPC_SEL4_JOIN_LABEL`, length zero, and zero extra capabilities.
+A send-capable endpoint with GrantReply or Grant is required. The kernel
+derives the badge from that endpoint and accepts only the already prepared
+endpoint/server and an eligible caller in a distinct address space. Kernel
+exit retargets the existing lease to the selected TCB. The participant
+receives its own token through the trusted client adapter and can unbind
+that token. Owner departure, server retirement, and endpoint authority
+changes end the delegation. The additional TCB-capability BIND path still
+checks all bootstrap arguments against the installed descriptor.
+
+The two-process test grants the joining caller Send and GrantReply on a
+badged service endpoint. Its process starts after the owner publishes the
+fixed register-only handler. The server TCB capability stays with the owner.
+
 ## Descriptor
 
 The single hardware slot contains:

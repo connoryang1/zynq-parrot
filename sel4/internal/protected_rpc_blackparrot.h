@@ -7,6 +7,7 @@
 
 enum {
     PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME = 1u << 0,
+    PROTECTED_RPC_BLACKPARROT_BIND_ALLOW_JOIN = 1u << 1,
 };
 
 /*
@@ -99,6 +100,10 @@ protected_rpc_status_t protected_rpc_blackparrot_server_test_dispatch(
 protected_rpc_status_t protected_rpc_blackparrot_bind(
     protected_rpc_endpoint_t endpoint,
     const protected_rpc_blackparrot_binding_t *binding);
+
+/* Participate in an owner-enabled fixed register service using an ordinary
+ * badged endpoint with Call rights. No bootstrap arguments or extra caps. */
+protected_rpc_status_t protected_rpc_blackparrot_join(protected_rpc_endpoint_t endpoint);
 
 protected_rpc_status_t protected_rpc_blackparrot_unbind(
     protected_rpc_endpoint_t endpoint);

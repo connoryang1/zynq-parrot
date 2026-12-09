@@ -28,11 +28,12 @@ seL4_MessageInfo_t seL4_Call(seL4_CPtr endpoint, seL4_MessageInfo_t info)
     kernel_calls++;
     called_endpoint = endpoint;
     called_info = info;
-    if (seL4_MessageInfo_get_label(info) == BP_RPC_SEL4_BIND_LABEL
+    if ((seL4_MessageInfo_get_label(info) == BP_RPC_SEL4_BIND_LABEL
+         || seL4_MessageInfo_get_label(info) == BP_RPC_SEL4_JOIN_LABEL)
         && call_error == seL4_NoError) {
         mock_sel4_mrs[0] = kernel_token;
     }
-    return seL4_MessageInfo_new(call_error, 0, 0, 0);
+    return seL4_MessageInfo_new(call_error, 0, 0, call_error == seL4_NoError);
 }
 
 protected_rpc_status_t protected_rpc_blackparrot_attach(
@@ -159,6 +160,21 @@ int main(void)
            == PROTECTED_RPC_DENIED);
     assert(attached_token == 0);
     assert(kernel_calls == 1 && attach_calls == 0 && detach_calls == 0);
+
+    reset();
+    protected_rpc_blackparrot_binding_t offered = binding;
+    offered.flags = PROTECTED_RPC_BLACKPARROT_BIND_ALLOW_JOIN;
+    assert(protected_rpc_blackparrot_bind(endpoint, &offered) == PROTECTED_RPC_OK);
+    assert(mock_sel4_mrs[4] == (bp_rpc_sel4_counts(4, 2) | BP_RPC_SEL4_COUNTS_ALLOW_JOIN));
+    reset();
+    assert(protected_rpc_blackparrot_join(endpoint) == PROTECTED_RPC_OK);
+    assert(seL4_MessageInfo_get_label(called_info) == BP_RPC_SEL4_JOIN_LABEL);
+    assert(seL4_MessageInfo_get_length(called_info) == 0);
+    assert(mock_sel4_caps[0] == 0 && attached_token == kernel_token);
+    reset();
+    call_error = seL4_IllegalOperation;
+    assert(protected_rpc_blackparrot_join(endpoint) == PROTECTED_RPC_DENIED);
+    assert(attach_calls == 0 && detach_calls == 0);
 
     /* A local attach failure must revoke the descriptor just installed. */
     reset();

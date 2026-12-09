@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **Least-authority endpoint JOIN** — A fixed register service can opt into additional seL4 callers using only a badged Send+GrantReply endpoint capability. Host kernel and runtime tests cover admission, wrong endpoint or rights, owner teardown, distinct client tokens, and refusal of shared regions and passive continuations. The physical multi-client guest is pending.
+
 - **B+tree key storage corrected** — The point-lookup benchmark now sorts one flat key array, avoiding C pointer arithmetic across separately declared leaf subarrays. All 2,048 hits and 4,098 misses pass the independent host oracle before and after this source correction; direct, IPC and hardware paths in the new RV64 image share the corrected implementation.
 
 - **Checked register-call interface** — Added a public single-attempt word call and typed fixed-entry server adapter. The host contract tests cover reply validation, safe fallback, rejection, and terminal faults. The independent second-client path uses the new API, and the tagged RV64 benchmark rows await physical acceptance.

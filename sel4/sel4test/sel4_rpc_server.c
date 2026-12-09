@@ -123,23 +123,16 @@ static const protected_rpc_blackparrot_lean_server_t lean_server = {
 int main(int argc, char **argv)
 {
 #if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
-    if (argc == 5
-        && strtoull(argv[4], NULL, 0) == SEL4_RPC_SECOND_CLIENT_MAGIC) {
+    if (argc == 4
+        && strtoull(argv[3], NULL, 0) == SEL4_RPC_SECOND_CLIENT_MAGIC) {
         /* Client mode: a second caller in its own VSpace binds to the already
          * prepared server and alternates calls with the first client. */
         const protected_rpc_endpoint_t ep = {
             .opaque = (seL4_CPtr)strtoull(argv[0], NULL, 0)};
-        const protected_rpc_blackparrot_binding_t client_binding = {
-            .server_tcb = strtoull(argv[1], NULL, 0),
-            .server_entry = 1,
-            .server_sp = 16,
-            .request_words = 4,
-            .reply_words = 4,
-        };
-        const uint64_t calls = strtoull(argv[2], NULL, 0);
-        const seL4_CPtr done = (seL4_CPtr)strtoull(argv[3], NULL, 0);
+        const uint64_t calls = strtoull(argv[1], NULL, 0);
+        const seL4_CPtr done = (seL4_CPtr)strtoull(argv[2], NULL, 0);
         uint64_t ok = 0;
-        if (protected_rpc_blackparrot_bind(ep, &client_binding) == PROTECTED_RPC_OK) {
+        if (protected_rpc_blackparrot_join(ep) == PROTECTED_RPC_OK) {
             for (uint64_t call = 0; call < calls; call++) {
                 protected_rpc_message_t request = {.length = 1, .words = {41}};
                 const protected_rpc_word_result_t result = protected_rpc_call_words(ep, &request);
