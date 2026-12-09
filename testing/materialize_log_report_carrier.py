@@ -13,9 +13,14 @@ parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--seed',type=Path,default=Path('/home/coyang/zynq-parrot-sel4-integration/artifacts/sel4'))
 parser.add_argument('--checkout',type=Path,default=Path('/dev/shm/prpc-application-sel4'))
 parser.add_argument('--carrier',type=Path,default=Path('/dev/shm/prpc-application-carrier'))
+modes=parser.add_mutually_exclusive_group()
+modes.add_argument('--rpc-r3-checked',action='store_true',help='add the verified one-attempt client to the r3 carrier')
+modes.add_argument('--rpc-r3',action='store_true',help='pin the ASID-tag/retarget seL4 evaluation carrier')
 args=parser.parse_args()
 root=Path(__file__).resolve().parents[1]
-checkpoint='a0d6756c0fd81f1b4f6b0ff9c714be24e20dc727'
+checkpoint=('a73d513b64179fe1582b1c084e6beb14bf479e83' if args.rpc_r3_checked else
+            'adabc478086215c3c22324566159746dc6761f12' if args.rpc_r3 else
+            'a0d6756c0fd81f1b4f6b0ff9c714be24e20dc727')
 args.checkout.mkdir(parents=True,exist_ok=True);args.carrier.mkdir(parents=True,exist_ok=True)
 manifest=args.seed/'.repo/manifests'
 tree=ET.fromstring((manifest/'default.xml').read_text())
@@ -55,8 +60,9 @@ for repository,patch in [('kernel','sel4-blackparrot-rpc-kernel.patch'),('projec
     path=args.carrier/'sel4/patches'/patch
     applied=subprocess.run(['git','-C',str(args.checkout/repository),'apply','--reverse','--check',str(path)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
     if not applied:subprocess.run(['git','-C',str(args.checkout/repository),'apply',str(path)],check=True)
-data={'carrier_checkpoint':checkpoint,'purpose':'unchanged accepted descriptor-v1 OS carrier for same-platform application comparison',
+data={'carrier_checkpoint':checkpoint,'purpose':('ASID-tag seL4 app controls' if args.rpc_r3 or args.rpc_r3_checked else 'accepted descriptor-v1 OS carrier'),
       'checkout':str(args.checkout),'carrier':str(args.carrier),'projects':dict(projects)}
+(args.carrier/'source.json').write_text(json.dumps(data,indent=2)+'\n')
 destination=root/'logs/protected-library-application-20261120';destination.mkdir(exist_ok=True)
 (destination/('carrier-'+args.checkout.name+'.json')).write_text(json.dumps(data,indent=2)+'\n')
 print('Materialized isolated accepted OS carrier; integration agent sources unchanged')

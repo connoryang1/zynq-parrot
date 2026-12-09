@@ -73,6 +73,31 @@ manifest={'source_checkpoint':subprocess.check_output(['git','rev-parse','HEAD']
     'profiles':{'direct':{'input':1024,'output':2048},'ipc-narrow':{'input':1024,'output':2048},
                 'hardware':{'input':1024,'output':2048},'ipc-wide':{'input':8192,'output':32768}}}
 if args.json_quote:
+    identity=args.carrier/'source.json'
+    if identity.exists():
+        manifest['carrier_checkpoint']=json.loads(identity.read_text())['carrier_checkpoint']
+    checked=manifest['carrier_checkpoint']=='a73d513b64179fe1582b1c084e6beb14bf479e83'
+    if checked:
+        kernel=args.build/'kernel/kernel.elf'
+        client=server.with_name('sel4test-tests')
+        assert b'JSON_QUOTE_KERNEL_FAULT cause=' in kernel.read_bytes()
+        assert b'JSON_QUOTE_CONTROL kind=' in client.read_bytes()
+        names=subprocess.check_output([str(prefix)+'nm',str(client)],text=True)
+        assert ' protected_rpc_call_words' in names
+        config=(args.build/'kernel/gen_config/kernel/gen_config.h').read_text().splitlines()
+        flags=dict(line.split()[1:3] for line in config if line.startswith('#define CONFIG_') and len(line.split())>=3)
+        for key,value in [('CONFIG_BLACKPARROT_RPC_RETARGET','1'),('CONFIG_BLACKPARROT_ASID_REUSE','1'),
+                          ('CONFIG_BLACKPARROT_RPC_BUDGET_UNITS','255'),('CONFIG_BLACKPARROT_UP_LOCAL_FENCE','1'),
+                          ('CONFIG_PRINTING','1')]:
+            assert flags[key]==value, (key,flags[key])
+        digest=lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest['qualification']={'kernel_sha256':digest(kernel),'server_sha256':digest(server),
+             'client_sha256':digest(client),'elfloader_sha256':digest(args.build/'elfloader/elfloader'),
+             'fault_reporter_source_sha256':digest(args.checkout/'kernel/src/plat/blackparrot/machine/rpc.c'),
+             'qualification_cases':2,'timing_cases':6,
+             'accepted_causes':{'synchronous':2,'budget':10},'budget_cycles':65280,
+             'checks':'bad binding denied, hardware fault, revoked retry, successful fresh binding and full quote replies',
+             'required_rtl':'e232bc1cf5 (top 20403e75d) or separately qualified compatible implementation'}
     manifest.update(timing='service setup through cleanup; sequential input-to-verified-reply intervals and full offline block intervals retained',
                     cases=6,trials=6,requests_per_sequence=[64],
                     profiles=['direct','ordinary seL4 IPC','protected hardware'],batch_sizes=[1,16])

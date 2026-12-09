@@ -18,6 +18,9 @@
 #include <string.h>
 #ifdef CONFIG_PLAT_BLACKPARROT
 #include "protected_rpc_blackparrot.h"
+#ifdef PRPC_JSON_R3
+#include "controls.h"
+#endif
 #endif
 #include "../helpers.h"
 #include "test_init_data.h"
@@ -53,6 +56,18 @@ uint64_t prpc_test_gate(uint64_t endpoint,uint64_t offset,uint64_t capacity,
     protected_rpc_buffer_ref_t ref={.region={APP_REGION},.offset=offset,.length=capacity};
     if(!protected_rpc_encode_buffer(&request,0,ref))return 3;
     request.length=4;request.words[3]=PRPC_WIRE_ABI;
+#if defined(CONFIG_PLAT_BLACKPARROT) && defined(PRPC_CHECKED_WORDS)
+    if (route == PROTECTED_RPC_ROUTE_HARDWARE) {
+        protected_rpc_word_result_t result = protected_rpc_call_words(
+            (protected_rpc_endpoint_t){endpoint}, &request);
+        if (result.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED ||
+            result.status != PROTECTED_RPC_OK || request.length != 1) return 3;
+        hardware_calls++;
+        *reply = request.words[0];
+        *meta = 1;
+        return 0;
+    }
+#endif
     protected_rpc_call_result_t result;
     const protected_rpc_call_options_t options={.route=route};
     if(protected_rpc_call((protected_rpc_endpoint_t){endpoint},&request,&options,&result)!=PROTECTED_RPC_OK||
@@ -97,23 +112,53 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
     prpc_blackparrot binding={0};prpc_client client;
     prpc_server local={.plugin=&prpc_plugin_v1,.context={
         .persistent={persistent,sizeof(persistent),0},.scratch={scratch,sizeof(scratch),0}}};
+#if defined(CONFIG_PLAT_BLACKPARROT) && defined(PRPC_JSON_R3)
+    protected_rpc_blackparrot_binding_t control_binding = {0};
+    const bool control_test = fixture >= 6;
+#endif
     if(mode){
         test_eq(vka_alloc_endpoint(&env->vka,&endpoint),0);
         test_eq(vka_alloc_endpoint(&env->vka,&control),0);
         sel4utils_process_config_t config=process_config_default_simple(&env->simple,"sel4-rpc-server",OUR_PRIO);
         config=process_config_asid_pool(config,env->asid_pool);
         config=process_config_create_cnode(config,10);
+#ifdef PRPC_CHECKED_WORDS
+        /* Route ordinary process faults to a private endpoint owned by this
+         * caller. The child never receives an endpoint to the test driver. */
+        config=process_config_fault_endpoint(config,control);
+#else
         config=process_config_fault_endpoint(config,(vka_object_t){.cptr=env->endpoint});
+#endif
         test_eq(sel4utils_configure_process_custom(&worker,&env->vka,&env->vspace,config),0);
         shared=vspace_new_pages(&env->vspace,seL4_AllRights,pages,seL4_PageBits);test_assert(shared);
         remote_shared=vspace_share_mem(&env->vspace,&worker.vspace,shared,pages,seL4_PageBits,seL4_AllRights,true);
         test_assert(remote_shared);
         cspacepath_t path;vka_cspace_make_path(&env->vka,endpoint.cptr,&path);
+#ifdef PRPC_CHECKED_WORDS
+        seL4_CPtr remote_endpoint = sel4utils_mint_cap_to_process(
+            &worker, path, seL4_CapRights_new(false, false, true, false), 0);
+#else
         seL4_CPtr remote_endpoint=sel4utils_copy_path_to_process(&worker,path);
+#endif
         test_eq(vka_cspace_alloc_path(&env->vka,&caller_endpoint),0);
         test_eq(vka_cnode_mint(&caller_endpoint,&path,seL4_AllRights,APP_BADGE),0);
         vka_cspace_make_path(&env->vka,control.cptr,&path);
+#ifdef PRPC_CHECKED_WORDS
+        /* sel4utils supplies the private fault endpoint in this slot. The
+         * server can use it for its one startup message. Remove unrelated
+         * capabilities from the child before allowing plugin code to run. */
+        seL4_CPtr remote_control = SEL4UTILS_ENDPOINT_SLOT;
+        const seL4_CPtr unused[] = {SEL4UTILS_TCB_SLOT, SEL4UTILS_PD_SLOT,
+            SEL4UTILS_ASID_POOL_SLOT, SEL4UTILS_CNODE_SLOT};
+        for (size_t i = 0; i < sizeof(unused) / sizeof(unused[0]); ++i) {
+            cspacepath_t child = {.root = worker.cspace.cptr, .capPtr = unused[i],
+                .capDepth = worker.cspace_size};
+            test_eq(vka_cnode_delete(&child), seL4_NoError);
+        }
+        worker.dest_tcb_cptr = 0;
+#else
         seL4_CPtr remote_control=sel4utils_copy_path_to_process(&worker,path);
+#endif
         test_assert(remote_endpoint!=(seL4_CPtr)-1&&remote_control!=(seL4_CPtr)-1);
         char strings[5][WORD_STRING_SIZE];char *args[5];
         sel4utils_create_word_args(strings,args,5,remote_endpoint,remote_control,
@@ -131,6 +176,15 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
                 .server_gp=gp,.server_tp=tp,.request_words=4,.reply_words=1,
                 .region={.region={APP_REGION},.caller_base=(uintptr_t)shared,.server_base=(uintptr_t)remote_shared,
                     .size=BIT(seL4_PageBits),.access=PROTECTED_RPC_ACCESS_READ|PROTECTED_RPC_ACCESS_WRITE}};
+#ifdef PRPC_JSON_R3
+            if (control_test) {
+                protected_rpc_blackparrot_binding_t mismatch = install;
+                mismatch.region.server_base = (uintptr_t)shadow;
+                test_eq(protected_rpc_blackparrot_bind((protected_rpc_endpoint_t){caller_endpoint.capPtr},
+                        &mismatch), PROTECTED_RPC_DENIED);
+                control_binding = install;
+            }
+#endif
             test_eq(protected_rpc_blackparrot_bind((protected_rpc_endpoint_t){caller_endpoint.capPtr},&install),PROTECTED_RPC_OK);
         }
 #else
@@ -157,6 +211,28 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
     test_eq(quotes.input_bytes, UINT64_C(384));
     test_eq(quotes.output_bytes, UINT64_C(512));
     call_count += quotes.calls;
+#if defined(CONFIG_PLAT_BLACKPARROT) && defined(PRPC_JSON_R3)
+    if (control_test) {
+        const protected_rpc_endpoint_t endpoint_handle = {caller_endpoint.capPtr};
+        const protected_rpc_call_options_t opts = {.route = PROTECTED_RPC_ROUTE_HARDWARE};
+        protected_rpc_message_t diagnostic = {.length = 4,
+            .words = {QUOTE_CONTROL_COOKIE, 0, 0, fixture == 6 ? QUOTE_SYNC_CONTROL : QUOTE_BUDGET_CONTROL}};
+        protected_rpc_call_result_t reply;
+        test_eq(protected_rpc_call(endpoint_handle, &diagnostic, &opts, &reply),
+                PROTECTED_RPC_SERVER_FAULT);
+        test_eq(reply.path, PROTECTED_RPC_PATH_HARDWARE);
+        test_eq(reply.reply.length, 0);
+        test_eq(protected_rpc_call(endpoint_handle, &diagnostic, &opts, &reply),
+                PROTECTED_RPC_REVOKED);
+        test_eq(reply.reply.length, 0);
+        protected_rpc_status_t status = protected_rpc_blackparrot_unbind(endpoint_handle);
+        test_assert(status == PROTECTED_RPC_OK || status == PROTECTED_RPC_DENIED);
+        test_eq(protected_rpc_blackparrot_bind(endpoint_handle, &control_binding), PROTECTED_RPC_OK);
+        test_eq(quote_run(&client, batch, cycles, &quotes), PRPC_OK);
+        test_eq(quotes.digest, UINT64_C(14352273844991147341));
+        call_count += quotes.calls;
+    }
+#endif
 #else
     for(unsigned request=0;request<requests;request++){
         uint64_t request_started=cycles();
@@ -200,6 +276,15 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
 #ifdef PRPC_JSON_QUOTE
     test_eq(software_calls, mode == 1 ? call_count : 0);
     test_eq(hardware_calls, mode == 2 ? call_count : 0);
+#if defined(CONFIG_PLAT_BLACKPARROT) && defined(PRPC_JSON_R3)
+    if (control_test) {
+        printf("JSON_QUOTE_CONTROL kind=%s bad_binding=denied completion=server_fault "
+               "retry=revoked recovered=%" PRIu64 " quotes=%" PRIu64 " software=%" PRIu64
+               " hardware=%" PRIu64 "\n", fixture == 6 ? "sync" : "budget",
+               quotes.digest, quotes.requests, software_calls, hardware_calls);
+        return sel4test_get_result();
+    }
+#endif
     printf("JSON_QUOTE pos=%u mode=%u batch=%u requests=%" PRIu64
            " calls=%" PRIu64 " software=%" PRIu64 " hardware=%" PRIu64
            " in=%" PRIu64 " out=%" PRIu64 " digest=%" PRIu64 " setup=%" PRIu64
@@ -240,6 +325,12 @@ QUOTE_TEST(JSONQUOTE0, 0); QUOTE_TEST(JSONQUOTE1, 1);
 QUOTE_TEST(JSONQUOTE2, 2); QUOTE_TEST(JSONQUOTE3, 3);
 #ifdef CONFIG_PLAT_BLACKPARROT
 QUOTE_TEST(JSONQUOTE4, 4); QUOTE_TEST(JSONQUOTE5, 5);
+#ifdef PRPC_JSON_R3
+static int quote_sync(env_t env) { return application(env, 6, 2, 1); }
+static int quote_budget(env_t env) { return application(env, 7, 2, 1); }
+DEFINE_TEST(JSONQUOTEA, "Synchronous quote service recovery", quote_sync, true);
+DEFINE_TEST(JSONQUOTEB, "Bounded quote service recovery", quote_budget, true);
+#endif
 #endif
 #else
 #define APP_TEST(name,index,mode,count) static int name(env_t env){return application(env,index,mode,count);} \

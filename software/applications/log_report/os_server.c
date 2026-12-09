@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #ifdef CONFIG_PLAT_BLACKPARROT
 #include "protected_rpc_blackparrot.h"
+#ifdef PRPC_JSON_R3
+#include "controls.h"
+#endif
 #endif
 extern const prpc_plugin prpc_plugin_v1;
 static alignas(max_align_t) unsigned char persistent[65536],scratch[4096];
@@ -18,6 +21,20 @@ static protected_rpc_status_t bridge(const protected_rpc_call_context_t *context
     const protected_rpc_message_t *request,protected_rpc_message_t *reply,void *cookie)
 {
     (void)cookie;
+#if defined(CONFIG_PLAT_BLACKPARROT) && defined(PRPC_JSON_R3)
+    if (request->length == 4 && request->words[0] == QUOTE_CONTROL_COOKIE) {
+        if (request->words[3] == QUOTE_SYNC_CONTROL) {
+            __asm__ volatile ("unimp" ::: "memory");
+        } else if (request->words[3] == QUOTE_BUDGET_CONTROL) {
+            /* Finite work exceeds the 65,280-cycle budget. If the budget is
+             * disabled the normal return makes the qualification fail. */
+            for (uint32_t i = 0; i < 131072; ++i) __asm__ volatile ("nop");
+        }
+        reply->length = 1;
+        reply->words[0] = 0;
+        return PROTECTED_RPC_OK;
+    }
+#endif
     protected_rpc_buffer_ref_t ref;protected_rpc_buffer_view_t view;
     if(request->length!=4||request->words[3]!=PRPC_WIRE_ABI||
        !protected_rpc_decode_buffer(request,0,&ref))return PROTECTED_RPC_INVALID_ARGUMENT;

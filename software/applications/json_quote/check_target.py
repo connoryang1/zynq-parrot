@@ -6,6 +6,7 @@ import re
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("log", type=Path)
 parser.add_argument("--platform", choices=("qemu", "fpga"), required=True)
+parser.add_argument("--r3-controls", action="store_true")
 parser.add_argument("--trial", type=int, required=True)
 args = parser.parse_args()
 text = args.log.read_text(errors="replace").replace("\r", "")
@@ -41,5 +42,16 @@ for pos, row in enumerate(summaries):
     assert all(r["cycles"] > 0 for r in samples)
     assert sum(r["cycles"] for r in samples) <= row["run"]
     assert sum(row[k] for k in ("setup", "init", "run", "fini", "cleanup")) <= row["body"]
+if args.r3_controls:
+    assert fpga
+    causes = [r["cause"] for r in records("JSON_QUOTE_KERNEL_FAULT")]
+    assert causes == [2, 10], f"Unexpected authenticated synchronous/budget causes: {causes}"
+    control_lines = [line for line in text.splitlines() if line.startswith("JSON_QUOTE_CONTROL ")]
+    assert len(control_lines) == 2
+    for line, kind in zip(control_lines, ("sync", "budget")):
+        fields = dict(item.split("=", 1) for item in line.split()[1:])
+        assert fields == dict(kind=kind, bad_binding="denied", completion="server_fault",
+                              retry="revoked", recovered="14352273844991147341", quotes="64",
+                              software="0", hardware="130")
 print(f"PASS {args.platform} trial {args.trial}: {len(order)} routes/profiles, "
       f"{64 * len(order)} verified quotes and {len(intervals)} timing brackets")
