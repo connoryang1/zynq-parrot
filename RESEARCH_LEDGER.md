@@ -765,6 +765,10 @@ The experiments are valuable where they quantify these effects, expose unexpecte
 - **Regression (Verilator, after fix):** protected RPC hardware, v2, retarget, alias, budget recovery and fault recovery; `satp` ASID WARL; resident/nonresident Sv39 handoffs; context-switch smoke; machine trap: all pass. `mt_protected_rpc_thread_resume_test` fails both before and after the fix (`logs/sim-prefix-*`): a pre-existing failure on this branch, consistent with thread-resume mode being excluded from the seL4 sweeps.
 - **Meaning for the isolation argument:** the stock seL4 kernel flushes on every address-space switch and so never observed the bug; it only blocked the fair (flush-free) IPC baseline. The protected-call path relies on the context-switch ASID, which was always correct.
 
+### RL-076/077 follow-up — Fair-baseline service sweep completes on the fixed-ASID FPGA
+
+The earlier ASID-reuse service ratios were projections. On bit `34d3f78c…`, top `20403e75d`, BlackParrot `e232bc1cf`, the exact previously failing ASID-reuse guest and its stock control both complete all three tests with CORE/BSG PASS and checked NBF identities. For 64 warm samples per service, the reuse-kernel IPC / lean service medians are 1,808 / 106 (null), 2,189 / 278 (KV), 2,215 / 342 (B+tree) and 10,050 / 8,336 (compute1024). These are measured 17.06×, 7.87×, 6.48× and 1.21× ratios for one board session. The stock control on the same image gives 23.32×, 9.12×, 7.94× and 1.28×. The raw-immediate-client diagnostic was disabled in these guests and is excluded. This suite qualifies the fixed-ASID service workload. It has no independent fastpath counters for every call, and it predates the checked public word API and B+tree C array cleanup. [Raw logs and medians](sel4/results/asidtag-r3/medians.csv)
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration

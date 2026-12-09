@@ -2,6 +2,8 @@ This file records major accepted milestones and new engineering progress. Detail
 
 # Work log
 
+- **ASID-fix physical validation:** on `34d3f78c…` both the ASID-reuse kernel and stock kernel pass the full service sweep. Measured ASID-reuse speedups are 17.06× null, 7.87× KV GET and 6.48× B+tree in this session. [Results](sel4/results/asidtag-r3/medians.csv)
+
 - **Board recovery guard:** the seL4 runner used the readiness check even after a failed power cycle. It now propagates the power-control error before staging. Isolated shell stubs verified both failure and success paths.
 
 - **RETARGET multi-client protected RPC qualified on FPGA — 2026-12-07:** the routed RETARGET+budget image (WNS +1.807 ns, 47,551 LUTs) passes the full seL4 suite: bindings park instead of revoking when other threads run, two differently badged clients share one prepared server (32/32 calls each), and authority changes still revoke (RL-074).
