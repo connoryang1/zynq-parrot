@@ -479,6 +479,108 @@ static int operand_order_call(uint64_t token, unsigned immediate, uint64_t value
 }
 #endif
 
+/* Multi-get application backends (see sel4_rpc_kvapp_run). */
+static uint64_t kvapp_samples[SEL4_RPC_KVAPP_MEASURED];
+static uint64_t kvapp_direct_checksum;
+
+static uint64_t kvapp_clock(void)
+{
+    return read_cycles();
+}
+
+static protected_rpc_message_t kvapp_request(uint64_t key)
+{
+    protected_rpc_message_t request = {0};
+    request.length = 2;
+    request.words[0] = SEL4_RPC_OP_BTREE_GET;
+    request.words[1] = key;
+    return request;
+}
+
+static int kvapp_direct(void *ctx, uint64_t key, uint64_t *value)
+{
+    protected_rpc_message_t request = kvapp_request(key);
+    protected_rpc_message_t reply = {0};
+    if (sel4_rpc_bounded_search_service(ctx, &request, &reply, NULL)
+        != PROTECTED_RPC_OK) {
+        return 0;
+    }
+    *value = reply.words[1];
+    return 1;
+}
+
+typedef struct {
+    protected_rpc_endpoint_t endpoint;
+    const protected_rpc_call_options_t *options;
+} kvapp_call_ctx_t;
+
+static int kvapp_generic(void *ctx, uint64_t key, uint64_t *value)
+{
+    const kvapp_call_ctx_t *call = ctx;
+    protected_rpc_message_t request = kvapp_request(key);
+    protected_rpc_call_result_t result;
+    if (protected_rpc_call(call->endpoint, &request, call->options, &result)
+        != PROTECTED_RPC_OK) {
+        return 0;
+    }
+    *value = result.reply.words[1];
+    return 1;
+}
+
+#ifdef CONFIG_PLAT_BLACKPARROT
+static int kvapp_checked(void *ctx, uint64_t key, uint64_t *value)
+{
+    const protected_rpc_endpoint_t *endpoint = ctx;
+    protected_rpc_message_t message = kvapp_request(key);
+    const protected_rpc_word_result_t call =
+        protected_rpc_call_words(*endpoint, &message);
+    if (call.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED
+        || call.status != PROTECTED_RPC_OK || message.length < 2) {
+        return 0;
+    }
+    *value = message.words[1];
+    return 1;
+}
+
+#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
+static int kvapp_lean(void *ctx, uint64_t key, uint64_t *value)
+{
+    (void)ctx;
+    uint64_t words[4] = {SEL4_RPC_OP_BTREE_GET, key, 0, 0};
+    uint64_t reply_meta = 0;
+    if (protected_rpc_blackparrot_call_fast(words, 2, &reply_meta)
+            != BP_RPC_OUTCOME_COMPLETED
+        || bp_rpc_reply_status(reply_meta) != PROTECTED_RPC_OK) {
+        return 0;
+    }
+    *value = words[1];
+    return 1;
+}
+#endif
+#endif
+
+/* Returns nonzero when the run completed and matched the direct oracle. */
+static int kvapp_measure(const char *path, sel4_rpc_kvapp_lookup_t lookup,
+                         void *ctx)
+{
+    sel4_rpc_kvapp_result_t result;
+    sel4_rpc_kvapp_run(lookup, ctx, kvapp_clock, kvapp_samples, &result);
+    if (lookup == kvapp_direct) {
+        kvapp_direct_checksum = result.checksum;
+    }
+    const int match = result.checksum == kvapp_direct_checksum;
+    printf("SEL4_RPC_KVAPP path=%s requests=%u lookups=%" PRIu64
+           " failures=%" PRIu64 " checksum=0x%" PRIx64 " match=%d"
+           " measured_total_cycles=%" PRIu64 "\n",
+           path, SEL4_RPC_KVAPP_MEASURED, result.lookups, result.failures,
+           result.checksum, match, result.total_cycles);
+    char name[48];
+    snprintf(name, sizeof(name), "kvapp/%s", path);
+    print_cycle_distribution(name, kvapp_samples, SEL4_RPC_KVAPP_MEASURED);
+    return match && result.failures == 0
+           && result.lookups == SEL4_RPC_KVAPP_LOOKUPS;
+}
+
 static void print_sweep(void)
 {
 #ifdef SEL4_RPC_IMMEDIATE_META_PROBE
@@ -853,6 +955,7 @@ static int test_blackparrot_hardware_binding(env_t env)
             }
         }
     }
+    test_assert(kvapp_measure("in-process", kvapp_direct, (void *)&local_context));
 
     volatile sel4_rpc_notification_mailbox_t *notification_mailbox =
         mailbox_base;
@@ -977,6 +1080,11 @@ static int test_blackparrot_hardware_binding(env_t env)
                 test_eq(result.reply.words[sweep_reply_index(&sweep_req)], expect);
             }
         }
+    }
+    {
+        kvapp_call_ctx_t kvapp_software = {.endpoint = rpc_endpoint,
+                                           .options = &software};
+        test_assert(kvapp_measure("software", kvapp_generic, &kvapp_software));
     }
     for (size_t sample = 0; sample < ADAPTER_L1D_COLD_CALLS; sample++) {
         flush_l1_data_cache();
@@ -1352,6 +1460,11 @@ static int test_blackparrot_hardware_binding(env_t env)
             }
         }
     }
+    {
+        kvapp_call_ctx_t kvapp_hardware = {.endpoint = rpc_endpoint,
+                                           .options = &hardware};
+        test_assert(kvapp_measure("hardware", kvapp_generic, &kvapp_hardware));
+    }
     print_sweep();
     {
         protected_rpc_blackparrot_binding_t lean_binding = binding;
@@ -1396,6 +1509,7 @@ static int test_blackparrot_hardware_binding(env_t env)
             printf("SEL4_RPC_SWEEP_FAILURES path=lean-final workload=%s failed=%u\n",
                    sweep_names[workload], lean_failures[workload]);
         }
+        test_assert(kvapp_measure("lean-final", kvapp_lean, NULL));
 #endif
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         lean_binding.server_tp = word_state;
@@ -1427,6 +1541,11 @@ static int test_blackparrot_hardware_binding(env_t env)
             snprintf(name, sizeof(name), "sweep/%s/checked-words", sweep_names[workload]);
             printf("SEL4_RPC_FIRST_SAMPLE path=%s cycles=%" PRIu64 "\n", name, first);
             print_cycle_distribution(name, samples, ADAPTER_NULL_CALLS);
+        }
+        {
+            protected_rpc_endpoint_t kvapp_endpoint = rpc_endpoint;
+            test_assert(kvapp_measure("checked-words", kvapp_checked,
+                                      &kvapp_endpoint));
         }
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),

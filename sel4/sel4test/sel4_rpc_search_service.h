@@ -35,6 +35,15 @@
 /* Two-word request like KV GET, served by a server-private B+tree index. */
 #define SEL4_RPC_OP_BTREE_GET UINT64_C(3)
 #define SEL4_RPC_SWEEP_WORKLOADS 8u
+/* Multi-get application: each text request names 1..8 keys (every block of
+ * eight requests names 36), parsed and answered by the client around one
+ * B+tree lookup per key. The lookup count is fixed so the counted software
+ * server can serve the IPC run. */
+#define SEL4_RPC_KVAPP_WARMUP 8u
+#define SEL4_RPC_KVAPP_MEASURED 64u
+#define SEL4_RPC_KVAPP_REQUESTS (SEL4_RPC_KVAPP_WARMUP + SEL4_RPC_KVAPP_MEASURED)
+#define SEL4_RPC_KVAPP_MAX_KEYS 8u
+#define SEL4_RPC_KVAPP_LOOKUPS (SEL4_RPC_KVAPP_REQUESTS / 8u * 36u)
 #if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
 /* One untimed ordinary service operation checks expiry of a live hardware
  * lease. It is outside every benchmark loop and absent from QEMU/fault runs. */
@@ -59,7 +68,8 @@
      + SEL4_RPC_SEARCH_FALLBACK_CALLS \
      + SEL4_RPC_SEARCH_SCHEDULING_SOFTWARE_REQUESTS \
      + SEL4_RPC_SWEEP_WORKLOADS \
-       * (SEL4_RPC_SEARCH_WARMUP_CALLS + SEL4_RPC_NULL_CALLS))
+       * (SEL4_RPC_SEARCH_WARMUP_CALLS + SEL4_RPC_NULL_CALLS) \
+     + SEL4_RPC_KVAPP_LOOKUPS)
 #endif
 
 /* Notifications carry only a badge, so the comparison transport uses this
@@ -81,6 +91,20 @@ protected_rpc_status_t sel4_rpc_kv_get(uint64_t op, uint64_t key,
                                        protected_rpc_message_t *reply);
 protected_rpc_status_t sel4_rpc_compute(uint64_t op, uint64_t iterations,
                                         protected_rpc_message_t *reply);
+
+typedef int (*sel4_rpc_kvapp_lookup_t)(void *ctx, uint64_t key,
+                                       uint64_t *value);
+typedef struct {
+    uint64_t checksum;
+    uint64_t lookups;
+    uint64_t failures;
+    uint64_t total_cycles;
+} sel4_rpc_kvapp_result_t;
+/* Runs all requests; per-request cycles for the measured ones go to
+ * cycles[0..SEL4_RPC_KVAPP_MEASURED). */
+void sel4_rpc_kvapp_run(sel4_rpc_kvapp_lookup_t lookup, void *ctx,
+                        uint64_t (*clock)(void), uint64_t *cycles,
+                        sel4_rpc_kvapp_result_t *out);
 
 protected_rpc_status_t sel4_rpc_bounded_search_service(
     const protected_rpc_call_context_t *context,

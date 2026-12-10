@@ -262,3 +262,117 @@ protected_rpc_status_t sel4_rpc_bounded_search_service(
     reply->words[3] = search_read_cycles();
     return PROTECTED_RPC_OK;
 }
+
+/* Multi-get front end. Requests are ASCII lines "MGET <hex16> ...\n"; the
+ * client parses each key, looks it up through the supplied backend and
+ * formats "VAL <hex16> ...\n", hashing the reply with FNV-1a. All parsing and
+ * formatting is ordinary client work charged to every backend equally. */
+#define KVAPP_LINE_BYTES (5u + 17u * SEL4_RPC_KVAPP_MAX_KEYS + 2u)
+static char kvapp_requests[SEL4_RPC_KVAPP_REQUESTS][KVAPP_LINE_BYTES];
+static int kvapp_ready;
+
+static const char kvapp_hex[16] = {'0', '1', '2', '3', '4', '5', '6', '7',
+                                   '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
+
+static char *kvapp_put_hex(char *out, uint64_t value)
+{
+    for (int shift = 60; shift >= 0; shift -= 4) {
+        *out++ = kvapp_hex[(value >> shift) & 0xf];
+    }
+    return out;
+}
+
+static void kvapp_init(void)
+{
+    uint64_t state = UINT64_C(0x243f6a8885a308d3);
+    for (unsigned r = 0; r < SEL4_RPC_KVAPP_REQUESTS; r++) {
+        const unsigned keys = 1u + (r * 5u) % SEL4_RPC_KVAPP_MAX_KEYS;
+        char *out = kvapp_requests[r];
+        *out++ = 'M'; *out++ = 'G'; *out++ = 'E'; *out++ = 'T';
+        for (unsigned k = 0; k < keys; k++) {
+            state = state * UINT64_C(6364136223846793005)
+                    + UINT64_C(1442695040888963407);
+            *out++ = ' ';
+            out = kvapp_put_hex(out, sel4_rpc_kv_key(state >> 33));
+        }
+        *out++ = '\n';
+        *out = '\0';
+    }
+    kvapp_ready = 1;
+}
+
+static int kvapp_hex_digit(char c, uint64_t *digit)
+{
+    if (c >= '0' && c <= '9') {
+        *digit = (uint64_t)(c - '0');
+    } else if (c >= 'a' && c <= 'f') {
+        *digit = (uint64_t)(c - 'a' + 10);
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+static uint64_t kvapp_handle(const char *line, char *reply,
+                             sel4_rpc_kvapp_lookup_t lookup, void *ctx,
+                             sel4_rpc_kvapp_result_t *out)
+{
+    const char *in = line;
+    char *rp = reply;
+    if (in[0] != 'M' || in[1] != 'G' || in[2] != 'E' || in[3] != 'T') {
+        out->failures++;
+        return 0;
+    }
+    in += 4;
+    *rp++ = 'V'; *rp++ = 'A'; *rp++ = 'L';
+    while (*in == ' ') {
+        in++;
+        uint64_t key = 0;
+        for (unsigned i = 0; i < 16; i++) {
+            uint64_t digit;
+            if (!kvapp_hex_digit(*in++, &digit)) {
+                out->failures++;
+                return 0;
+            }
+            key = (key << 4) | digit;
+        }
+        uint64_t value = 0;
+        if (!lookup(ctx, key, &value)) {
+            out->failures++;
+        }
+        out->lookups++;
+        *rp++ = ' ';
+        rp = kvapp_put_hex(rp, value);
+    }
+    *rp++ = '\n';
+    uint64_t hash = UINT64_C(0xcbf29ce484222325);
+    for (const char *p = reply; p < rp; p++) {
+        hash = (hash ^ (uint8_t)*p) * UINT64_C(0x100000001b3);
+    }
+    return hash;
+}
+
+void sel4_rpc_kvapp_run(sel4_rpc_kvapp_lookup_t lookup, void *ctx,
+                        uint64_t (*clock)(void), uint64_t *cycles,
+                        sel4_rpc_kvapp_result_t *out)
+{
+    char reply[KVAPP_LINE_BYTES];
+    if (!kvapp_ready) {
+        kvapp_init();
+    }
+    out->checksum = 0;
+    out->lookups = 0;
+    out->failures = 0;
+    out->total_cycles = 0;
+    for (unsigned r = 0; r < SEL4_RPC_KVAPP_REQUESTS; r++) {
+        const uint64_t start = clock();
+        const uint64_t hash = kvapp_handle(kvapp_requests[r], reply, lookup,
+                                           ctx, out);
+        const uint64_t elapsed = clock() - start;
+        out->checksum = out->checksum * UINT64_C(31) + hash;
+        if (r >= SEL4_RPC_KVAPP_WARMUP) {
+            cycles[r - SEL4_RPC_KVAPP_WARMUP] = elapsed;
+            out->total_cycles += elapsed;
+        }
+    }
+}
