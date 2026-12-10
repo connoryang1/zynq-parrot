@@ -188,3 +188,22 @@ overlapping at all, as in simulation.
 - The ~3,250-cycle first-resume cost per hardware context and the residual
   ~10k fixed cost are not yet attributed in RTL; both count against hardware
   contexts in every ratio above.
+
+## Board-sized tenant configurations and a cancelled-switch FE bug (2026-12-10)
+
+Full-core Verilator, 200-cycle AXI read latency, two resident slots, ten logical contexts, two untimed pre-rounds, page-restricted tenant benchmark from `experiment/tenant-asid-acceptance`. Every passing run produced the reference checksum.
+
+| Tenants | ASID bits | 4 KiB D-TLB | Prefetch entries | HW contexts | SW switch / miss | Serial | HW vs SW / serial |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 8 | 4 | 16 | 10 | 47,190 | 130,714 | 132,155 | 2.77× / 2.80× (Codex) |
+| 8 | 3 | 16 | 10 | 47,190 | 130,714 | — | 2.77× |
+| 8 | 3 | 16 | 8 | 47,190 | — | — | — |
+| 8 | 3 | 16 | 5 | 476,497 | 1,359,217 | — | both ~10× slower |
+| 8 | 3 | 8 | 10 | 209,266 | 327,803 | — | D-TLB thrash |
+| 4 | 2 | 8 | 5 | **33,529** | **75,058** | **75,643** | **2.24× / 2.26×** |
+
+Eight tenants need three ASID bits, two D-TLB entries each and at least eight detached prefetch entries; with five entries every mode slows about tenfold. The +160-cycle board image uses five entries at 95.6% LUTs, so the 8-tenant configuration is unlikely to fit. Four tenants fit the board endpoint with only a 2-bit ASID.
+
+**RTL bug.** Before the fix, the 4-tenant hardware run took an instruction page fault (mcause 0xc) at the M-mode trap entry, at the same cycle for every ASID width, TLB size and prefetch count. A launched resident context switch loads the target's privilege, translation enable and ASID into the FE shadow registers. When a different redirect commits instead, the director cancels it with a resume redirect that did not update that state, so the cancelling `ecall` fetched its handler as U-mode with translation on. An ordinary cancel would also keep fetching under the target tenant's ASID. BlackParrot `45042bbb4` (branch `experiment/interleave-cancel-shadow-state`, on `b809bbae4`) sends the committed state with the cancel and lets resume redirects update the FE shadow registers. The 4-tenant run then passed, and the 8-tenant regression stayed at 47,190 cycles. The seL4 RTL branch `experiment/sel4-rpc-retarget` contains the same cancel path and still needs the port.
+
+Board route `fpga/tenant4-delay160` (`2f21cc335`, 2-bit ASID on the +160 prefetch5 endpoint) is queued behind the seL4 resume route.
