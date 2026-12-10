@@ -148,9 +148,13 @@ package bp_common_pkg;
   // Small routed endpoint for the corrected queue-depth knee. It retains the
   // ten logical contexts of the sustained workload while reducing only the
   // detached full-line transaction table from ten entries to five.
+  // Tenant-isolation variant: eight tenants need eight ASIDs (3 bits) and two
+  // 4 KiB D-TLB entries each (shared + private page), so 16 entries.
   localparam bp_proc_param_s bp_unicore_zynqparrot_prefetch5_cfg_override_p =
     '{num_contexts: 10
       ,dcache_prefetch_els: 5
+      ,asid_width: 3
+      ,dtlb_els_4k: 16
       ,default: "inv"
       };
   `bp_aviary_derive_cfg(bp_unicore_zynqparrot_prefetch5_cfg_p
