@@ -1,0 +1,70 @@
+--- a/testing/mt_protected_rpc_thread_resume_benchmark.c
++++ b/testing/mt_protected_rpc_thread_resume_benchmark.c
+@@ -221,9 +221,7 @@
+   status |= rpc_stage(BP_RPC_FIELD_SERVER_GP, runtime->server_gp);
+   status |= rpc_stage(BP_RPC_FIELD_SERVER_TP, runtime->server_tp);
+   status |= rpc_stage(BP_RPC_FIELD_CALLER_BADGE, CALLER_BADGE);
+-  const uint64_t config = resume_modes[active_slot]
+-    ? bp_rpc_config_word_v3(4, 4, 0, 1)
+-    : bp_rpc_config_word_v2(4, 4, 0, 1);
++  const uint64_t config = bp_rpc_config_word_v3(4, 4, 0, 1);
+   status |= rpc_stage(BP_RPC_FIELD_CONFIG, config);
+   if (status != BP_RPC_CONTROL_OK)
+     return status;
+@@ -365,15 +363,12 @@
+ {
+   protected_rpc_blackparrot_server_runtime_t runtime = {0};
+   const unsigned resume = resume_modes[active_slot];
+-  const protected_rpc_status_t status = resume
+-    ? protected_rpc_blackparrot_server_prepare_thread(&server_config, &runtime)
+-    : protected_rpc_blackparrot_server_prepare(&server_config, &runtime);
++  const protected_rpc_status_t status = protected_rpc_blackparrot_server_prepare_thread(&server_config, &runtime);
+ #ifdef BP_RPC_CURSOR_BENCH
+   fixed_cursor = (struct rpc_cursor){.leaf = cursor_leaves};
+   runtime.server_entry = physical_address(resume ? cursor_resumed_entry : cursor_fixed_entry);
+ #endif
+-  const uint32_t expected_flags = resume
+-    ? PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME : 0;
++  const uint32_t expected_flags = PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME;
+   failure_detail[0] = runtime.server_entry;
+   failure_detail[1] = runtime.server_gp;
+   failure_detail[2] = runtime.server_tp;
+@@ -399,7 +394,7 @@
+     total += samples[slot][sample].total;
+   bp_print_string("BP_RPC_THREAD_RAW slot=");
+   print_decimal(slot);
+-  bp_print_string(resume_modes[slot] ? " mode=resume" : " mode=fixed");
++  bp_print_string(resume_modes[slot] ? " mode=register" : " mode=memory");
+   bp_print_string(" calls=");
+   print_decimal(BENCH_CALLS);
+   bp_print_string(" bootstrap=0 recurring=");
+@@ -449,7 +444,7 @@
+     enter_caller();
+   }
+ #ifdef BP_RPC_CURSOR_BENCH
+-  bp_print_string("BP_RPC_CURSOR_BENCH order=FIXED/RESUME/RESUME/FIXED keys=136 ");
++  bp_print_string("BP_RPC_CURSOR_STORAGE order=MEMORY/REGISTER/REGISTER/MEMORY keys=136 ");
+ #else
+   bp_print_string("BP_RPC_THREAD_BENCH order=FIXED/RESUME/RESUME/FIXED bytes=1024 ");
+ #endif
+--- a/testing/rpc_cursor/target.h
++++ b/testing/rpc_cursor/target.h
+@@ -21,8 +21,7 @@
+   }
+ }
+ 
+-/* Both entry points use the same checked NEXT operation. A fixed invocation
+- * ends at preturn. Only a retained entry resumes immediately after it. */
++/* Both services resume after replying. Only the cursor storage differs. */
+ static inline __attribute__((always_inline, noreturn)) void cursor_serve(
+     uint64_t op, uint64_t meta, int resume)
+ {
+@@ -41,7 +40,7 @@
+                                                               : PROTECTED_RPC_INVALID_ARGUMENT);
+     __asm__ volatile("csrw 0x809, a0" : "+r"(a0), "+r"(a1), "+r"(a2),
+                      "+r"(a3), "+r"(a5) : : "a4", "memory");
+-    if (!resume) for (;;) __asm__ volatile("wfi");
++
+     op = a0;
+     meta = a5;
+   }

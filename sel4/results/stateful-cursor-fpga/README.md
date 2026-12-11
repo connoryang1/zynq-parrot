@@ -14,3 +14,5 @@ The first key in each slot bootstraps the service. It and the two end-of-scan ca
 Run the [checker](../../../testing/rpc_cursor/analyze.py) on the [full transcript](boot1.log). Build inputs, ELF/NBF hashes and the bitstream identity are in the [target description](../../../testing/rpc_cursor/README.md).
 
 Two more guest boots reproduced the same median in every slot: 509 cycles for fixed entry and 501 for resumed entry. The median service interval was 40 versus 32 cycles; the median intervals before and after the service were unchanged (271 and 198 cycles). Across all three boots the reverse-order pair saved 1.6% of recurring-key cycles. The first pair saved 4.4%, because the first fixed run also spent more time before reaching the service. The eight-cycle median reduction is the repeatable service-local effect. [Boot 2](boot2.log) · [Boot 3](boot3.log)
+
+A subsequent experiment holds the resume mechanism constant on both paths. It attributes two median round-trip cycles to register storage of the cursor fields on this build. [Same-resume comparison](equal-resume/README.md)
