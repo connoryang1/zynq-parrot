@@ -268,8 +268,15 @@ int main(int argc, char **argv)
 #if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
     if (argc == 7) {
         seL4_Word badge;
+        unsigned messages = 0;
+        for (unsigned pass = 0; pass < SEL4_RPC_KVAPP_BATCH_PASSES; pass++) {
+            unsigned limit = sel4_rpc_kvapp_batch_limit(pass);
+            for (unsigned r = 0; r < SEL4_RPC_KVAPP_REQUESTS; r++) {
+                messages += (sel4_rpc_kvapp_key_count(r) + limit - 1) / limit;
+            }
+        }
         seL4_MessageInfo_t request = seL4_Recv(endpoint, &badge);
-        for (unsigned r = 0; r < SEL4_RPC_KVAPP_REQUESTS; r++) {
+        for (unsigned r = 0; r < messages; r++) {
             unsigned count = seL4_MessageInfo_get_length(request);
             int ok = badge == SEL4_RPC_SEARCH_CALLER_BADGE && count > 0
                      && count <= SEL4_RPC_KVAPP_MAX_KEYS && !seL4_MessageInfo_get_label(request);
@@ -279,7 +286,7 @@ int main(int argc, char **argv)
                 seL4_SetMR(i, result.words[1]);
             }
             seL4_MessageInfo_t reply = seL4_MessageInfo_new(ok ? 0 : 1, 0, 0, ok ? count : 0);
-            if (r + 1 == SEL4_RPC_KVAPP_REQUESTS) seL4_Reply(reply);
+            if (r + 1 == messages) seL4_Reply(reply);
             else request = seL4_ReplyRecv(endpoint, reply, &badge);
         }
     }

@@ -45,6 +45,13 @@
 #define SEL4_RPC_KVAPP_MAX_KEYS 8u
 #define SEL4_RPC_KVAPP_LOOKUPS (SEL4_RPC_KVAPP_REQUESTS / 8u * 36u)
 
+#define SEL4_RPC_KVAPP_BATCH_PASSES 4u
+
+static inline unsigned sel4_rpc_kvapp_batch_limit(unsigned pass)
+{
+    return pass == 1 || pass == 2 ? 4u : SEL4_RPC_KVAPP_MAX_KEYS;
+}
+
 static inline unsigned sel4_rpc_kvapp_key_count(unsigned request)
 {
     return 1u + (request * 5u) % SEL4_RPC_KVAPP_MAX_KEYS;
