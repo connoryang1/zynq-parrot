@@ -1,0 +1,73 @@
+00000000000107de <fixed_next>:
+   107de:	6114                	ld	a3,0(a0)
+   107e0:	c685                	beqz	a3,10808 <fixed_next+0x2a>
+   107e2:	451c                	lw	a5,8(a0)
+   107e4:	4621                	li	a2,8
+   107e6:	02079813          	slli	a6,a5,0x20
+   107ea:	01d85713          	srli	a4,a6,0x1d
+   107ee:	9736                	add	a4,a4,a3
+   107f0:	6718                	ld	a4,8(a4)
+   107f2:	2785                	addiw	a5,a5,1
+   107f4:	c51c                	sw	a5,8(a0)
+   107f6:	e198                	sd	a4,0(a1)
+   107f8:	00c79663          	bne	a5,a2,10804 <fixed_next+0x26>
+   107fc:	629c                	ld	a5,0(a3)
+   107fe:	00052423          	sw	zero,8(a0)
+   10802:	e11c                	sd	a5,0(a0)
+   10804:	4505                	li	a0,1
+   10806:	8082                	ret
+   10808:	0005b023          	sd	zero,0(a1)
+   1080c:	4501                	li	a0,0
+   1080e:	8082                	ret
+
+000000000001087c <resumed_scan.constprop.0>:
+   1087c:	7179                	addi	sp,sp,-48
+   1087e:	e84a                	sd	s2,16(sp)
+   10880:	d401a783          	lw	a5,-704(gp) # 1ce08 <replies>
+   10884:	e44e                	sd	s3,8(sp)
+   10886:	f406                	sd	ra,40(sp)
+   10888:	08900993          	li	s3,137
+   1088c:	02f9ed63          	bltu	s3,a5,108c6 <resumed_scan.constprop.0+0x4a>
+   10890:	ec26                	sd	s1,24(sp)
+   10892:	e052                	sd	s4,0(sp)
+   10894:	f022                	sd	s0,32(sp)
+   10896:	dc018493          	addi	s1,gp,-576 # 1ce88 <leaves>
+   1089a:	4a21                	li	s4,8
+   1089c:	c0b9                	beqz	s1,108e2 <resumed_scan.constprop.0+0x66>
+   1089e:	4401                	li	s0,0
+   108a0:	02041713          	slli	a4,s0,0x20
+   108a4:	01d75793          	srli	a5,a4,0x1d
+   108a8:	97a6                	add	a5,a5,s1
+   108aa:	2405                	addiw	s0,s0,1
+   108ac:	678c                	ld	a1,8(a5)
+   108ae:	4505                	li	a0,1
+   108b0:	03440063          	beq	s0,s4,108d0 <resumed_scan.constprop.0+0x54>
+   108b4:	f5dff0ef          	jal	10810 <checked_reply>
+   108b8:	d401a783          	lw	a5,-704(gp) # 1ce08 <replies>
+   108bc:	fef9f2e3          	bgeu	s3,a5,108a0 <resumed_scan.constprop.0+0x24>
+   108c0:	7402                	ld	s0,32(sp)
+   108c2:	64e2                	ld	s1,24(sp)
+   108c4:	6a02                	ld	s4,0(sp)
+   108c6:	70a2                	ld	ra,40(sp)
+   108c8:	6942                	ld	s2,16(sp)
+   108ca:	69a2                	ld	s3,8(sp)
+   108cc:	6145                	addi	sp,sp,48
+   108ce:	8082                	ret
+   108d0:	4505                	li	a0,1
+   108d2:	6084                	ld	s1,0(s1)
+   108d4:	f3dff0ef          	jal	10810 <checked_reply>
+   108d8:	d401a783          	lw	a5,-704(gp) # 1ce08 <replies>
+   108dc:	fcf9f0e3          	bgeu	s3,a5,1089c <resumed_scan.constprop.0+0x20>
+   108e0:	b7c5                	j	108c0 <resumed_scan.constprop.0+0x44>
+   108e2:	08900413          	li	s0,137
+   108e6:	4581                	li	a1,0
+   108e8:	4501                	li	a0,0
+   108ea:	f27ff0ef          	jal	10810 <checked_reply>
+   108ee:	d401a783          	lw	a5,-704(gp) # 1ce08 <replies>
+   108f2:	4581                	li	a1,0
+   108f4:	4501                	li	a0,0
+   108f6:	fcf465e3          	bltu	s0,a5,108c0 <resumed_scan.constprop.0+0x44>
+   108fa:	f17ff0ef          	jal	10810 <checked_reply>
+   108fe:	d401a783          	lw	a5,-704(gp) # 1ce08 <replies>
+   10902:	fef472e3          	bgeu	s0,a5,108e6 <resumed_scan.constprop.0+0x6a>
+   10906:	bf6d                	j	108c0 <resumed_scan.constprop.0+0x44>
