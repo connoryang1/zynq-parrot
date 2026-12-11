@@ -1,0 +1,198 @@
+0000000000012a5e <kvapp_lease_lookup>:
+   12a5e:	495c                	lw	a5,20(a0)
+   12a60:	7135                	addi	sp,sp,-160
+   12a62:	fcce                	sd	s3,120(sp)
+   12a64:	f8d2                	sd	s4,112(sp)
+   12a66:	ed06                	sd	ra,152(sp)
+   12a68:	89ae                	mv	s3,a1
+   12a6a:	0017859b          	addiw	a1,a5,1
+   12a6e:	471d                	li	a4,7
+   12a70:	c94c                	sw	a1,20(a0)
+   12a72:	8a2a                	mv	s4,a0
+   12a74:	00f77463          	bgeu	a4,a5,12a7c <kvapp_lease_lookup+0x1e>
+   12a78:	4918                	lw	a4,16(a0)
+   12a7a:	e351                	bnez	a4,12afe <kvapp_lease_lookup+0xa0>
+   12a7c:	0a098f63          	beqz	s3,12b3a <kvapp_lease_lookup+0xdc>
+   12a80:	02099793          	slli	a5,s3,0x20
+   12a84:	01d7d993          	srli	s3,a5,0x1d
+   12a88:	e922                	sd	s0,144(sp)
+   12a8a:	e526                	sd	s1,136(sp)
+   12a8c:	e14a                	sd	s2,128(sp)
+   12a8e:	f4d6                	sd	s5,104(sp)
+   12a90:	f0da                	sd	s6,96(sp)
+   12a92:	8432                	mv	s0,a2
+   12a94:	99b2                	add	s3,s3,a2
+   12a96:	84b6                	mv	s1,a3
+   12a98:	4b09                	li	s6,2
+   12a9a:	490d                	li	s2,3
+   12a9c:	4a85                	li	s5,1
+   12a9e:	a831                	j	12aba <kvapp_lease_lookup+0x5c>
+   12aa0:	57f2                	lw	a5,60(sp)
+   12aa2:	0421                	addi	s0,s0,8 # 7f008 <kvapp_samples+0x8>
+   12aa4:	e3b1                	bnez	a5,12ae8 <kvapp_lease_lookup+0x8a>
+   12aa6:	01014783          	lbu	a5,16(sp)
+   12aaa:	02faff63          	bgeu	s5,a5,12ae8 <kvapp_lease_lookup+0x8a>
+   12aae:	7782                	ld	a5,32(sp)
+   12ab0:	04a1                	addi	s1,s1,8
+   12ab2:	fef4bc23          	sd	a5,-8(s1)
+   12ab6:	07340d63          	beq	s0,s3,12b30 <kvapp_lease_lookup+0xd2>
+   12aba:	fc02                	sd	zero,56(sp)
+   12abc:	03610c23          	sb	s6,56(sp)
+   12ac0:	601c                	ld	a5,0(s0)
+   12ac2:	7762                	ld	a4,56(sp)
+   12ac4:	000a3503          	ld	a0,0(s4)
+   12ac8:	080c                	addi	a1,sp,16
+   12aca:	e882                	sd	zero,80(sp)
+   12acc:	ec82                	sd	zero,88(sp)
+   12ace:	e0ca                	sd	s2,64(sp)
+   12ad0:	ec4a                	sd	s2,24(sp)
+   12ad2:	f402                	sd	zero,40(sp)
+   12ad4:	f802                	sd	zero,48(sp)
+   12ad6:	e83a                	sd	a4,16(sp)
+   12ad8:	e4be                	sd	a5,72(sp)
+   12ada:	f03e                	sd	a5,32(sp)
+   12adc:	0570e0ef          	jal	21332 <protected_rpc_call_words>
+   12ae0:	fc2a                	sd	a0,56(sp)
+   12ae2:	2501                	sext.w	a0,a0
+   12ae4:	fb550ee3          	beq	a0,s5,12aa0 <kvapp_lease_lookup+0x42>
+   12ae8:	644a                	ld	s0,144(sp)
+   12aea:	64aa                	ld	s1,136(sp)
+   12aec:	690a                	ld	s2,128(sp)
+   12aee:	7aa6                	ld	s5,104(sp)
+   12af0:	7b06                	ld	s6,96(sp)
+   12af2:	60ea                	ld	ra,152(sp)
+   12af4:	79e6                	ld	s3,120(sp)
+   12af6:	7a46                	ld	s4,112(sp)
+   12af8:	4501                	li	a0,0
+   12afa:	610d                	addi	sp,sp,160
+   12afc:	8082                	ret
+   12afe:	37e1                	addiw	a5,a5,-8
+   12b00:	02e7f7bb          	remuw	a5,a5,a4
+   12b04:	ffa5                	bnez	a5,12a7c <kvapp_lease_lookup+0x1e>
+   12b06:	6108                	ld	a0,0(a0)
+   12b08:	e436                	sd	a3,8(sp)
+   12b0a:	e032                	sd	a2,0(sp)
+   12b0c:	3f90e0ef          	jal	21704 <protected_rpc_blackparrot_unbind>
+   12b10:	f16d                	bnez	a0,12af2 <kvapp_lease_lookup+0x94>
+   12b12:	008a3583          	ld	a1,8(s4)
+   12b16:	000a3503          	ld	a0,0(s4)
+   12b1a:	1210e0ef          	jal	2143a <protected_rpc_blackparrot_bind>
+   12b1e:	f971                	bnez	a0,12af2 <kvapp_lease_lookup+0x94>
+   12b20:	018a2783          	lw	a5,24(s4)
+   12b24:	66a2                	ld	a3,8(sp)
+   12b26:	6602                	ld	a2,0(sp)
+   12b28:	2785                	addiw	a5,a5,1
+   12b2a:	00fa2c23          	sw	a5,24(s4)
+   12b2e:	b7b9                	j	12a7c <kvapp_lease_lookup+0x1e>
+   12b30:	644a                	ld	s0,144(sp)
+   12b32:	64aa                	ld	s1,136(sp)
+   12b34:	690a                	ld	s2,128(sp)
+   12b36:	7aa6                	ld	s5,104(sp)
+   12b38:	7b06                	ld	s6,96(sp)
+   12b3a:	60ea                	ld	ra,152(sp)
+   12b3c:	79e6                	ld	s3,120(sp)
+   12b3e:	7a46                	ld	s4,112(sp)
+   12b40:	4505                	li	a0,1
+   12b42:	610d                	addi	sp,sp,160
+   12b44:	8082                	ret
+
+0000000000021332 <protected_rpc_call_words>:
+   21332:	c5a9                	beqz	a1,2137c <protected_rpc_call_words+0x4a>
+   21334:	7139                	addi	sp,sp,-64
+   21336:	fc06                	sd	ra,56(sp)
+   21338:	0005c783          	lbu	a5,0(a1)
+   2133c:	4691                	li	a3,4
+   2133e:	882e                	mv	a6,a1
+   21340:	00f6e363          	bltu	a3,a5,21346 <protected_rpc_call_words+0x14>
+   21344:	e521                	bnez	a0,2138c <protected_rpc_call_words+0x5a>
+   21346:	00080023          	sb	zero,0(a6)
+   2134a:	4685                	li	a3,1
+   2134c:	4889                	li	a7,2
+   2134e:	4701                	li	a4,0
+   21350:	4611                	li	a2,4
+   21352:	8e19                	sub	a2,a2,a4
+   21354:	070e                	slli	a4,a4,0x3
+   21356:	0721                	addi	a4,a4,8
+   21358:	060e                	slli	a2,a2,0x3
+   2135a:	00e80533          	add	a0,a6,a4
+   2135e:	4581                	li	a1,0
+   21360:	e836                	sd	a3,16(sp)
+   21362:	e446                	sd	a7,8(sp)
+   21364:	3f5230ef          	jal	44f58 <memset>
+   21368:	68a2                	ld	a7,8(sp)
+   2136a:	66c2                	ld	a3,16(sp)
+   2136c:	70e2                	ld	ra,56(sp)
+   2136e:	02089513          	slli	a0,a7,0x20
+   21372:	9101                	srli	a0,a0,0x20
+   21374:	1682                	slli	a3,a3,0x20
+   21376:	8d55                	or	a0,a0,a3
+   21378:	6121                	addi	sp,sp,64
+   2137a:	8082                	ret
+   2137c:	4889                	li	a7,2
+   2137e:	02089513          	slli	a0,a7,0x20
+   21382:	4685                	li	a3,1
+   21384:	1682                	slli	a3,a3,0x20
+   21386:	9101                	srli	a0,a0,0x20
+   21388:	8d55                	or	a0,a0,a3
+   2138a:	8082                	ret
+   2138c:	00023703          	ld	a4,0(tp) # 0 <bound_token>
+   21390:	00823603          	ld	a2,8(tp) # 8 <bound_endpoint>
+   21394:	cb09                	beqz	a4,213a6 <protected_rpc_call_words+0x74>
+   21396:	00c50f63          	beq	a0,a2,213b4 <protected_rpc_call_words+0x82>
+   2139a:	00080023          	sb	zero,0(a6)
+   2139e:	4691                	li	a3,4
+   213a0:	4881                	li	a7,0
+   213a2:	4701                	li	a4,0
+   213a4:	b775                	j	21350 <protected_rpc_call_words+0x1e>
+   213a6:	fec51ae3          	bne	a0,a2,2139a <protected_rpc_call_words+0x68>
+   213aa:	00058023          	sb	zero,0(a1)
+   213ae:	468d                	li	a3,3
+   213b0:	4881                	li	a7,0
+   213b2:	bf79                	j	21350 <protected_rpc_call_words+0x1e>
+   213b4:	02d78263          	beq	a5,a3,213d8 <protected_rpc_call_words+0xa6>
+   213b8:	00379513          	slli	a0,a5,0x3
+   213bc:	8e9d                	sub	a3,a3,a5
+   213be:	0521                	addi	a0,a0,8
+   213c0:	952e                	add	a0,a0,a1
+   213c2:	e42e                	sd	a1,8(sp)
+   213c4:	00369613          	slli	a2,a3,0x3
+   213c8:	4581                	li	a1,0
+   213ca:	ec3a                	sd	a4,24(sp)
+   213cc:	e83e                	sd	a5,16(sp)
+   213ce:	38b230ef          	jal	44f58 <memset>
+   213d2:	6822                	ld	a6,8(sp)
+   213d4:	67c2                	ld	a5,16(sp)
+   213d6:	6762                	ld	a4,24(sp)
+   213d8:	00883503          	ld	a0,8(a6)
+   213dc:	01083583          	ld	a1,16(a6)
+   213e0:	01883603          	ld	a2,24(a6)
+   213e4:	02083683          	ld	a3,32(a6)
+   213e8:	0001                	nop
+   213ea:	0001                	nop
+   213ec:	0001                	nop
+   213ee:	0001                	nop
+   213f0:	80871773          	csrrw	a4,0x808,a4
+   213f4:	00a83423          	sd	a0,8(a6)
+   213f8:	00b83823          	sd	a1,16(a6)
+   213fc:	02d83023          	sd	a3,32(a6)
+   21400:	00c83c23          	sd	a2,24(a6)
+   21404:	853a                	mv	a0,a4
+   21406:	85be                	mv	a1,a5
+   21408:	e842                	sd	a6,16(sp)
+   2140a:	e43e                	sd	a5,8(sp)
+   2140c:	c69ff0ef          	jal	21074 <decode_outcome>
+   21410:	0005089b          	sext.w	a7,a0
+   21414:	4705                	li	a4,1
+   21416:	67a2                	ld	a5,8(sp)
+   21418:	6842                	ld	a6,16(sp)
+   2141a:	02055693          	srli	a3,a0,0x20
+   2141e:	00e89a63          	bne	a7,a4,21432 <protected_rpc_call_words+0x100>
+   21422:	00f80023          	sb	a5,0(a6)
+   21426:	0fc7f713          	andi	a4,a5,252
+   2142a:	f329                	bnez	a4,2136c <protected_rpc_call_words+0x3a>
+   2142c:	0ff7f713          	zext.b	a4,a5
+   21430:	b705                	j	21350 <protected_rpc_call_words+0x1e>
+   21432:	00080023          	sb	zero,0(a6)
+   21436:	4701                	li	a4,0
+   21438:	bf21                	j	21350 <protected_rpc_call_words+0x1e>
+
