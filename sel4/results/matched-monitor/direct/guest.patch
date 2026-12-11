@@ -1,0 +1,120 @@
+--- a/hardware.c
++++ b/hardware.c
+@@ -167,6 +167,10 @@
+     "sd s4, 32(t0)\n"
+     "sd zero, 8(t0)\n"
+ 
++    /* The local service writes its own private mapping. Restore the caller
++     * sentinel before checking the first cross-domain invocation. */
++    "li t0, 0x40000\nli t1, 0x1111222233334444\nsd t1, 0(t0)\n"
++
+     /* The valid call transfers four argument registers and one return value. */
+     "csrr s0, 0xcc0\n"
+     "li a0, 7\n"
+@@ -191,27 +195,70 @@
+     "ld t2, 0(t1)\n"
+     "li t3, 0x1111222233334444\n"
+     "bne t2, t3, 4f\n"
+-    /* Repeat the same protected call to expose a steady-state measurement. */
+-    "li s5, 64\nli s6, 0x50030\n10:\n"
++    /* Time direct/protected/protected/direct with identical service bodies. */
++    "li s8, 0\n"
++    "li s6, 0x50030\n"
++    "11:\n"
++    "li s5, 64\n"
++    "12:\n"
++    "li t0, 0x40000\n"
++    "li t1, 0x1111222233334444\n"
++    "sd t1, 0(t0)\n"
+     "li t0, 0x50000\n"
+     "sd zero, 8(t0)\n"
++    "beqz s8, 13f\n"
++    "li t2, 3\n"
++    "beq s8, t2, 13f\n"
+     "csrr s3, 0xcc0\n"
+     "li a0, 7\n"
+     "li a1, 9\n"
+     "li a2, 0x123\n"
+     "li a3, 0x456\n"
+-    "li a4, 1\nli a5, 4\ncsrrw a4, 0x808, a4\n"
++    "li a4, 1\n"
++    "li a5, 4\n"
++    "csrrw a4, 0x808, a4\n"
+     "csrr s4, 0xcc0\n"
+-    "sub s4, s4, s3\n"
+-    "li t0, 0x50000\n"
+-    "bnez a4, 6f\nli t1, 1\nbne a5, t1, 6f\n"
+-    "sd s4, 40(t0)\n"
++    "bnez a4, 6f\n"
++    "li t2, 1\n"
++    "bne a5, t2, 6f\n"
++    "li t1, 0x1111222233334444\n"
++    "j 14f\n"
++    "13:\n"
++    "csrr s3, 0xcc0\n"
++    "li a0, 7\n"
++    "li a1, 9\n"
++    "li a2, 0x123\n"
++    "li a3, 0x456\n"
++    "jal ra, local_service\n"
++    "csrr s4, 0xcc0\n"
++    "li t1, 0x5555666677778888\n"
++    "14:\n"
++    "li t0, 0x40000\n"
++    "ld t2, 0(t0)\n"
++    "bne t1, t2, 15f\n"
++    "li t0, 0x50000\n"
+     "li t1, 0x43\n"
+     "bne a0, t1, 6f\n"
+     "ld t1, 8(t0)\n"
+     "li t2, 0x5555666677778888\n"
+     "bne t1, t2, 7f\n"
+-    "sd s4, 0(s6)\naddi s6, s6, 8\naddi s5, s5, -1\nbnez s5, 10b\n"
++    "sub s4, s4, s3\n"
++    "sd s4, 0(s6)\n"
++    "addi s6, s6, 8\n"
++    "addi s5, s5, -1\n"
++    "bnez s5, 12b\n"
++    "addi s8, s8, 1\n"
++    "li t1, 4\n"
++    "bne s8, t1, 11b\n"
++    "li t0, 0x40000\n"
++    "li t1, 0x1111222233334444\n"
++    "sd t1, 0(t0)\n"
++    "li t0, 0x50000\n"
++    "j 16f\n"
++    "15:\n"
++    "li t0, 0x50000\n"
++    "j 4f\n"
++    "16:\n"
+     "li t1, 1\n"
+     "sd t1, 24(t0)\n"
+     "j 8f\n"
+@@ -229,7 +276,7 @@
+     /* Keep the direct-call control in the caller's one mapped code page. */
+     "local_service:\n"
+     "li t0, 0x40000\n"
+-    "li t1, 0x1111222233334444\n"
++    "li t1, 0x5555666677778888\n"
+     "sd t1, 0(t0)\n"
+     "li t0, 0x50000\n"
+     "ld t1, 0(t0)\n"
+@@ -277,12 +324,12 @@
+     bp_hprint_uint64(shared_page[4]);
+     bp_print_string("\nProtected RPC first call+reply cycles: ");
+     bp_hprint_uint64(shared_page[2]);
+-    bp_print_string("\nProtected RPC repeat call+reply cycles: ");
+-    bp_hprint_uint64(shared_page[5]);
+-    bp_print_string("\nHARDWARE_REPEAT_HEX");
+-    for (unsigned i = 0; i < 64; ++i) {
+-      bp_print_string(" ");
+-      bp_hprint_uint64(shared_page[6 + i]);
++    for (unsigned group = 0; group < 4; ++group) {
++      bp_print_string(group == 0 || group == 3 ? "\nLOCAL_HEX" : "\nBANKED_HEX");
++      for (unsigned i = 0; i < 64; ++i) {
++        bp_print_string(" ");
++        bp_hprint_uint64(shared_page[6 + 64 * group + i]);
++      }
+     }
+     bp_print_string("\n[BSG-PASS] hardware RPC matched arithmetic and private mappings\n");
+     bp_finish(0);

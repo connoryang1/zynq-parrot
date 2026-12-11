@@ -8,7 +8,12 @@ mkdir -p "$out"
 patch -o "$out/monitor.c" "$root/testing/mt_protected_rpc_reference_test.c" < "$evidence/repeat.patch"
 patch -o "$out/hardware.c" "$out/monitor.c" < "$evidence/hardware.patch"
 crt="$root/logs/context-switch-drain-interlock-20261007/board-collateral/crt/dramfs_integer_crt0.o"
-for variant in monitor hardware; do
+variants=(monitor hardware)
+if [[ ${2:-} == --include-direct ]]; then
+    patch -o "$out/direct.c" "$out/hardware.c" < "$evidence/direct/guest.patch"
+    variants+=(direct)
+fi
+for variant in "${variants[@]}"; do
     "$tool-gcc" -O2 -ffunction-sections -fdata-sections -nostartfiles "$crt" -Wl,--gc-sections \
         --specs=dramfs.specs --specs=perch.specs -I"$root/sel4/internal" -DBP_FPGA_PROGRAM \
         -DBP_NUM_THREADS=2 -DBP_NUM_CONTEXTS=4 "$out/$variant.c" -o "$out/$variant.elf"
