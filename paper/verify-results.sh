@@ -18,10 +18,15 @@ checkout() {
     git -C "$dest" checkout -q --detach "$revision"
 }
 
-checkout "$work/sel4" 7323dfc9949381bc46996fb04cb597401b461126 <<'PATHS'
+checkout "$work/sel4" b7bee14e9d57704952c3b2fc8fc3f8127183202f <<'PATHS'
 /sel4/results/matched-monitor/*.log
 /sel4/results/matched-monitor/cycles.csv
 /sel4/results/matched-monitor/summarize.py
+/sel4/results/matched-monitor/direct/leaf/summarize.py
+/sel4/results/matched-monitor/parser/json*.log
+/sel4/results/matched-monitor/parser/cycles.csv
+/sel4/results/matched-monitor/parser/catalog/catalog*.log
+/sel4/results/matched-monitor/parser/catalog/cycles.csv
 /sel4/results/kvapp-request-size/summarize.py
 /sel4/results/kvapp-request-size/four-key-copied/register-ipc/shared-page/compare.py
 /sel4/results/kvapp-request-size/four-key-copied/register-ipc/shared-page/matched/page?.log
@@ -41,6 +46,7 @@ checkout "$work/sel4" 7323dfc9949381bc46996fb04cb597401b461126 <<'PATHS'
 /sel4/results/two-service-btree/register-batches/reuse-model/trace/pinned/pin?.log
 /sel4/results/two-service-btree/register-batches/reuse-model/trace/pinned/cycles.csv
 /sel4/results/two-service-btree/register-batches/reuse-model/trace/pinned/compare.py
+/sel4/results/two-service-btree/register-batches/reuse-model/trace/pinned/previous-window/
 PATHS
 checkout "$work/library" 77ad7562d88d2f74e44c6ebae8405c3ef3359b63 <<'PATHS'
 /software/results/event-report/distinct-days/framing/
@@ -75,13 +81,38 @@ cmp "$work/queue.csv" "$reuse/mixed/online/cycles.csv"
 python3 "$reuse/trace/pinned/compare.py" "$reuse"/trace/pinned/pin?.log > "$work/pinned.csv"
 cmp "$work/pinned.csv" "$reuse/trace/pinned/cycles.csv"
 
+previous="$reuse/trace/pinned/previous-window"
+python3 "$previous/../compare.py" --header "$previous/trace_requests.h" "$previous"/previous?.log | cmp - "$previous/cycles.csv"
+python3 "$previous/score.py" > "$work/previous.csv"
+cmp "$work/previous.csv" "$previous/predicted.csv"
+for prefix in json catalog; do
+    records="$monitor/parser"
+    if [[ $prefix == catalog ]]; then records="$records/catalog"; fi
+    python3 "$monitor/direct/leaf/summarize.py" --directory "$records" --prefix "$prefix" > "$work/$prefix.csv"
+    cmp "$work/$prefix.csv" "$records/cycles.csv"
+done
+
 python3 - "$work" <<'PY'
 import csv
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 import sys
 
 folder = Path(sys.argv[1])
+for workload in ("json", "catalog"):
+    with (folder / f"{workload}.csv").open() as source:
+        rows = list(csv.DictReader(source))
+    saved, percentages = [], []
+    for replica in ("1", "2", "3"):
+        trial = [r for r in rows if r["replica"] == replica]
+        hw = mean(float(r["cycles_per_call"]) for r in trial if r["path"] == "hardware")
+        sw = mean(float(r["cycles_per_call"]) for r in trial if r["path"] == "monitor")
+        saved.append(sw - hw)
+        percentages.append(100 * (1 - hw / sw))
+    print(f"Bare-metal {workload}: {median(saved):.0f} fewer cycles per parse ({median(percentages):.1f}%).")
+with (folder / "previous.csv").open() as source:
+    previous = median(float(r["extra_percent"]) for r in csv.DictReader(source))
+print(f"Cache replay: {previous:.1f}% more cycles when acting on previous-window traffic.")
 with (folder / "network.csv").open() as source:
     p99 = {(int(r["day"]), int(r["boot"]), r["mode"]): float(r["fpga_p99_ms"])
            for r in csv.DictReader(source)}
