@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
 LIB = "c1bc510c00e5c39fa892fc3209158552404fa1f2"
-KV = "7647a3b87"
+KV = "1ae384937"
 records = []
 
 
@@ -60,20 +60,24 @@ lib.set(xticks=range(3), xticklabels=["64", "128", "2,048"], xlabel="Records per
         ylabel="Speedup over ordinary IPC", title="a. JSON library, setup through teardown",
         ylim=(.94, 1.23))
 lib.legend(loc="upper left", frameon=False, fontsize=9)
-for ix, baseline in enumerate(("software", "batched-ipc")):
+for ix, (label, names) in enumerate((
+        ("per-key", ("software",)),
+        ("whole-request", ("batched-ipc", "batched-ipc-b")),
+        ("four-key limit", ("chunk4-ipc-a", "chunk4-ipc-b")))):
     ratios = []
-    for trial, name in enumerate(("batch-r3", "batch-boot2", "batch-boot3")):
-        path = f"sel4/results/kvapp-batched-r3/{name}.log"
+    for trial in range(3):
+        path = f"sel4/results/kvapp-request-size/kv-chunk{trial + 1}.log"
         rows = fields(transcript(KV, path), "SEL4_RPC_KVAPP")
         assert all(r["match"] == "1" and r["failures"] == "0" and
                    r["checksum"] == "0xc847fc939ad9c437" for r in rows)
         cycles = {r["path"]: int(r["measured_total_cycles"]) for r in rows}
-        ratios.append(cycles[baseline] / cycles["checked-words"])
-        records.append(("B+tree", 64, baseline, trial, cycles[baseline], cycles["checked-words"], path))
-    series(kv, [ix], [ratios], baseline, "D", "#17648b", 0)
-kv.set(xticks=[0, 1], xticklabels=["One call per key", "One call per request"],
-       title="b. B+tree, 64 warm multi-get requests", xlabel="Ordinary IPC baseline",
-       xlim=(-.45, 1.45), ylim=(.88, 2.55))
+        ipc = statistics.mean(cycles[name] for name in names)
+        ratios.append(ipc / cycles["checked-words"])
+        records.append(("B+tree", 64, label, trial, ipc, cycles["checked-words"], path))
+    series(kv, [ix], [ratios], label, "D", "#17648b", 0)
+kv.set(xticks=[0, 1, 2], xticklabels=["Per key", "Whole request", "Up to 4 keys"],
+       title="b. B+tree, 64 warm multi-get requests", xlabel="Keys per ordinary IPC",
+       xlim=(-.45, 2.45), ylim=(.88, 2.55))
 for ax in (lib, kv):
     ax.axhline(1, lw=1, color=".4", ls="--")
     ax.spines[["top", "right"]].set_visible(False)
