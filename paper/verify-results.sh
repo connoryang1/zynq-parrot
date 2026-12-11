@@ -72,6 +72,10 @@ checkout "$work/library" 77ad7562d88d2f74e44c6ebae8405c3ef3359b63 <<'PATHS'
 PATHS
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+peer="$root/sel4/results/context-residency/unrelated"
+python3 "$peer/summarize.py" --scheduled "$peer"/sched?.log.gz | cmp - "$peer/scheduled.csv"
+python3 "$peer/summarize.py" --peer-progress "$peer"/sched?.log.gz | cmp - "$peer/peer-progress.csv"
+python3 "$peer/summarize.py" --peer-milestones "$peer"/sched?.log.gz | cmp - "$peer/peer-milestones.csv"
 frames="$root/sel4/results/kvapp-register-liveness/kernel-fastpath/timing"
 python3 "$frames/summarize.py" "$frames"/timereg?.log | cmp - "$frames/frame-cycles.csv"
 cursor="$root/sel4/results/stateful-cursor-fpga/equal-resume"

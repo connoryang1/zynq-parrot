@@ -12,12 +12,16 @@ row = re.compile(r"^KV_BACKGROUND phase=(\d+) hardware=(\d+) gets=(\d+) chunks=(
                  r"cycles=(\d+) peer_cycles=(\d+)$", re.M)
 output = csv.writer(sys.stdout, lineterminator="\n")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--scheduled", action="store_true", help="check the longer guest with no voluntary yields")
-parser.add_argument("--peer-progress", action="store_true", help="group scheduled peer intervals by client progress")
+reports = parser.add_mutually_exclusive_group()
+reports.add_argument("--scheduled", action="store_true", help="check the longer guest with no voluntary yields")
+reports.add_argument("--peer-progress", action="store_true", help="group scheduled peer intervals by client progress")
+reports.add_argument("--peer-milestones", action="store_true", help="measure peer progress from the first work-loop timestamp")
 parser.add_argument("logs", nargs="+")
 args = parser.parse_args()
-scheduled = args.scheduled or args.peer_progress
-if args.peer_progress:
+scheduled = args.scheduled or args.peer_progress or args.peer_milestones
+if args.peer_milestones:
+    output.writerow(("run", "phase", "transport", "peer_percent", "elapsed_cycles"))
+elif args.peer_progress:
     output.writerow(("run", "transport", "client_stage", "peer_intervals", "sum_cycles", "median_cycles", "max_cycles"))
 else:
     units = "total" if scheduled else "cycles"
@@ -55,6 +59,11 @@ for arg in args.logs:
                 raise ValueError(f"{arg}: ambiguous timestamp")
             if events[-1][0] - events[0][0] > sample[4] or peer[-1] - peer[0] > sample[5]:
                 raise ValueError(f"{arg}: progress samples outside measured interval")
+            if args.peer_milestones:
+                origin = min(owner[0], peer[0])
+                for mark in (0, 4, 8, 12, 16):
+                    output.writerow((path.name.split(".")[0], phase, ("IPC", "protected")[routes[phase]],
+                                     mark * 100 // 16, peer[mark] - origin))
             if args.peer_progress:
                 for start, end in zip(peer, peer[1:]):
                     if end <= owner[0]:
@@ -68,6 +77,8 @@ for arg in args.logs:
                     progress.setdefault((routes[phase], stage), []).append(end - start)
             switches = sum(a[1] != b[1] for a, b in zip(events, events[1:]))
             extended.append((*sample, owner[-1] - owner[0], switches))
+        if args.peer_milestones:
+            continue
         if args.peer_progress:
             for (route, stage), durations in sorted(progress.items()):
                 output.writerow((path.name.split(".")[0], ("IPC", "protected")[route], stage,
