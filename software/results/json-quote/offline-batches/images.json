@@ -1,0 +1,68 @@
+{
+  "source_checkpoint": "9e59daf4176830d713f8d68e95cd6f452ecada1c",
+  "carrier_checkpoint": "a73d513b64179fe1582b1c084e6beb14bf479e83",
+  "trial_order_address": "0x803b9f20",
+  "firmware_sha256": "b717b71bbdb86753b47bc70aa6d4a39695f96d95e62037cfec7c05ed5192c16f",
+  "images": [
+    {
+      "trial": 0,
+      "nbf": "/dev/shm/quote-offline64-dec11/images/prpc-json-quote-order0.nbf",
+      "sha256": "0de66969a38dab42218427379821a2b38d1505f573ec8c90bb2512e3f7bc69b4"
+    },
+    {
+      "trial": 1,
+      "nbf": "/dev/shm/quote-offline64-dec11/images/prpc-json-quote-order1.nbf",
+      "sha256": "15cdcff94ec9dc36f6281c0e6f5759f2e7d9e450834ad738ea257c677abf8d09"
+    },
+    {
+      "trial": 2,
+      "nbf": "/dev/shm/quote-offline64-dec11/images/prpc-json-quote-order2.nbf",
+      "sha256": "2987617114520da70a64c6e12fe9795e612dfd69f8d7278d13d9c5b740da65a3"
+    },
+    {
+      "trial": 3,
+      "nbf": "/dev/shm/quote-offline64-dec11/images/prpc-json-quote-order3.nbf",
+      "sha256": "8c19aabfc6a9ee783226a0ea9ca9f91160dcf483add44943b9d7eab225cd2290"
+    },
+    {
+      "trial": 4,
+      "nbf": "/dev/shm/quote-offline64-dec11/images/prpc-json-quote-order4.nbf",
+      "sha256": "265bb8b5612c36eb025558f5f8f2277f76ed148085c9aa9b4d86575f8591f6d3"
+    },
+    {
+      "trial": 5,
+      "nbf": "/dev/shm/quote-offline64-dec11/images/prpc-json-quote-order5.nbf",
+      "sha256": "f7578e5e19e9fd26ae8082de0d8a94333184e544c1b34700aa376bd918ec1871"
+    }
+  ],
+  "timing": "complete worker lifetime; known-ahead input batched in groups of 16 or 64",
+  "excluded": "OS/firmware boot and external input I/O",
+  "cases": 6,
+  "trials": 6,
+  "persistent": false,
+  "requests_per_sequence": [
+    2048
+  ],
+  "profiles": [
+    "direct",
+    "ordinary seL4 IPC",
+    "protected hardware"
+  ],
+  "qualification": {
+    "kernel_sha256": "501ba7cfe5aabc5d0e0686582eb03ee090c6e88c526f3b3f227fe62134a8fe8b",
+    "server_sha256": "338224e9883c179904ac05087025ed4621990e6d38a5fe809d40b876b17021dd",
+    "client_sha256": "462742bd72ec15fe68a92eff956b2248ac166a081ed11d5e45024a5905762989",
+    "elfloader_sha256": "a80f277160ebd929757c71582efc74fd296b6ccfe61d8a9f30e1b6c23b5ed7be",
+    "fault_reporter_source_sha256": "fa44b52899dbab13728e09fae64f4c968567cd27d37ea7df9b54ec75ed19fb90",
+    "qualification_cases": 0,
+    "timing_cases": 6,
+    "budget_cycles": 65280,
+    "checks": "performance-only guest selects six normal application cases",
+    "required_rtl": "e232bc1cf5 (top 20403e75d) or separately qualified compatible implementation"
+  },
+  "public_api_r3": true,
+  "batch_sizes": [
+    16,
+    64
+  ]
+}
