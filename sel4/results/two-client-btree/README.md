@@ -1,6 +1,8 @@
 # Two seL4 clients sharing one B+tree service
 
-Across three FPGA guest boots, protected RPC delivered **13.9% higher aggregate lookup throughput** at the median (13.7%, 13.9%, 15.1%). All 768 replies matched the expected value. The two clients yielded after every lookup on both paths, so the measurements include an ordinary seL4 scheduling call per lookup. [Per-boot cycle counts](throughput.csv)
+With explicit message registers on both the ordinary client and server, the median throughput advantage was **10.6%** (8.4–11.1%). [Faster ordinary server and paired data](register-server/README.md)
+
+With the original ordinary server, across three FPGA guest boots, protected RPC delivered **13.9% higher aggregate lookup throughput** at the median (13.7%, 13.9%, 15.1%). All 768 replies matched the expected value. The two clients yielded after every lookup on both paths, so the measurements include an ordinary seL4 scheduling call per lookup. [Per-boot cycle counts](throughput.csv)
 
 Two client processes on one BlackParrot core each issue 32 synchronous GETs to one server. Each client uses its own badged endpoint capability and visits the same sequence of keys on every pass. Both check the found flag and value on every reply and yield after each lookup. Yield gives the scheduler a chance to run the other client. The benchmark does not count switches.
 
