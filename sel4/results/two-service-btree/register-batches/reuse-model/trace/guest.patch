@@ -1,0 +1,81 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -2290,6 +2290,8 @@
+     return 1;
+ }
+ 
++#include "trace_requests.h"
++
+ static int test_service_switch(env_t env)
+ {
+     static lookup_shard_t shards[2];
+@@ -2304,36 +2306,44 @@
+         for (unsigned j = 0; j < 2; j++)
+             if (!shard_lookup(&shards[j], 0, keys+i, values+i, 1)) return -1;
+     }
+-    const unsigned visits[] = {2, 16, 4, 12, 16, 2, 12, 4};
+-    enum { ALL_IPC, ALL_PROTECTED, SELECTIVE };
++    enum { IPC, BIND_ALWAYS, BIND_ON_EIGHT };
+     for (unsigned pass = 0; pass < 2; pass++) {
+         for (unsigned pos = 0; pos < 3; pos++) {
+-            unsigned mode = pass ? 2 - pos : pos;
+-            unsigned calls = 0, protected_calls = 0, bindings = 0;
+-            uint64_t begin = read_cycles();
+-            for (unsigned v = 0; v < sizeof(visits) / sizeof(visits[0]); v++) {
+-                lookup_shard_t *worker = &shards[v % 2];
+-                int hw = mode == ALL_PROTECTED || (mode == SELECTIVE && visits[v] >= 8);
+-                if (hw) {
+-                    if (protected_rpc_blackparrot_bind(worker->rpc, &worker->binding) != PROTECTED_RPC_OK)
++            unsigned window = pass ? 2 - pos : pos;
++            for (unsigned step = 0; step < 3; step++) {
++                unsigned mode = pass ? 2 - step : step;
++                unsigned previous = 2, streak = 0, bindings = 0, hw_calls = 0;
++                int bound = 0;
++                uint64_t begin = read_cycles();
++                for (unsigned i = 0; i < 256; i++) {
++                    unsigned request = trace_requests[window][i];
++                    unsigned id = request / 64;
++                    unsigned key = request % 64;
++                    if (id != previous) {
++                        if (bound && protected_rpc_blackparrot_unbind(shards[previous].rpc) != PROTECTED_RPC_OK)
++                            return -1;
++                        previous = id;
++                        streak = 0;
++                        bound = 0;
++                    }
++                    streak++;
++                    lookup_shard_t *worker = &shards[id];
++                    if (!bound && (mode == BIND_ALWAYS || (mode == BIND_ON_EIGHT && streak == 8))) {
++                        if (protected_rpc_blackparrot_bind(worker->rpc, &worker->binding) != PROTECTED_RPC_OK)
++                            return -1;
++                        bindings++;
++                        bound = 1;
++                    }
++                    if (!shard_lookup(worker, bound, keys + key, values + key, 1))
+                         return -1;
+-                    bindings++;
++                    hw_calls += bound;
+                 }
+-                for (unsigned n = 0; n < visits[v]; n++) {
+-                    unsigned offset = (4 * calls) % 64;
+-                    if (!shard_lookup(worker, hw, keys + offset, values + offset, 4))
+-                        return -1;
+-                    calls++;
+-                }
+-                if (hw) {
+-                    if (protected_rpc_blackparrot_unbind(worker->rpc) != PROTECTED_RPC_OK)
+-                        return -1;
+-                    protected_calls += visits[v];
+-                }
++                if (bound && protected_rpc_blackparrot_unbind(shards[previous].rpc) != PROTECTED_RPC_OK)
++                    return -1;
++                uint64_t elapsed = read_cycles() - begin;
++                printf("SHARD_TRACE pass=%u window=%u mode=%u calls=256 protected=%u bindings=%u cycles=%" PRIu64 "\n",
++                       pass, window, mode, hw_calls, bindings, elapsed);
+             }
+-            uint64_t elapsed = read_cycles() - begin;
+-            printf("SHARD_MIX pass=%u mode=%u calls=%u protected=%u bindings=%u cycles=%" PRIu64 "\n",
+-                   pass, mode, calls, protected_calls, bindings, elapsed);
+         }
+     }
+     for (unsigned j = 0; j < 2; j++) {
