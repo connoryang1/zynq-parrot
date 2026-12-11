@@ -1,0 +1,92 @@
+--- a/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_adapter_test.c
++++ b/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_adapter_test.c
+@@ -2306,50 +2306,60 @@
+         for (unsigned j = 0; j < 2; j++)
+             if (!shard_lookup(&shards[j], 0, keys+i, values+i, 1)) return -1;
+     }
+-    enum { IPC, BIND_ON_EIGHT, SCAN_QUEUE };
+     for (unsigned pass = 0; pass < 2; pass++) {
+-        for (unsigned pos = 0; pos < 3; pos++) {
+-            unsigned window = pass ? 2 - pos : pos;
+-            for (unsigned step = 0; step < 3; step++) {
+-                unsigned mode = pass ? 2 - step : step;
+-                unsigned previous = 2, streak = 0, bindings = 0, hw_calls = 0;
++        for (unsigned pos = 0; pos < 96; pos++) {
++            unsigned window = pass ? 95 - pos : pos;
++            const unsigned char *queue = trace_requests[window];
++            for (unsigned step = 0; step < 4; step++) {
++                unsigned mode = (window + (pass ? 3 - step : step)) % 4;
++                unsigned width = mode < 2 ? 1 : 4;
++                unsigned previous = 2, bindings = 0, hw_calls = 0, calls = 0;
+                 int bound = 0;
+                 uint64_t begin = read_cycles();
+-                for (unsigned i = 0; i < 256; i++) {
+-                    unsigned request = trace_requests[window][i];
+-                    unsigned id = request / 64;
+-                    unsigned key = request % 64;
++                for (unsigned i = 0; i < 256;) {
++                    unsigned id = queue[i] / 64;
++                    lookup_shard_t *worker = &shards[id];
+                     if (id != previous) {
+                         if (bound && protected_rpc_blackparrot_unbind(shards[previous].rpc) != PROTECTED_RPC_OK)
+                             return -1;
+                         previous = id;
+-                        streak = 0;
+                         bound = 0;
++                        if (mode & 1u) {
++                            unsigned needed = 7 * width + 1;
++                            unsigned n = 1;
++                            while (n < needed && i + n < 256 && queue[i + n] / 64 == id) n++;
++                            if (n == needed) {
++                                if (protected_rpc_blackparrot_bind(worker->rpc, &worker->binding) != PROTECTED_RPC_OK)
++                                    return -1;
++                                bindings++;
++                                bound = 1;
++                            }
++                        }
+                     }
+-                    streak++;
+-                    lookup_shard_t *worker = &shards[id];
+-                    int bind_now = mode == BIND_ON_EIGHT && streak == 8;
+-                    if (mode == SCAN_QUEUE && streak == 1) {
+-                        unsigned length = 1;
+-                        while (length < 8 && i + length < 256 &&
+-                               trace_requests[window][i + length] / 64 == id) length++;
+-                        bind_now = length == 8;
++                    unsigned batch = 1;
++                    const unsigned key = queue[i] % 64;
++                    if (width == 1) {
++                        if (!shard_lookup(worker, bound, keys + key, values + key, 1)) return -1;
++                    } else {
++                        uint64_t batch_keys[4] = { keys[key] };
++                        uint64_t batch_values[4] = { values[key] };
++                        while (batch < width && i + batch < 256 && queue[i + batch] / 64 == id) {
++                            unsigned next = queue[i + batch] % 64;
++                            batch_keys[batch] = keys[next];
++                            batch_values[batch] = values[next];
++                            batch++;
++                        }
++                        if (!shard_lookup(worker, bound, batch_keys, batch_values, batch)) return -1;
+                     }
+-                    if (bind_now) {
+-                        if (protected_rpc_blackparrot_bind(worker->rpc, &worker->binding) != PROTECTED_RPC_OK)
+-                            return -1;
+-                        bindings++;
+-                        bound = 1;
+-                    }
+-                    if (!shard_lookup(worker, bound, keys + key, values + key, 1))
+-                        return -1;
++                    calls++;
+                     hw_calls += bound;
++                    i += batch;
+                 }
+                 if (bound && protected_rpc_blackparrot_unbind(shards[previous].rpc) != PROTECTED_RPC_OK)
+                     return -1;
+                 uint64_t elapsed = read_cycles() - begin;
+-                printf("SHARD_TRACE pass=%u window=%u mode=%u calls=256 protected=%u bindings=%u cycles=%" PRIu64 "\n",
+-                       pass, window, mode, hw_calls, bindings, elapsed);
++                printf("SHARD_BATCH pass=%u window=%u mode=%u calls=%u protected=%u bindings=%u cycles=%" PRIu64 "\n",
++                       pass, window, mode, calls, hw_calls, bindings, elapsed);
+             }
+         }
+     }
