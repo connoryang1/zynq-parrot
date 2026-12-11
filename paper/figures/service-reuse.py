@@ -14,7 +14,7 @@ from matplotlib.ticker import MultipleLocator
 out = Path(__file__).resolve().parent
 repo = out.parents[1]
 results = repo / "sel4/results"
-parser_revision = "46cb296af625cfa93ede5988a2e3f1d0adfb2d12"
+parser_revision = "62d2ac89978895532fa8274474f78a96fefffcfa"
 data = defaultdict(dict)
 
 
@@ -25,16 +25,19 @@ def record(panel, setting, boot, ipc, rpc):
     group[boot] = 100 * (ipc - rpc) / ipc
 
 
-for reports, name in [(1, "fpga.csv"), (2, "distinct-days/two-reports/fpga.csv"),
-                      (8, "distinct-days/fpga.csv")]:
-    source = f"{parser_revision}:software/results/event-report/{name}"
-    raw = subprocess.check_output(["git", "show", source], cwd=repo, text=True)
-    by_boot = defaultdict(dict)
-    for row in csv.DictReader(io.StringIO(raw)):
-        if row["batch"] == "2":
-            by_boot[row["rotation"]][row["mode"]] = int(row["lifetime_cycles"])
-    for boot, modes in by_boot.items():
-        record("parser", reports, boot, modes["1"], modes["2"])
+source = f"{parser_revision}:software/results/event-report/distinct-days/worker-reuse/fpga.csv"
+raw = subprocess.check_output(["git", "show", source], cwd=repo, text=True)
+by_boot = defaultdict(dict)
+for row in csv.DictReader(io.StringIO(raw)):
+    workers = int(row["workers"])
+    if workers not in (1, 8) or int(row["parser_calls"]) != 256:
+        raise ValueError(row)
+    modes = by_boot[8 // workers, row["rotation"]]
+    if row["transport"] in modes:
+        raise ValueError(row)
+    modes[row["transport"]] = int(row["lifetime_cycles"])
+for (reports, boot), modes in by_boot.items():
+    record("parser", reports, boot, modes["ipc"], modes["protected"])
 
 index = results / "two-service-btree/register-batches/reuse-model/measured.csv"
 by_schedule = defaultdict(list)
@@ -54,7 +57,7 @@ with (results / "network-packet-costs/bursts/reuse/cycles.csv").open() as stream
                int(row["ipc_elapsed"]), int(row["protected_elapsed"]))
 
 panels = [
-    ("parser", "GeoJSON parser", "Reports per worker", [1, 2, 8], 6),
+    ("parser", "GeoJSON parser", "Reports per worker", [1, 8], 6),
     ("index", "Alternating B+tree services", "Calls per binding", [6, 7, 8, 9], 3),
     ("udp", "UDP echo", "Calls per binding", [2, 8, 16], 3),
 ]
