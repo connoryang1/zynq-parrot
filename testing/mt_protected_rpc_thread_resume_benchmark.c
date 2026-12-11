@@ -116,6 +116,10 @@ static inline uint64_t read_cycles(void)
   return value;
 }
 
+#ifdef BP_RPC_CURSOR_BENCH
+#include "rpc_cursor/target.h"
+#endif
+
 static protected_rpc_status_t bounded_search(
     const protected_rpc_call_context_t *context,
     const protected_rpc_message_t *request,
@@ -257,12 +261,17 @@ static void __attribute__((noreturn, noinline, used)) caller_entry(void)
   const protected_rpc_call_options_t options = {
     .route = PROTECTED_RPC_ROUTE_HARDWARE,
   };
+#ifdef BP_RPC_CURSOR_BENCH
+  request.length = 1;
+  request.words[0] = 1;
+#else
   if (slot >= BENCH_SLOTS || !protected_rpc_encode_buffer(&request, 0, ref)) {
     caller_verdict = 0x101;
     caller_exit();
   }
   request.length = 4;
   request.words[3] = SEARCH_NEEDLE;
+#endif
 
   for (unsigned sample = 0; sample < BENCH_CALLS; sample++) {
     protected_rpc_call_result_t result;
@@ -274,8 +283,14 @@ static void __attribute__((noreturn, noinline, used)) caller_entry(void)
     const uint64_t service_end = result.reply.words[3];
     if (status != PROTECTED_RPC_OK || result.status != PROTECTED_RPC_OK
         || result.path != PROTECTED_RPC_PATH_HARDWARE
-        || result.reply.length != 4 || result.reply.words[0] != SEARCH_BYTES - 1
+        || result.reply.length != 4
+#ifdef BP_RPC_CURSOR_BENCH
+        || result.reply.words[0] != (sample < CURSOR_KEYS)
+        || result.reply.words[1] != (sample < CURSOR_KEYS ? sample * sample + 3u * sample : 0)
+#else
+        || result.reply.words[0] != SEARCH_BYTES - 1
         || result.reply.words[1] != SEARCH_BYTES
+#endif
         || !(start < service_start && service_start < service_end
              && service_end < end)) {
       failed_sample = sample;
@@ -353,6 +368,10 @@ static void prepare_mode(void)
   const protected_rpc_status_t status = resume
     ? protected_rpc_blackparrot_server_prepare_thread(&server_config, &runtime)
     : protected_rpc_blackparrot_server_prepare(&server_config, &runtime);
+#ifdef BP_RPC_CURSOR_BENCH
+  fixed_cursor = (struct rpc_cursor){.leaf = cursor_leaves};
+  runtime.server_entry = physical_address(resume ? cursor_resumed_entry : cursor_fixed_entry);
+#endif
   const uint32_t expected_flags = resume
     ? PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME : 0;
   failure_detail[0] = runtime.server_entry;
@@ -429,7 +448,11 @@ static void __attribute__((used, noinline, noreturn)) machine_finish(void)
     prepare_mode();
     enter_caller();
   }
+#ifdef BP_RPC_CURSOR_BENCH
+  bp_print_string("BP_RPC_CURSOR_BENCH order=FIXED/RESUME/RESUME/FIXED keys=136 ");
+#else
   bp_print_string("BP_RPC_THREAD_BENCH order=FIXED/RESUME/RESUME/FIXED bytes=1024 ");
+#endif
   bp_print_string("timebase=physical-cc0 lifecycle=excluded isolation=not-tested\n");
   for (unsigned row = 0; row < BENCH_SLOTS; row++)
     print_mode(row);
@@ -478,6 +501,9 @@ int main(void)
       || physical_address(caller_stack + 2048) >= IDENTITY_BASE + IDENTITY_BYTES
       || physical_address(server_stack + 2048) >= IDENTITY_BASE + IDENTITY_BYTES)
     fail(0x401);
+#ifdef BP_RPC_CURSOR_BENCH
+  cursor_init();
+#endif
   memset(search_page, 'a', SEARCH_BYTES);
   search_page[SEARCH_BYTES - 1] = SEARCH_NEEDLE;
   __asm__ volatile("mv %0, sp" : "=r"(monitor_sp));
