@@ -27,3 +27,18 @@ An arrival can have few immediate followers and still join a batch if the worker
 Busy time per call came from the [three-boot width sweep](../README.md). For each transport and width we used the mean of all timestamped calls on each boot, then converted the median of the three means using 80 ns per cycle. For widths 1, 4 and 16, this gave 0.643, 1.968 and 7.403 ms for ordinary IPC and 0.532, 1.858 and 7.144 ms for protected RPC. Both workers were assumed already available and the protected binding stayed live. Each queue drained after arrivals stopped. On Jan 2, 5,703 of 23,258 port-443 packets on the ordinary path started service after the five-second capture window. Long queues can yield wide batches while imposing substantial delay.
 
 This is a queue simulation driven by observed arrivals and by measured costs for synthetic 64-byte echoes. Packets keep their observed timestamps and destination group but all use the same echo workload. The model gives each destination a dedicated worker and excludes NIC, driver, competition between destinations, drops, queue limits and initial backlog. It measures the sensitivity of batch formation to service time at the FPGA's clock. A faster worker, a different payload or an actual server deployment may behave differently. Run `python3 queued.py mawi-jan*.prefix` to reproduce the [call counts and drain statistics](queued.csv).
+
+## Arrival-to-return latency
+
+For every observed arrival we measured simulated time until its synchronous batch returned to the caller. The following table gives the 50th and 99th percentiles in milliseconds when each dispatcher can use widths 1, 4 and 16. Each percentile weights packets equally across the destination queues for that port and capture. Every packet contributes, including those served after the capture window. An individual packet's latency includes queueing and its whole batch's service time.
+
+| Sample | Port | Ordinary IPC median | Protected median | Ordinary IPC p99 | Protected p99 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Jan 1 | 53 | 1.86 | 1.12 | 363.35 | 184.71 |
+| Jan 2 | 53 | 0.64 | 0.53 | 4.32 | 3.69 |
+| Jan 3 | 53 | 0.64 | 0.53 | 4.22 | 3.61 |
+| Jan 1 | 443 | 0.64 | 0.53 | 32.79 | 31.15 |
+| Jan 2 | 443 | 18.85 | 14.93 | 2,633.87 | 2,487.48 |
+| Jan 3 | 443 | 114.13 | 75.88 | 1,200.64 | 1,085.75 |
+
+On Jan 2 port 443, allowing immediate batching reduced ordinary IPC's simulated p99 from 5.10 s to 2.63 s. Changing to protected RPC with the same batching policy reduced p99 further to 2.49 s. The multi-second tails reflect sustained queueing at the modeled FPGA service rate. The model assigns each width a constant measured mean service time, so the latency distribution reflects arrival timing, destination load and batch composition. It omits variability between calls of the same width. The endpoint is the modeled caller's return, before any physical packet transmission. Run `python3 latency.py mawi-jan*.prefix` for the [full results with and without batching](latency.csv).

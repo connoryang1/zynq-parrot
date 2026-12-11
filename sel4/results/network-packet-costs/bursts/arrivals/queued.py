@@ -11,23 +11,28 @@ from statistics import mean, median
 from capture import read_arrivals
 
 
-def dispatch(times, costs, cutoff):
-    # Nanoseconds relative to the first packet preserve integer time comparisons.
-    origin = min(times)
-    arrivals = sorted((t - origin) * 1000 for t in times)
+def batches(times, costs):
+    """Yield absolute nanosecond dispatch, completion and arrival times."""
+    arrivals = sorted(t * 1000 for t in times)
+    widths = sorted(costs, reverse=True)
     first = 0
     free = 0
-    calls = Counter()
-    after_window = 0
     while first < len(arrivals):
         start = max(arrivals[first], free)
         ready = bisect_right(arrivals, start, lo=first) - first
-        width = 16 if ready >= 16 else 4 if ready >= 4 else 1
+        width = next(w for w in widths if w <= ready)
         free = start + costs[width]
-        if start >= (cutoff - origin) * 1000:
-            after_window += width
+        yield start, free, arrivals[first:first + width]
         first += width
-        calls[width] += 1
+
+
+def dispatch(times, costs, cutoff):
+    calls = Counter()
+    after_window = 0
+    for start, _, group in batches(times, costs):
+        calls[len(group)] += 1
+        if start >= cutoff * 1000:
+            after_window += len(group)
     assert sum(w * n for w, n in calls.items()) == len(times)
     return calls, after_window
 
