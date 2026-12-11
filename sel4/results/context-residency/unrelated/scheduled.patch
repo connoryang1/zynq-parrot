@@ -1,0 +1,94 @@
+--- a/sel4/sel4test/sel4_rpc_search_service.h
++++ b/sel4/sel4test/sel4_rpc_search_service.h
+@@ -29,7 +29,10 @@
+ #define SEL4_RPC_NULL_CALLS 64u
+ #endif
+ /* Workload sweep: null, KV GET, and compute kernels of increasing size. */
+-#define KV_PAIR_REQUESTS 32u
++#define KV_PAIR_REQUESTS 1024u
++#define KV_MARK_STRIDE 64u
++#define KV_MARK_COUNT (KV_PAIR_REQUESTS / KV_MARK_STRIDE + 1)
++extern uint64_t kv_progress[KV_MARK_COUNT];
+ #define KV_PAIR_PHASES 8u
+ 
+ static inline int kv_pair_hardware_phase(unsigned phase)
+--- a/sel4/sel4test/sel4_rpc_search_service.c
++++ b/sel4/sel4test/sel4_rpc_search_service.c
+@@ -387,28 +387,31 @@
+ 
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
+ #include <sel4/sel4.h>
++uint64_t kv_progress[KV_MARK_COUNT];
++
+ /* Work in a separate, unregistered address space with no service calls. */
+ unsigned kv_background_run(uint64_t *elapsed)
+ {
+     uint64_t state = 1;
+-    uint64_t start = search_read_cycles();
++    uint64_t start = kv_progress[0] = search_read_cycles();
+     for (unsigned i = 0; i < KV_PAIR_REQUESTS; ++i) {
+-        for (unsigned j = 0; j < 64; ++j) {
++        for (unsigned j = 0; j < 256; ++j) {
+             state ^= state << 13;
+             state ^= state >> 7;
+             state ^= state << 17;
+         }
+-        if ((i + 1) % 8 == 0) {
+-            seL4_Yield();
++        if ((i + 1) % KV_MARK_STRIDE == 0) {
++            kv_progress[(i + 1) / KV_MARK_STRIDE] = search_read_cycles();
+         }
+     }
+     *elapsed = search_read_cycles() - start;
+-    return state == UINT64_C(0x780f209650a9d74e) ? KV_PAIR_REQUESTS : 0;
++    return state == UINT64_C(0xd6bff0e27a1db95e) ? KV_PAIR_REQUESTS : 0;
+ }
+ 
+ unsigned kv_pair_run(protected_rpc_endpoint_t ep, unsigned phase, unsigned client)
+ {
+     unsigned verified = 0;
++    kv_progress[0] = search_read_cycles();
+     for (unsigned i = 0; i < KV_PAIR_REQUESTS; i++) {
+         uint64_t key = sel4_rpc_kv_key(i * 37 + client * 101);
+         uint64_t expected = key ^ UINT64_C(0xa5a5a5a5a5a5a5a5);
+@@ -426,8 +429,8 @@
+             verified += seL4_MessageInfo_get_label(reply) == 0 && seL4_MessageInfo_get_length(reply) == 2
+                 && op == 1 && value == expected;
+         }
+-        if ((i + 1) % 8 == 0) {
+-            seL4_Yield();
++        if ((i + 1) % KV_MARK_STRIDE == 0) {
++            kv_progress[(i + 1) / KV_MARK_STRIDE] = search_read_cycles();
+         }
+     }
+     return verified;
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -171,7 +171,8 @@
+             unsigned passed = kv_background_run(&elapsed);
+             seL4_SetMR(0, elapsed);
+             seL4_Send(done, seL4_MessageInfo_new(passed, 0, 0, 1));
+-            seL4_Send(done, seL4_MessageInfo_new(0, 0, 0, 0));
++            for (unsigned m = 0; m < KV_MARK_COUNT; ++m) seL4_SetMR(m, kv_progress[m]);
++            seL4_Send(done, seL4_MessageInfo_new(0, 0, 0, KV_MARK_COUNT));
+         }
+         for (;;) {
+             seL4_Yield();
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -1828,7 +1828,14 @@
+             uint64_t peer_cycles = seL4_GetMR(0);
+             test_eq(owner_count, KV_PAIR_REQUESTS);
+             test_eq(peer_count, KV_PAIR_REQUESTS);
+-            (void)seL4_Recv(c2control.cptr, NULL);
++            seL4_MessageInfo_t trace = seL4_Recv(c2control.cptr, NULL);
++            test_eq(seL4_MessageInfo_get_length(trace), KV_MARK_COUNT);
++            uint64_t peer_marks[KV_MARK_COUNT];
++            for (unsigned m = 0; m < KV_MARK_COUNT; ++m) peer_marks[m] = seL4_GetMR(m);
++            for (unsigned m = 0; m < KV_MARK_COUNT; ++m) {
++                printf("KV_PROGRESS phase=%u mark=%u owner=%" PRIu64 " peer=%" PRIu64 "\n",
++                       phase, m, kv_progress[m], peer_marks[m]);
++            }
+             if (hw) test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+             printf("KV_BACKGROUND phase=%u hardware=%u gets=%u chunks=%u cycles=%" PRIu64 " peer_cycles=%" PRIu64 "\n",
+                    phase, (unsigned)hw, owner_count, peer_count, elapsed, peer_cycles);

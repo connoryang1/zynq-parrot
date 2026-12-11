@@ -1,4 +1,5 @@
 """Report the paired change in elapsed cycles for each population and phase order."""
+import argparse
 import csv
 import gzip
 import re
@@ -9,8 +10,14 @@ routes = (0, 1, 1, 0, 1, 0, 0, 1)
 row = re.compile(r"^KV_BACKGROUND phase=(\d+) hardware=(\d+) gets=(\d+) chunks=(\d+) "
                  r"cycles=(\d+) peer_cycles=(\d+)$", re.M)
 output = csv.writer(sys.stdout, lineterminator="\n")
-output.writerow(("run", "order", "interval", "ipc_cycles", "protected_cycles", "pct_change"))
-for arg in sys.argv[1:]:
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--scheduled", action="store_true", help="check the longer guest with no voluntary yields")
+parser.add_argument("logs", nargs="+")
+args = parser.parse_args()
+units = "total" if args.scheduled else "cycles"
+output.writerow(("run", "order", "interval", f"ipc_{units}", f"protected_{units}", "pct_change"))
+count = 1024 if args.scheduled else 32
+for arg in args.logs:
     path = Path(arg)
     read = gzip.open if path.suffix == ".gz" else open
     with read(path, "rt") as source:
@@ -19,11 +26,33 @@ for arg in sys.argv[1:]:
             r"Test suite passed\..*CORE PASS.*BSG PASS", log, re.S):
         raise ValueError(f"{arg}: incomplete run")
     samples = [tuple(map(int, fields)) for fields in row.findall(log)]
-    if [r[:4] for r in samples] != [(i, hw, 32, 32) for i, hw in enumerate(routes)]:
+    if [r[:4] for r in samples] != [(i, hw, count, count) for i, hw in enumerate(routes)]:
         raise ValueError(f"{arg}: incomplete or unexpected phases")
     if not all(0 < r[5] <= r[4] for r in samples):
         raise ValueError(f"{arg}: peer interval is outside the joint interval")
+    intervals = [(4, "joint"), (5, "peer")]
+    if args.scheduled:
+        marks = [tuple(map(int, fields)) for fields in re.findall(
+            r"^KV_PROGRESS phase=(\d+) mark=(\d+) owner=(\d+) peer=(\d+)$", log, re.M)]
+        if [(phase, mark) for phase, mark, *_ in marks] != [
+                (phase, mark) for phase in range(8) for mark in range(17)]:
+            raise ValueError(f"{arg}: incomplete progress samples")
+        extended = []
+        for phase, sample in enumerate(samples):
+            window = marks[phase * 17:(phase + 1) * 17]
+            owner, peer = zip(*[(r[2], r[3]) for r in window])
+            if any(a >= b for series in (owner, peer) for a, b in zip(series, series[1:])):
+                raise ValueError(f"{arg}: nonmonotonic timestamps")
+            events = sorted([(t, 0) for t in owner] + [(t, 1) for t in peer])
+            if len({t for t, _ in events}) != len(events):
+                raise ValueError(f"{arg}: ambiguous timestamp")
+            if events[-1][0] - events[0][0] > sample[4] or peer[-1] - peer[0] > sample[5]:
+                raise ValueError(f"{arg}: progress samples outside measured interval")
+            switches = sum(a[1] != b[1] for a, b in zip(events, events[1:]))
+            extended.append((*sample, owner[-1] - owner[0], switches))
+        samples = extended
+        intervals.extend([(6, "client"), (7, "observed changes between workers")])
     for order, phases in (("IPC first", samples[:4]), ("RPC first", samples[4:]), ("both", samples)):
-        for col, interval in ((4, "joint"), (5, "peer")):
+        for col, interval in intervals:
             ipc, hw = (sum(r[col] for r in phases if r[1] == route) for route in (0, 1))
             output.writerow((path.name.split(".")[0], order, interval, ipc, hw, round(100*(hw/ipc-1), 3)))
