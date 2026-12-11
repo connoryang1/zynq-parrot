@@ -1,0 +1,37 @@
+diff --git a/software/applications/log_report/os_client.c b/software/applications/log_report/os_client.c
+index 57c718f3b..7e699f3af 100644
+--- a/software/applications/log_report/os_client.c
++++ b/software/applications/log_report/os_client.c
+@@ -75,6 +75,8 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
+         .expected=input->app_expected};
+     prpc_app_os_result *stats=&input->app_result;
+     memset(stats,0,sizeof(*stats));stats->fixture=fixture;stats->mode=mode;
++    const size_t input_chunk = (mode & 1) ? 256 : 1024;
++    mode = mode < 2 ? 1 : 2;
+     test_assert(requests==1||requests==LOG_REPORT_REPEATS);stats->requests=requests;
+     software_calls=hardware_calls=0;
+     const uint64_t begin=cycles();
+@@ -138,8 +140,8 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
+     uint64_t call_count=2; /* INIT and CLOSE surround the entire sequence. */
+     for(unsigned request=0;request<requests;request++){
+         uint64_t request_started=cycles();
+-        test_eq(log_report_run(&client,&selected,mode==3?8192:1024,
+-            mode==3?32768:2048,&workspace,stats->reports[request],sizeof(stats->reports[request])),0);
++        test_eq(log_report_run(&client,&selected,input_chunk,
++            2048,&workspace,stats->reports[request],sizeof(stats->reports[request])),0);
+         test_assert(!strcmp(stats->reports[request],selected.expected));
+         stats->request_calls[request]=workspace.calls;
+         stats->arena_used[request]=workspace.persistent_used;
+diff --git a/testing/configure_log_report_os.py b/testing/configure_log_report_os.py
+index b8de4d023..f22ed9d85 100644
+--- a/testing/configure_log_report_os.py
++++ b/testing/configure_log_report_os.py
+@@ -215,7 +215,7 @@ args.build.mkdir(parents=True,exist_ok=True)
+ command=[str(args.checkout/'init-build.sh'),'-DPLATFORM='+args.platform,'-DKernelSel4Arch=riscv64',
+     '-DSIMULATION=ON','-DRELEASE=ON','-DKernelFastpath=ON','-DSel4testRpcOnly=ON',
+     '-DSel4testRpcPrinting=ON','-DLibSel4MuslcSysMorecoreBytes=65536',
+-    '-DLibSel4TestPrinterRegex='+('^PRPCLOG' if args.persistent else '^PRPCLOG0'),
++    '-DLibSel4TestPrinterRegex='+'^PRPCLOG1[0-3]C$',
+     '-DCROSS_COMPILER_PREFIX=/home/coyang/zynq-parrot/install/bin/riscv64-unknown-elf-']
+ if args.platform=='blackparrot':command.append('-DKernelBlackParrotTestFinish=ON')
+ environment=os.environ.copy()
