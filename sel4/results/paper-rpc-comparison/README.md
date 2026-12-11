@@ -33,6 +33,17 @@ Protected RPC removed 63.6% of the measured ordinary IPC overhead over the local
 
 The B+tree direct control runs first and calls the service function locally for each key. Each isolated implementation processes all keys in a request in one round trip. Each boot contributes one direct pass and the mean of the two passes for each isolated path. These are application costs relative to a specific direct implementation. The comparisons include differences in calling conventions, data movement and process setup where timed. [Per-boot cycles](direct-controls.csv) · [Reproduction script](direct_controls.py) · [Parser inputs and rotated guest logs](https://github.com/connoryang1/zynq-parrot/tree/42423bfd2b906f45a2c89458f266de0e2b9c22ce/software/results/event-report/distinct-days) · [B+tree inputs and guest logs](../kvapp-request-size/four-key-copied/register-ipc/shared-page/matched/README.md)
 
+### How much work is already present in a local B+tree request?
+
+| Keys per request | Direct cycles | Ordinary IPC cycles | Protected cycles |
+| ---: | ---: | ---: | ---: |
+| 1 | 845 | 2,468 | 1,434 |
+| 8 | 5,512 | 7,064 | 5,682 |
+
+Each cell is the median over three boots of mean cycles per complete request. Each pass contains eight requests of each size. The direct path was measured once per boot and each isolated path twice. For the move from one to eight keys, the direct path added 4,105–4,674 cycles per request within a boot, while ordinary IPC added 4,559–4,601. Both isolated paths used one round trip at either size. This places the cost of handling more keys on the same scale as the observed growth in isolated request time.
+
+At eight keys, the protected path was 2.8–17.7% above direct execution across boots. The spread matters because the local control always ran first and used one local lookup call per key. Differences from that control include changes in batching and code execution as well as the transition. Regenerate the [per-boot results for all eight sizes](direct-controls-by-size.csv) with `python3 direct_controls.py --btree-sizes`.
+
 ## Register-message and batching experiments
 
 ![RPC speedups for JSON and B+tree](rpc-comparison.png)

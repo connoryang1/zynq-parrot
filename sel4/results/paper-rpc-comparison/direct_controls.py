@@ -1,4 +1,5 @@
 """Compare the isolated clients to each workload's direct control on the same boot."""
+import argparse
 import csv
 import io
 from pathlib import Path
@@ -9,6 +10,11 @@ here = Path(__file__).resolve().parent
 sizes = here.parent / "kvapp-request-size"
 sys.path.insert(0, str(sizes))
 from summarize import read_boot
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--btree-sizes", action="store_true",
+                    help="report mean cycles per complete B+tree request at each size")
+args = parser.parse_args()
 
 writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(("workload", "boot", "interval", "direct", "ipc", "protected",
@@ -29,11 +35,23 @@ for boot in range(1, 4):
     paths = ("hybrid-ipc-a", "ordered-page-a", "ordered-page-b", "hybrid-ipc-b",
              "page-ipc-b", "page-late")
     data = read_boot(folder / f"page{boot}.log", paths, first_ipc="page-ipc-a")
-    def total(path):
-        return sum(data[path].values())
-    emit("btree", boot, "64 live requests", total("in-process"),
-         (total("hybrid-ipc-a")+total("hybrid-ipc-b"))/2,
-         (total("ordered-page-a")+total("ordered-page-b"))/2)
+    def compare(interval, sizes, requests):
+        def cycles(path):
+            total = sum(data[path][size] for size in sizes)
+            return total if requests == 1 else total / requests
+        emit("btree", boot, interval, cycles("in-process"),
+             (cycles("hybrid-ipc-a") + cycles("hybrid-ipc-b")) / 2,
+             (cycles("ordered-page-a") + cycles("ordered-page-b")) / 2)
+
+    if args.btree_sizes:
+        for size in range(1, 9):
+            compare(f"{size} keys/request", [size], 8)
+    else:
+        # Report the original whole-pass interval.
+        compare("64 live requests", range(1, 9), 1)
+
+if args.btree_sizes:
+    sys.exit(0)
 
 source = "42423bfd2b906f45a2c89458f266de0e2b9c22ce:software/results/event-report/distinct-days/fpga.csv"
 contents = subprocess.check_output(["git", "show", source], cwd=here, text=True)
