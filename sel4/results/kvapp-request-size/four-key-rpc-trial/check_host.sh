@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run the archived batch callback and service against the native transport hook.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(git -C "$here" rev-parse --show-toplevel)
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+mkdir -p "$scratch/sel4/sel4test" "$scratch/include/sel4"
+touch "$scratch/include/sel4/config.h"
+for file in sel4_rpc_server.c sel4_rpc_adapter_test.c; do
+    git -C "$root" show "53d7a40e3:sel4/sel4test/$file" > "$scratch/sel4/sel4test/$file"
+done
+(cd "$scratch" && git apply "$here/guest.patch")
+# Include the two complete application functions exactly as built in the guest.
+sed -n '/^static protected_rpc_status_t batch_word_handler(/,/^}/p' \
+    "$scratch/sel4/sel4test/sel4_rpc_server.c" > "$scratch/handlers.h"
+sed -n '/^static int kvapp_checked_batch(/,/^}/p' \
+    "$scratch/sel4/sel4test/sel4_rpc_adapter_test.c" >> "$scratch/handlers.h"
+cd "$root"
+gcc -std=c11 -Werror=implicit-function-declaration -flto -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie \
+    -DPROTECTED_RPC_BLACKPARROT_TEST_HOOK -DPROTECTED_RPC_BLACKPARROT_SERVER_TEST_HOOK \
+    -I"$scratch" -I"$scratch/include" -Isel4/tests/mock_sel4 -Isel4/include -Isel4/internal \
+    -Isel4/sel4test sel4/sel4test/sel4_rpc_search_service.c \
+    sel4/src/protected_rpc_hardware_blackparrot.c sel4/src/protected_rpc_blackparrot_server.c \
+    "$here/check_host.c" -o "$scratch/check"
+"$scratch/check"

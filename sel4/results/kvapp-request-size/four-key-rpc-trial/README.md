@@ -5,3 +5,9 @@ This trial matched the four-key ordinary IPC batching policy with a dedicated pr
 On the first r3 FPGA boot the direct control, scalar checked client and both four-key ordinary IPC passes matched the expected checksum. The four-key checked client reported 45 failed application requests across the 72 measured and warmup requests together. Its stream checksum differed from the direct control and the guest declared failure. The batch callback can report a failure for an incomplete disposition, non-OK status or unexpected reply length. The transcript does not distinguish them. No speedup can be calculated from that arm. The prior 1.095× result still describes scalar checked RPC against four-key IPC. A matched four-key comparison remains open.
 
 [Guest transcript](guest.log). Guest NBF SHA-256 was 2dda864e47e009b529908adeff1fd68bed38b7f57ba896fc3c34a7a905c1333b. The r3 bitstream SHA-256 was 34d3f78ceca4c0c7354b09337a9034b04dbf7cafd34d4ac5662c260ca83c8032.
+
+## Native control
+
+The exact archived client callback and B+tree batch handler passed the full 72-request stream through the checked C client, request/reply metadata encoding, and checked server dispatch. The test substitutes the existing native transport hook for the physical transfer and invokes the server in-process. All 324 key lookups matched the physical direct oracle. The run included 18 one-word, 18 two-word, 18 three-word and 54 four-word calls. AddressSanitizer and UndefinedBehaviorSanitizer reported no errors.
+
+Run `bash sel4/results/kvapp-request-size/four-key-rpc-trial/check_host.sh` from the checkout. This control verifies the message contract and batching logic under native compilation. The discrepancy remains open for the target binary, runtime and physical transfer. The native control supplies no performance result.
