@@ -7,3 +7,5 @@ Only the ordinary server loop changed in source. It receives and replies with se
 Apply the parent guest.patch and then register-server.patch to commit 996c2ebb1. Use the parent build configuration and run its summarize.py on reg1.log through reg3.log. [Measured cycles](throughput.csv) · [Board record](board.log) · [Earlier comparison and workload](../README.md)
 
 A separate traced guest found that successive GETs came from different clients roughly 97% of the time on either transport. Its instrumented timings varied in which transport won. [Trace results and limitations](client-order/README.md)
+
+An uninstrumented repeat that ran both phase orders gave 8.9% higher combined throughput across three boots. [Repeated original image and order comparison](repeat/README.md)

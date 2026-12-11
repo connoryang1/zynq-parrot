@@ -1,0 +1,59 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -1816,7 +1816,7 @@
+         test_eq(result.reply.words[0], 42);
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         for (unsigned phase = 0; phase < KV_PAIR_PHASES; phase++) {
+-            int hw = phase == 1 || phase == 2;
++            int hw = kv_pair_hardware_phase(phase);
+             if (hw) test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &offered), PROTECTED_RPC_OK);
+             seL4_Send(c2control.cptr, seL4_MessageInfo_new(0, 0, 0, 0));
+             test_eq(seL4_MessageInfo_get_label(seL4_Recv(c2control.cptr, NULL)), 1);
+--- a/sel4/sel4test/sel4_rpc_search_service.c
++++ b/sel4/sel4test/sel4_rpc_search_service.c
+@@ -393,7 +393,7 @@
+     for (unsigned i = 0; i < KV_PAIR_REQUESTS; i++) {
+         uint64_t key = sel4_rpc_kv_key(i * 37 + client * 101);
+         uint64_t expected = key ^ UINT64_C(0xa5a5a5a5a5a5a5a5);
+-        if (phase == 1 || phase == 2) {
++        if (kv_pair_hardware_phase(phase)) {
+             protected_rpc_message_t request = {.length = 2, .words = {SEL4_RPC_OP_BTREE_GET, key}};
+             const protected_rpc_call_options_t options = {.route = PROTECTED_RPC_ROUTE_HARDWARE};
+             protected_rpc_call_result_t result;
+--- a/sel4/sel4test/sel4_rpc_search_service.h
++++ b/sel4/sel4test/sel4_rpc_search_service.h
+@@ -30,7 +30,13 @@
+ #endif
+ /* Workload sweep: null, KV GET, and compute kernels of increasing size. */
+ #define KV_PAIR_REQUESTS 32u
+-#define KV_PAIR_PHASES 4u
++#define KV_PAIR_PHASES 8u
++
++static inline int kv_pair_hardware_phase(unsigned phase)
++{
++    /* Reverse the four-pass transport order in the second block. */
++    return phase == 1 || phase == 2 || phase == 4 || phase == 7;
++}
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
+ unsigned kv_pair_run(protected_rpc_endpoint_t ep, unsigned phase, unsigned client);
+ #endif
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -164,7 +164,7 @@
+         seL4_Send(done, seL4_MessageInfo_new(ok, 0, 0, 0));
+         for (unsigned phase = 0; phase < KV_PAIR_PHASES; phase++) {
+             (void)seL4_Recv(done, NULL);
+-            int hw = phase == 1 || phase == 2;
++            int hw = kv_pair_hardware_phase(phase);
+             unsigned ready = !hw || protected_rpc_blackparrot_join(ep) == PROTECTED_RPC_OK;
+             seL4_Send(done, seL4_MessageInfo_new(ready, 0, 0, 0));
+             (void)seL4_Recv(done, NULL);
+@@ -206,7 +206,7 @@
+     };
+ 
+ #ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+-    server_config.max_requests += 4 * KV_PAIR_REQUESTS; /* two clients, two IPC passes */
++    server_config.max_requests += KV_PAIR_PHASES * KV_PAIR_REQUESTS; /* two clients, half of phases use IPC */
+ #endif
+ 
+     /* Publish the hardware entry and its trusted C runtime state before the
