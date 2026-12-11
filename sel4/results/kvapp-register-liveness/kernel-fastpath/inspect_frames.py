@@ -9,10 +9,13 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("kernel", type=Path)
 parser.add_argument("nbf", type=Path)
 parser.add_argument("--objdump", default="riscv64-unknown-elf-objdump")
+parser.add_argument("--timed", action="store_true", help="check the register-timing guest and its counter windows")
 args = parser.parse_args()
 digest = hashlib.sha256(args.nbf.read_bytes()).hexdigest()
-if digest != "467fae32617873d76dddd4c4f1a167a2b36cc613a5b22186968fe2f931d5dd24":
-    raise ValueError("expected the accepted matched-page guest")
+expected_digest = ("cb6faf963f3e6464f318d86cbcdaf31f0e2caef8395ca212056d0a47ba8a012d" if args.timed
+                   else "467fae32617873d76dddd4c4f1a167a2b36cc613a5b22186968fe2f931d5dd24")
+if digest != expected_digest:
+    raise ValueError("unexpected guest image")
 base = 0x80000000
 image = bytearray()
 for line in args.nbf.read_text().splitlines():
@@ -56,3 +59,17 @@ for symbol in ("trap_entry", "c_handle_fastpath_call", "c_handle_fastpath_reply_
         raise ValueError(f"{symbol} register slots differ: {offsets}")
     print(f"{symbol}: {len(offsets)} GPR frame {opcode}, {len(offsets)*8} bytes; "
           f"instruction block {block[0][0]}..{block[-1][0]} found at image address {base+location:#x}")
+    if args.timed:
+        bounds = [i for i, row in enumerate(instructions)
+                  if row[2] == "csrr" and row[3].strip().endswith(",0xcc0")]
+        if len(bounds) != 2:
+            raise ValueError(f"{symbol}: expected two timer reads")
+        window = instructions[bounds[0]+1:bounds[1]]
+        slots = [row[3].strip() for row in window]
+        expected_count = 29 if opcode == "sd" else 25
+        if (len(window) != expected_count or len(set(slots)) != expected_count
+                or any(row[2] != opcode or not re.fullmatch(r"\w+,\d+\(t0\)", row[3].strip())
+                       for row in window)):
+            raise ValueError(f"{symbol}: unexpected timer window")
+        print(f"  Timed window: {len(window)} consecutive {opcode} instructions, "
+              f"{window[0][0]}..{window[-1][0]}")

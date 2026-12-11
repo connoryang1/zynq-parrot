@@ -1,0 +1,95 @@
+--- a/src/api/syscall.c
++++ b/src/api/syscall.c
+@@ -9,6 +9,7 @@
+ #include <benchmark/benchmark.h>
+ #include <arch/benchmark.h>
+ #include <benchmark/benchmark_track.h>
++extern volatile unsigned long kv_store_total, kv_load_total;
+ extern unsigned int kv_call_entry, kv_call_commit, kv_reply_entry, kv_reply_commit;
+ #include <benchmark/benchmark_utilisation.h>
+ #include <api/syscall.h>
+@@ -111,8 +112,13 @@
+     if (w == SysDebugPutChar) {
+         word_t ch = getRegister(NODE_STATE(ksCurThread), capRegister);
+         if (ch == 30) {
++            kv_store_total = kv_load_total = 0;
+             kv_call_entry = kv_call_commit = kv_reply_entry = kv_reply_commit = 0;
+         } else if (ch == 31) {
++            word_t before, after;
++            asm volatile("csrr %0, 0xcc0\ncsrr %1, 0xcc0" : "=&r"(before), "=r"(after) :: "memory");
++            printf("KV_FRAME_TIME stores=%lu loads=%lu adjacent=%lu\n",
++                   kv_store_total, kv_load_total, after-before);
+             printf("KV_FASTPATH call=%u call_fast=%u reply_recv=%u reply_fast=%u\n",
+                    kv_call_entry, kv_call_commit, kv_reply_entry, kv_reply_commit);
+         } else {
+--- a/src/fastpath/fastpath.c
++++ b/src/fastpath/fastpath.c
+@@ -16,6 +16,7 @@
+ #endif
+ #include <benchmark/benchmark_utilisation.h>
+ 
++volatile unsigned long kv_last_stores, kv_store_total, kv_load_total;
+ unsigned int kv_call_entry, kv_call_commit, kv_reply_entry, kv_reply_commit;
+ 
+ #ifdef CONFIG_ARCH_ARM
+@@ -198,6 +199,7 @@
+      */
+ 
+     kv_call_commit++;
++    kv_store_total += kv_last_stores;
+ #ifdef CONFIG_BENCHMARK_TRACK_KERNEL_ENTRIES
+     ksKernelEntry.is_fastpath = true;
+ #endif
+@@ -482,6 +484,7 @@
+      */
+ 
+     kv_reply_commit++;
++    kv_store_total += kv_last_stores;
+ #ifdef CONFIG_BENCHMARK_TRACK_KERNEL_ENTRIES
+     ksKernelEntry.is_fastpath = true;
+ #endif
+--- a/src/arch/riscv/traps.S
++++ b/src/arch/riscv/traps.S
+@@ -33,6 +33,7 @@
+   csrrw t0, sscratch, t0
+ #endif
+   STORE ra, (0*REGBYTES)(t0)
++  csrr ra, 0xcc0
+ #ifndef ENABLE_SMP_SUPPORT
+   STORE sp, (1*REGBYTES)(t0)
+ #endif
+@@ -64,6 +65,13 @@
+   STORE t4, (28*REGBYTES)(t0)
+   STORE t5, (29*REGBYTES)(t0)
+   STORE t6, (30*REGBYTES)(t0)
++  csrr t1, 0xcc0
++  sub t1, t1, ra
++  .option push
++  .option norelax
++  la t2, kv_last_stores
++  .option pop
++  sd t1, 0(t2)
+   /* save t0 value */
+ #ifdef ENABLE_SMP_SUPPORT
+   LOAD  x1, (-2*REGBYTES)(sp)
+--- a/include/arch/riscv/arch/fastpath/fastpath.h
++++ b/include/arch/riscv/arch/fastpath/fastpath.h
+@@ -136,6 +136,7 @@
+     register word_t cur_thread_reg asm("t0") = cur_thread_regs;
+ 
+     asm volatile(
++        "csrr t1, 0xcc0\n"
+         LOAD_S "  ra, (0*%[REGSIZE])(t0)  \n"
+         LOAD_S "  sp, (1*%[REGSIZE])(t0)  \n"
+         LOAD_S "  gp, (2*%[REGSIZE])(t0)  \n"
+@@ -163,6 +164,10 @@
+         LOAD_S "  s11, (26*%[REGSIZE])(t0)\n"
+         LOAD_S "  t3, (27*%[REGSIZE])(t0) \n"
+         LOAD_S "  t4, (28*%[REGSIZE])(t0) \n"
++        "csrr t5, 0xcc0\n"
++        "sub t5, t5, t1\n"
++        ".option push\n.option norelax\nla t6, kv_load_total\n.option pop\n"
++        "ld t1, 0(t6)\nadd t1, t1, t5\nsd t1, 0(t6)\n"
+         LOAD_S "  t5, (29*%[REGSIZE])(t0) \n"
+         LOAD_S "  t6, (30*%[REGSIZE])(t0) \n"
+         /* get sepc */
