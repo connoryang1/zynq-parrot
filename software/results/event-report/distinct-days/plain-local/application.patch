@@ -1,0 +1,109 @@
+--- /dev/null
++++ b/plain.c
+@@ -0,0 +1,51 @@
++#include "report.h"
++#define JSMN_STRICT
++#define JSMN_STATIC
++#include "../../vendor/jsmn/jsmn.h"
++#include <string.h>
++
++static const jsmntok_t *field(const char *s, const jsmntok_t *object,
++                              const jsmntok_t *end, const char *name)
++{
++    if (!object || object->type != JSMN_OBJECT) return NULL;
++    const jsmntok_t *key = object + 1;
++    size_t len = strlen(name);
++    while (end - key >= 2 && key->start < object->end) {
++        const jsmntok_t *value = key + 1;
++        if (key->type != JSMN_STRING || value->end > object->end) return NULL;
++        if ((size_t)(key->end - key->start) == len && !memcmp(s + key->start, name, len))
++            return value;
++        key = value + 1;
++        while (key < end && key->start < value->end) key++;
++        if (key == end) break;
++    }
++    return NULL;
++}
++
++static int integer(const char *s, const jsmntok_t *t, uint64_t *out)
++{
++    if (!t || t->type != JSMN_PRIMITIVE || t->end <= t->start) return 0;
++    uint64_t v = 0;
++    for (int i = t->start; i < t->end; i++) {
++        unsigned digit = (unsigned)(s[i] - '0');
++        if (digit > 9 || v > (UINT64_MAX - digit) / 10) return 0;
++        v = v * 10 + digit;
++    }
++    *out = v;
++    return 1;
++}
++
++int parse_event(const char *record, size_t length, event_value *value)
++{
++    jsmn_parser parser;
++    jsmntok_t tokens[96];
++    jsmn_init(&parser);
++    int nt = jsmn_parse(&parser, record, length, tokens, 96);
++    if (nt < 1 || tokens[0].start != 0 || tokens[0].end != (int)(length)) return PRPC_INVALID;
++    const jsmntok_t *end = tokens + nt;
++    const jsmntok_t *props = field(record, tokens, end, "properties");
++    if (!integer(record, field(record, props, end, "time"), &value->time_ms) ||
++        !integer(record, field(record, props, end, "sig"), &value->significance)) return PRPC_INVALID;
++    return PRPC_OK;
++}
++
+--- a/report.c
++++ b/report.c
+@@ -8,20 +8,30 @@
+     if (day >= sizeof(expected_peak) / sizeof(expected_peak[0])) return PRPC_INVALID;
+     memset(peak, 0, 24 * sizeof(*peak));
+     for (unsigned i = day * 64; i < (day + 1) * 64; i += batch) {
+-        char input[1536];
+-        size_t used = 0;
+         event_value values[2];
+-        for (unsigned j = 0; j < batch; j++) {
+-            size_t len = strlen(records[i+j]);
+-            if (len > sizeof(input) - used) return PRPC_INVALID;
+-            memcpy(input + used, records[i+j], len);
+-            used += len;
++        if (!client) {
++            for (unsigned j = 0; j < batch; j++) {
++                const char *record = records[i+j];
++                size_t length = strlen(record);
++                if (!length || record[length - 1] != '\n' ||
++                    parse_event(record, length - 1, &values[j]) != PRPC_OK)
++                    return PRPC_PROTOCOL;
++            }
++        } else {
++            char input[1536];
++            size_t used = 0;
++            for (unsigned j = 0; j < batch; j++) {
++                size_t len = strlen(records[i+j]);
++                if (len > sizeof(input) - used) return PRPC_INVALID;
++                memcpy(input + used, records[i+j], len);
++                used += len;
++            }
++            prpc_buffer buffers[] = {prpc_input(input, used), prpc_output(values, batch * sizeof(*values))};
++            prpc_result result;
++            if (prpc_invoke(client, 1, NULL, buffers, 2, &result) || result.service_status ||
++                result.words[0] != batch || result.sizes[1] != batch * sizeof(*values))
++                return PRPC_PROTOCOL;
+         }
+-        prpc_buffer buffers[] = {prpc_input(input, used), prpc_output(values, batch * sizeof(*values))};
+-        prpc_result result;
+-        if (prpc_invoke(client, 1, NULL, buffers, 2, &result) || result.service_status ||
+-            result.words[0] != batch || result.sizes[1] != batch * sizeof(*values))
+-            return PRPC_PROTOCOL;
+         for (unsigned j = 0; j < batch; j++) {
+             event_value v = values[j], expected = expected_events[i+j];
+             if (v.time_ms != expected.time_ms || v.significance != expected.significance)
+--- a/report.h
++++ b/report.h
+@@ -2,6 +2,7 @@
+ #define PRPC_EVENT_REPORT_H
+ #include "prpc.h"
+ typedef struct { uint64_t time_ms, significance; } event_value;
++int parse_event(const char *record, size_t length, event_value *value);
+ int event_report_day(const prpc_client *client, unsigned batch, unsigned day, unsigned peak[24]);
+ int event_report(const prpc_client *client, unsigned batch, unsigned peak[24]);
+ #endif

@@ -1,0 +1,19 @@
+--- a/src/tests/sel4_rpc_adapter_test.c
++++ b/src/tests/sel4_rpc_adapter_test.c
+@@ -301,6 +301,16 @@
+     unsigned n = sizeof(offsets) / sizeof(offsets[0]);
+     unsigned condition = (offsets[pos] + (uint32_t)quote_order) % n;
+ #ifdef PRPC_JSON_OFFLINE_BATCHES
++    if (condition == 0) {
++        unsigned peak[24];
++        uint64_t start = cycles();
++        for (unsigned day = 0; day < EVENT_REPORTS; day++)
++            test_eq(event_report_day(NULL, 2, day, peak), PRPC_OK);
++        uint64_t elapsed = cycles() - start;
++        printf("PLAIN_LOCAL pos=%u reports=%u records=%u run=%" PRIu64 "\n",
++               pos, EVENT_REPORTS, EVENT_REPORTS * 64, elapsed);
++        return sel4test_get_result();
++    }
+     return application(env, pos, condition / 2, condition % 2 ? 2 : 1);
+ #else
+     return application(env, pos, condition / 2, condition % 2 ? QUOTE_BATCH : 1);
