@@ -1,0 +1,59 @@
+"""Reconstruct scheduled arrival to verified completion for each quote."""
+import csv
+import gzip
+from pathlib import Path
+import sys
+from statistics import median
+
+order = (0, 1, 5, 2, 4, 3)
+out = csv.writer(sys.stdout, lineterminator="\n")
+out.writerow(("boot", "path", "gap_cycles", "calls", "requests_per_call", "p50_cycles", "p99_cycles"))
+observations = {}
+for boot in range(6):
+    with gzip.open(Path(__file__).with_name(f"rotation{boot}.log.gz"), "rt") as stream:
+        text, marker, status = stream.read().partition("RUNNER_EXIT=")
+    assert marker and status.startswith("0\n")
+    assert all(v in text for v in ("Test suite passed.", "CORE PASS", "BSG PASS"))
+    assert "BSG FAIL" not in text
+    position = first = 0
+    batches = []
+    for line in text.splitlines():
+        if line.startswith("QUOTE_COMPLETION "):
+            fields = dict(word.split("=") for word in line.split()[1:])
+            assert int(fields["first"]) == first
+            for encoded in fields["groups"].split(","):
+                width, end = map(int, encoded.split("/"))
+                assert 1 <= width <= 16 and first + width <= 2048
+                assert not batches or end > batches[-1][1]
+                batches.append((width, end))
+                first += width
+        elif line.startswith("JSON_QUOTE "):
+            fields = dict(word.split("=") for word in line.split()[1:])
+            row = {key: int(value) for key, value in fields.items()}
+            condition = (order[position] + boot) % 6
+            mode, gap = condition // 2, (12000, 4500)[condition % 2]
+            assert (row["pos"], row["mode"], row["gap"]) == (position, mode, gap)
+            assert row["digest"] == 1453165385624479374
+            assert row["requests"] == first == 2048 and row["calls"] == len(batches)
+            assert (row["in"], row["out"]) == (32 * 384, 32 * 512)
+            assert row["software"] == (len(batches) + 2 if mode == 1 else 0)
+            assert row["hardware"] == (len(batches) + 2 if mode == 2 else 0)
+            elapsed = []
+            for width, end in batches:
+                packet = len(elapsed)
+                elapsed.extend(end - i * gap for i in range(packet, packet + width))
+            assert min(elapsed) > 0 and batches[-1][1] <= row["run"] <= row["body"]
+            elapsed.sort()
+            out.writerow((boot, ("direct", "ipc", "protected")[mode], gap, len(batches),
+                          f"{2048/len(batches):.3f}", elapsed[1023], elapsed[2027]))
+            observations[boot, mode, gap] = elapsed[2027]
+            position += 1
+            first = 0
+            batches.clear()
+    assert position == 6 and not batches
+
+for gap in (12000, 4500):
+    savings = [100 * (1 - observations[boot, 2, gap] / observations[boot, 1, gap])
+               for boot in range(6)]
+    print(f"{gap} cycles between arrivals: median paired p99 reduction {median(savings):.2f}% "
+          f"(range {min(savings):.2f}% to {max(savings):.2f}%)", file=sys.stderr)

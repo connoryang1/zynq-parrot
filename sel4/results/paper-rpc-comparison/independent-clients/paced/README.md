@@ -5,3 +5,22 @@ Replay 2,048 scheduled arrivals round-robin across 32 logical sessions sharing a
 Compare direct calls, ordinary IPC and protected RPC at each rate. Use a single synchronous dispatcher, which checks the cycle counter and immediately takes up to 16 requests already due. Requests are dispatched in scheduled order. With 32 sessions and batches of at most 16, each batch contains at most one request from any session. A session's next input is constructed only after its previous reply has been verified. All routes use the same dispatcher and time origin after worker initialization.
 
 The primary endpoint is the 99th-percentile cycles from scheduled release to verified batch completion, computed across all 2,048 requests per condition using nearest rank. Report medians of hardware/IPC comparisons paired within six boot rotations at each rate. Also report median response time and requests per call. The guest records batch width and completion timestamp and prints after teardown. This measures an in-memory service with regular arrivals, a warm worker binding and one caller domain.
+
+## FPGA results
+
+Protected RPC reduced p99 response time relative to ordinary IPC by **15.14%** at one arrival per 12,000 cycles (13.84–21.54% across six boots) and **28.46%** at one per 4,500 cycles (25.93–30.11%). Each session still needed its previous verified reply. At the higher arrival rate ordinary IPC batched more requests per call and clients waited longer for their replies.
+
+| Cycles between arrivals | Path | Requests per call | Median response, cycles | p99 response, cycles |
+|---:|---|---:|---:|---:|
+| 12,000 | Direct | 1.00 | 3,153 | 5,971 |
+| 12,000 | IPC | 1.00 | 7,651 | 10,958 |
+| 12,000 | Protected | 1.00 | 6,218 | 9,321 |
+| 4,500 | Direct | 1.00 | 3,161 | 5,970 |
+| 4,500 | IPC | 3.37 | 22,608 | 31,676 |
+| 4,500 | Protected | 2.27 | 16,186 | 22,662 |
+
+Table entries are medians of per-boot measurements, rounded after aggregation. The relative reductions pair both paths within each boot. All 73,728 replies passed the price and digest checks. The clock starts after worker setup. A batch completes when the caller finishes checking and formatting all of its replies. The measurement includes queueing behind earlier calls and excludes any network delivery.
+
+## Reproduction
+
+Apply [the guest changes](guest.patch) on top of the [independent-sessions guest](../README.md) and build and package with the same settings. The worker and kernel binaries match the parent experiment. The [manifest](images.json) records their hashes and the hashes of the six guest images. Run `python3 compare.py` to regenerate [the timing table](latency.csv) from the compressed FPGA transcripts. The checker validates boot order, route counts, completion order, reply totals, byte counts and final digest, then reconstructs each request's response time from its scheduled arrival and its batch completion. [Protocol committed before board timing](https://github.com/connoryang1/zynq-parrot/tree/09933d0f8/sel4/results/paper-rpc-comparison/independent-clients/paced)
