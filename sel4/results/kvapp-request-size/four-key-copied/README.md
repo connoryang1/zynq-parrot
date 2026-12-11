@@ -1,5 +1,7 @@
 # Four keys per call with the public copied-message API
 
+The fastest tested ordinary IPC baseline uses seL4’s explicit message-register interface. Across three order-controlled boots the protected service achieved **1.379×** against that implementation. The conventional IPC-buffer baseline below gave 1.402×. [Explicit-register comparison](register-ipc/README.md)
+
 Both the ordinary seL4 IPC client and the protected client send at most four keys and receive one value per key. They issue 96 transfers for the same 64 timed text requests (288 lookups). Eight warmup requests bring the complete oracle to 324 lookups per pass. The client parses the text requests, formats each response and validates the stream digest. The process, tree and binding are live during the measured interval.
 
 The protected client uses the generic public API with forced hardware routing. It checks the returned path, status and reply length before using the values. Its server runs the same dedicated batch handler as the earlier unsuccessful checked-word trial. Reproduce the first guest by applying [the original batch service](../four-key-rpc-trial/guest.patch) to revision 53d7a40e3 and then [the copied-message client](../four-key-rpc-trial/copied-client.patch). The hardware is the r3 bitstream 34d3f78ceca4c0c7354b09337a9034b04dbf7cafd34d4ac5662c260ca83c8032.
