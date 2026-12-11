@@ -1,0 +1,16 @@
+--- a/sel4/sel4test/sel4_ipc_validate.c
++++ b/sel4/sel4test/sel4_ipc_validate.c
+@@ -217,6 +217,13 @@
+            config_set(CONFIG_BLACKPARROT_STOCK_IPC) ? "on" : "off",
+            config_set(CONFIG_BLACKPARROT_UP_LOCAL_FENCE) ? "on" : "off",
+            config_set(CONFIG_BLACKPARROT_ASID_REUSE) ? "on" : "off");
++    static volatile const uint64_t calibration_interval = UINT64_C(1000000);
++    const uint64_t target = calibration_interval;
++    uint64_t start = val_cycles(), elapsed;
++    do {
++        elapsed = val_cycles() - start;
++    } while (elapsed < target);
++    printf("CLOCK_CAL target=%" PRIu64 " elapsed=%" PRIu64 "\n", target, elapsed);
+     return sel4test_get_result();
+ }
+ 

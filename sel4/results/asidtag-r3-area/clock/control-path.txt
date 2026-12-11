@@ -1,0 +1,49 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2024.2 (lin64) Build 5239630 Fri Nov 08 22:34:34 MST 2024
+| Date         : Wed Dec  9 06:34:05 2026
+| Host         : blackparrot1 running 64-bit Ubuntu 20.04.6 LTS
+| Command      : report_timing_summary -max_paths 10 -report_unconstrained -warn_on_violation -file black_parrot_bd_1_wrapper_timing_summary_postroute_physopted.rpt -pb black_parrot_bd_1_wrapper_timing_summary_postroute_physopted.pb -rpx black_parrot_bd_1_wrapper_timing_summary_postroute_physopted.rpx
+| Design       : black_parrot_bd_1_wrapper
+| Device       : 7z020-clg400
+| Speed File   : -1  PRODUCTION 1.12 2019-11-22
+| Design State : Physopt postRoute
+| Clock Summary
+| -------------
+------------------------------------------------------------------------------------------------
+
+Clock                                                  Waveform(ns)         Period(ns)      Frequency(MHz)
+-----                                                  ------------         ----------      --------------
+black_parrot_bd_1_i/vps_0/inst/clk_wiz_0/inst/clk_in1  {0.000 10.000}       20.000          50.000          
+  clk_out1_vps_bd_1_clk_wiz_0_0                        {0.000 25.000}       50.000          20.000          
+  clk_out2_vps_bd_1_clk_wiz_0_0                        {0.000 62.500}       125.000         8.000           
+  clkfbout_vps_bd_1_clk_wiz_0_0                        {0.000 10.000}       20.000          50.000          
+clk_fpga_0                                             {0.000 10.000}       20.000          50.000          
+
+
+------------------------------------------------------------------------------------------------
+| Intra Clock Table
+| -----------------
+------------------------------------------------------------------------------------------------
+
+Clock                                                      WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+-----                                                      -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+black_parrot_bd_1_i/vps_0/inst/clk_wiz_0/inst/clk_in1                                                                                                                                                    7.000        0.000                       0                     1  
+  clk_out1_vps_bd_1_clk_wiz_0_0                              0.289        0.000                      0                76003        0.020        0.000                      0                75939       23.750        0.000                       0                 27773  
+  clk_out2_vps_bd_1_clk_wiz_0_0                            121.230        0.000                      0                   64        0.265        0.000                      0                   64       62.000        0.000                       0                   131  
+  clkfbout_vps_bd_1_clk_wiz_0_0                                                                                                                                                                         17.845        0.000                       0                     3  
+clk_fpga_0                                                                                                                                                                                              17.845        0.000                       0                     1  
+
+
+Slack (MET) :             0.289ns  (required time - arrival time)
+  Source:                 black_parrot_bd_1_i/top_0/inst/top/inst/top_fpga_inst/blackparrot/processor/u.unicore/unicore_lite/core_minimal/fe/icache/replay_buffer_addr_r_reg[11][7]/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_vps_bd_1_clk_wiz_0_0  {rise@0.000ns fall@25.000ns period=50.000ns})
+  Destination:            black_parrot_bd_1_i/top_0/inst/top/inst/top_fpga_inst/blackparrot/processor/u.unicore/unicore_lite/icache_uce/prefetch_fill_bank[2].mem_reg/WEBWE[3]
+                            (rising edge-triggered cell RAMB36E1 clocked by clk_out1_vps_bd_1_clk_wiz_0_0  {rise@0.000ns fall@25.000ns period=50.000ns})
+  Path Group:             clk_out1_vps_bd_1_clk_wiz_0_0
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            50.000ns  (clk_out1_vps_bd_1_clk_wiz_0_0 rise@50.000ns - clk_out1_vps_bd_1_clk_wiz_0_0 rise@0.000ns)
+  Data Path Delay:        48.912ns  (logic 11.242ns (22.984%)  route 37.670ns (77.016%))
+  Logic Levels:           65  (CARRY4=8 LUT2=8 LUT3=10 LUT4=7 LUT5=17 LUT6=14 RAMD32=1)
+  Clock Path Skew:        -0.137ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    1.596ns = ( 51.596 - 50.000 ) 
