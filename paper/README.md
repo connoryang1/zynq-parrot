@@ -2,7 +2,7 @@
 
 [Read the paper (PDF)](protected-rpc.pdf) · [Browse the manuscript and evidence links](protected-rpc.md)
 
-## Reproduce four results from the FPGA records
+## Reproduce the paper results from the FPGA records
 
 Run `bash paper/verify-results.sh` from a repository checkout. The [verification script](verify-results.sh) uses Bash, Git, Python 3 and the standard Unix tools to fetch the pinned result files and their analysis code from public GitHub. It uses temporary sparse checkouts and removes them on exit. No FPGA, RISC-V toolchain or Python packages are needed to analyze the records.
 
@@ -12,5 +12,8 @@ Run `bash paper/verify-results.sh` from a repository checkout. The [verification
 | Bare-metal LZ4 library | Writing 3 KiB decoded output at the start of the reply saved 3.4–4.9% of complete protected-call cycles across the two fixtures | 3 |
 | Isolated seL4 JSON parser | With lengths supplied to both transports, protected RPC saved 2.67% over ordinary IPC across the eight-report worker lifetime | 6 |
 | seL4 B+tree | An already-bound service saved 22.5% against the register/shared-page IPC comparator | 3 |
+| Trace-paced lwIP | p99 response time fell by 5.2%, 15.9% and 3.6% on three in-memory arrival schedules | 3 |
+| Known queue length | Binding when at least eight calls were ready saved 14.5% and 27.3% on two constructed schedules | 3 |
+| Cache-trace placement | Keeping the busier of two workers bound increased total cycles by 2.7% across three replay windows | 3 |
 
 The script checks the guest and board-runner verdicts, runs each experiment's original analysis and compares the resulting tables with the published files byte for byte. The experiment links in the manuscript provide the build settings and board procedure for hardware reruns.
