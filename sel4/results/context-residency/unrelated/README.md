@@ -1,0 +1,20 @@
+# Running an independent compute process beside an seL4 index client
+
+With one unrelated runnable process, the direction of the gain changed with the frequency of voluntary yields. Each cell shows the median percentage change in elapsed cycles with protected RPC relative to ordinary IPC, with the three-boot range in parentheses.
+
+| Yield frequency per process | Elapsed time for both to finish | Compute process's own elapsed interval |
+|---|---:|---:|
+| Every chunk | 7.9% longer (6.6–8.0%) | 8.5% longer (7.5–9.6%) |
+| Every eight chunks | 33.5% shorter (33.3–33.5%) | 30.3% shorter (30.3–33.5%) |
+
+All 1,536 index replies and 48 final peer checksums passed. Each four-phase block showed the same direction for joint time as its full run. The two cadences were run in separate board sessions. [Paired cycles and phase orders](cycles.csv) · [Frequent-yield board record](single-board.log) · [Less frequent yields](eight-board.log)
+
+The R3 seL4 scheduler saves and restores ordinary thread registers through the thread control block. Its linked kernel contains zero writes to the hardware context selector at CSR 0x800. When an unrelated thread runs with a fixed-entry service bound, the kernel's return hook parks the descriptor. It restores the caller's identity when the caller runs again. Both actions go through firmware. An ordinary process already uses the software scheduler when the service is unbound. The bare-metal displacement experiment therefore represents an alternative use of the bank. [Kernel disassembly audit](kernel.txt) · [Kernel exit hook](../../../platform/blackparrot/kernel/rpc.c)
+
+In each phase, one index client performs 32 checked B+tree GETs while a separate process computes a 2,048-step integer checksum. In one image both yield after each chunk (one GET or 64 integer updates). A second image yields after eight chunks, so each process requests four yields per phase instead of 32. Each lookup remains a separate service call. The compute process never joins the service during the measured phases. Its code and expected checksum are identical for both transports. Earlier setup in the reused test harness finishes and releases its earlier binding before these phases. Ordinary IPC uses explicit message registers. Each protected lookup must report hardware completion and return the correct key value. The worker receives no timing-dependent work quota.
+
+The joint interval begins before the client releases its peer and ends when the client has finished its lookups and received the peer's completion. The peer also reads the core-wide cycle counter around its own loop, including yields and time spent waiting to run again. Its elapsed time measures how long it takes the peer to finish its fixed work. It cannot distinguish time spent executing from time spent runnable. Binding and teardown occur outside both intervals. Each run has eight phases, with the two orders IPC/RPC/RPC/IPC and RPC/IPC/IPC/RPC.
+
+Apply [guest.patch](guest.patch) on top of the [two-client guest with both phase orders](../../two-client-btree/register-server/repeat/README.md) and build with the same configuration. The linked kernel hashes match across those two guests. The guest NBF SHA-256 is `e43f5cc8e095691b81470baaa129b7a323bab923c0dd8d3144e60ee2ac233554`. Run `python3 summarize.py bgwork?.log.gz` to reproduce the phase totals, verify the workload counts and check the target and runner verdicts. Run `python3 check-kernel.py RISCV_OBJDUMP KERNEL_ELF` to inspect context-selector writes and supervisor return sites.
+
+For the less frequent yields apply [eight.patch](eight.patch) after the first patch. Its NBF SHA-256 is `dd8ab063f1f076b0f477b4a471662d491ad572d38ec5168ccb5d460267187194`. Both binaries use the same client, peer and synchronization logic except for the yield condition. Each cadence has paired timings for both transports in its own image. The experiment sets the yield frequency explicitly. It does not measure a production scheduler's distribution of intervals or attribute a cycle count to firmware parking alone.

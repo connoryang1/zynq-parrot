@@ -1,0 +1,84 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -1825,12 +1825,13 @@
+             unsigned owner_count = kv_pair_run(rpc_endpoint, phase, 0);
+             unsigned peer_count = seL4_MessageInfo_get_label(seL4_Recv(c2control.cptr, NULL));
+             uint64_t elapsed = read_cycles() - start;
++            uint64_t peer_cycles = seL4_GetMR(0);
+             test_eq(owner_count, KV_PAIR_REQUESTS);
+             test_eq(peer_count, KV_PAIR_REQUESTS);
+             (void)seL4_Recv(c2control.cptr, NULL);
+             if (hw) test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+-            printf("KV_TWO_CLIENT phase=%u hardware=%u owner=%u peer=%u cycles=%" PRIu64 "\n",
+-                   phase, (unsigned)hw, owner_count, peer_count, elapsed);
++            printf("KV_BACKGROUND phase=%u hardware=%u gets=%u chunks=%u cycles=%" PRIu64 " peer_cycles=%" PRIu64 "\n",
++                   phase, (unsigned)hw, owner_count, peer_count, elapsed, peer_cycles);
+         }
+         sel4utils_destroy_process(&client2, &env->vka);
+         vka_free_object(&env->vka, &c2control);
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -164,13 +164,13 @@
+         seL4_Send(done, seL4_MessageInfo_new(ok, 0, 0, 0));
+         for (unsigned phase = 0; phase < KV_PAIR_PHASES; phase++) {
+             (void)seL4_Recv(done, NULL);
+-            int hw = kv_pair_hardware_phase(phase);
+-            unsigned ready = !hw || protected_rpc_blackparrot_join(ep) == PROTECTED_RPC_OK;
++            unsigned ready = 1; /* This process does independent work and never joins. */
+             seL4_Send(done, seL4_MessageInfo_new(ready, 0, 0, 0));
+             (void)seL4_Recv(done, NULL);
+-            unsigned passed = ready ? kv_pair_run(ep, phase, 1) : 0;
+-            seL4_Send(done, seL4_MessageInfo_new(passed, 0, 0, 0));
+-            if (hw) (void)protected_rpc_blackparrot_unbind(ep);
++            uint64_t elapsed;
++            unsigned passed = kv_background_run(&elapsed);
++            seL4_SetMR(0, elapsed);
++            seL4_Send(done, seL4_MessageInfo_new(passed, 0, 0, 1));
+             seL4_Send(done, seL4_MessageInfo_new(0, 0, 0, 0));
+         }
+         for (;;) {
+@@ -206,7 +206,7 @@
+     };
+ 
+ #ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+-    server_config.max_requests += KV_PAIR_PHASES * KV_PAIR_REQUESTS; /* two clients, half of phases use IPC */
++    server_config.max_requests += (KV_PAIR_PHASES / 2) * KV_PAIR_REQUESTS; /* one lookup client, half of phases use IPC */
+ #endif
+ 
+     /* Publish the hardware entry and its trusted C runtime state before the
+--- a/sel4/sel4test/sel4_rpc_search_service.h
++++ b/sel4/sel4test/sel4_rpc_search_service.h
+@@ -38,6 +38,7 @@
+     return phase == 1 || phase == 2 || phase == 4 || phase == 7;
+ }
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
++unsigned kv_background_run(uint64_t *elapsed);
+ unsigned kv_pair_run(protected_rpc_endpoint_t ep, unsigned phase, unsigned client);
+ #endif
+ #define SEL4_RPC_SECOND_CLIENT_MAGIC UINT64_C(0xc11e47)
+--- a/sel4/sel4test/sel4_rpc_search_service.c
++++ b/sel4/sel4test/sel4_rpc_search_service.c
+@@ -387,6 +387,23 @@
+ 
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
+ #include <sel4/sel4.h>
++/* Work in a separate, unregistered address space with no service calls. */
++unsigned kv_background_run(uint64_t *elapsed)
++{
++    uint64_t state = 1;
++    uint64_t start = search_read_cycles();
++    for (unsigned i = 0; i < KV_PAIR_REQUESTS; ++i) {
++        for (unsigned j = 0; j < 64; ++j) {
++            state ^= state << 13;
++            state ^= state >> 7;
++            state ^= state << 17;
++        }
++        seL4_Yield();
++    }
++    *elapsed = search_read_cycles() - start;
++    return state == UINT64_C(0x780f209650a9d74e) ? KV_PAIR_REQUESTS : 0;
++}
++
+ unsigned kv_pair_run(protected_rpc_endpoint_t ep, unsigned phase, unsigned client)
+ {
+     unsigned verified = 0;

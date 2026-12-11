@@ -1,0 +1,24 @@
+--- a/sel4/sel4test/sel4_rpc_search_service.c
++++ b/sel4/sel4test/sel4_rpc_search_service.c
+@@ -398,7 +398,9 @@
+             state ^= state >> 7;
+             state ^= state << 17;
+         }
+-        seL4_Yield();
++        if ((i + 1) % 8 == 0) {
++            seL4_Yield();
++        }
+     }
+     *elapsed = search_read_cycles() - start;
+     return state == UINT64_C(0x780f209650a9d74e) ? KV_PAIR_REQUESTS : 0;
+@@ -424,7 +426,9 @@
+             verified += seL4_MessageInfo_get_label(reply) == 0 && seL4_MessageInfo_get_length(reply) == 2
+                 && op == 1 && value == expected;
+         }
+-        seL4_Yield();
++        if ((i + 1) % 8 == 0) {
++            seL4_Yield();
++        }
+     }
+     return verified;
+ }
