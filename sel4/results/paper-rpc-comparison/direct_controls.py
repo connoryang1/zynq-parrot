@@ -12,12 +12,16 @@ from summarize import read_boot
 
 writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(("workload", "boot", "interval", "direct", "ipc", "protected",
-                 "protected_extra_percent_vs_direct", "ipc_extra_percent_vs_direct"))
+                 "protected_extra_percent_vs_direct", "ipc_extra_percent_vs_direct",
+                 "ipc_overhead_removed_percent"))
 
 
 def emit(workload, boot, interval, direct, ipc, protected):
+    if ipc <= direct:
+        raise ValueError(f"{workload} boot {boot} has no positive IPC overhead")
     writer.writerow((workload, boot, interval, direct, ipc, protected,
-                     f"{100*(protected/direct-1):.3f}", f"{100*(ipc/direct-1):.3f}"))
+                     f"{100*(protected/direct-1):.3f}", f"{100*(ipc/direct-1):.3f}",
+                     f"{100*(ipc-protected)/(ipc-direct):.3f}"))
 
 
 folder = sizes / "four-key-copied/register-ipc/shared-page/matched"
