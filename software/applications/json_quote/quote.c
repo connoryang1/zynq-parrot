@@ -20,10 +20,10 @@ static unsigned next_index(unsigned position, uint32_t reply)
 int quote_run_streams(const prpc_client *client, unsigned batch, unsigned streams,
                       quote_clock clock, quote_stats *stats)
 {
-    if (batch != 1 && batch != QUOTE_BATCH) return PRPC_INVALID;
+    if (batch != 1 && batch != 16 && batch != QUOTE_BATCH) return PRPC_INVALID;
     if (!streams || streams > QUOTE_STREAMS) return PRPC_INVALID;
     unsigned offline[QUOTE_RECORDS];
-    if (batch == QUOTE_BATCH) {
+    if (batch > 1) {
         unsigned index = 0;
         for (unsigned i = 0; i < QUOTE_RECORDS; ++i) {
             offline[i] = index;

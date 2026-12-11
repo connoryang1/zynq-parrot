@@ -11,7 +11,11 @@ parser.add_argument("build", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("--batch-size", type=int, choices=(16, 64), default=16)
 parser.add_argument("--streams", type=int, choices=(1, 2, 32), default=1)
+parser.add_argument("--include-batch16", action="store_true",
+                    help="measure batches of 1, 16 and 64 in the same 64-capacity build")
 args = parser.parse_args()
+if args.include_batch16 and args.batch_size != 64:
+    parser.error("--include-batch16 requires --batch-size 64")
 records = 64 * args.streams
 args.output.mkdir(parents=True, exist_ok=True)
 build = args.build.resolve()
@@ -31,15 +35,18 @@ for i in range(64):
         digest = (31 * digest + byte) % (1 << 64)
     index = (i + 1 + cents) % len(items)
 
-conditions = list(itertools.product(("direct", "process"), (1, args.batch_size)))
+batches = (1, 16, 64) if args.include_batch16 else (1, args.batch_size)
+conditions = list(itertools.product(("direct", "process"), batches))
+order = (0, 1, 5, 2, 4, 3) if args.include_batch16 else (0, 1, 3, 2)
+trials_per_condition = 12 if args.include_batch16 else 8
 with (args.output / "native.csv").open("x") as trials, (args.output / "intervals.csv").open("x") as times:
     totals = csv.writer(trials, lineterminator="\n")
     intervals = csv.writer(times, lineterminator="\n")
     totals.writerow("trial position path batch requests calls in_bytes out_bytes digest setup_ns run_ns cleanup_ns lifetime_ns".split())
     intervals.writerow("trial path batch call interval_ns".split())
-    for trial in range(8):
-        for position, offset in enumerate((0, 1, 3, 2)):
-            path, batch = conditions[(trial + offset) % 4]
+    for trial in range(trials_per_condition):
+        for position, offset in enumerate(order):
+            path, batch = conditions[(trial + offset) % len(conditions)]
             lines = subprocess.check_output([build / "json-quote", build / "prpc-worker",
                 build / "quote-plugin.so", path, str(batch)], text=True).splitlines()
             summary, samples = (line.split(",") for line in lines)

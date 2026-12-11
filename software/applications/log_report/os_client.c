@@ -331,7 +331,11 @@ static int run_quote_position(env_t env, unsigned pos)
 #endif
     unsigned n = sizeof(offsets) / sizeof(offsets[0]);
     unsigned condition = (offsets[pos] + (uint32_t)quote_order) % n;
+#ifdef PRPC_JSON_OFFLINE_BATCHES
+    return application(env, pos, condition / 2, condition % 2 ? 64 : 16);
+#else
     return application(env, pos, condition / 2, condition % 2 ? QUOTE_BATCH : 1);
+#endif
 }
 #define QUOTE_TEST(name, pos) static int name(env_t env){return run_quote_position(env, pos);} \
     DEFINE_TEST(name, "Verified JSON quote request and batch control", name, true)

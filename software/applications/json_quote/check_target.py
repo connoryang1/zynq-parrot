@@ -9,7 +9,10 @@ parser.add_argument("--platform", choices=("qemu", "fpga"), required=True)
 parser.add_argument("--r3-controls", action="store_true")
 parser.add_argument("--trial", type=int, required=True)
 parser.add_argument("--streams", type=int, choices=(1, 2, 32), default=1)
+parser.add_argument("--offline-batches", action="store_true")
 args = parser.parse_args()
+if args.offline_batches and args.r3_controls:
+    parser.error("offline-batches runs only the six normal application cases")
 record_count = 64 * args.streams
 text = args.log.read_text(errors="replace").replace("\r", "")
 # In foreground mode the serialized board runner prints the full transcript,
@@ -39,7 +42,9 @@ intervals = list(records("JSON_QUOTE_INTERVAL"))
 assert all(0 <= r["pos"] < len(order) for r in intervals)
 for pos, row in enumerate(summaries):
     condition = (order[pos] + args.trial) % len(order)
-    mode, batch = condition // 2, (16 if condition % 2 else 1)
+    mode = condition // 2
+    batches = (16, 64) if args.offline_batches else (1, 16)
+    batch = batches[condition % 2]
     calls = record_count // batch
     assert (row["mode"], row["batch"], row["requests"], row["calls"]) == (mode, batch, record_count, calls)
     assert row["software"] == (calls + 2 if mode == 1 else 0)

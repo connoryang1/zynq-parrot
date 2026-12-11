@@ -26,8 +26,11 @@ int main(int argc, char **argv)
     if (argc != 5) return 2;
     char batch_arg[8];
     snprintf(batch_arg, sizeof(batch_arg), "%u", (unsigned)QUOTE_BATCH);
-    if (strcmp(argv[4], "1") && strcmp(argv[4], batch_arg)) return 2;
-    unsigned batch = strcmp(argv[4], "1") ? QUOTE_BATCH : 1;
+    unsigned batch;
+    if (!strcmp(argv[4], "1")) batch = 1;
+    else if (!strcmp(argv[4], "16")) batch = 16;
+    else if (!strcmp(argv[4], batch_arg)) batch = QUOTE_BATCH;
+    else return 2;
     prpc_client client;
     prpc_direct direct;
     prpc_process *process = NULL;

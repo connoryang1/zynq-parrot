@@ -104,5 +104,12 @@ if args.json_quote:
     manifest.update(timing='service setup through cleanup; sequential input-to-verified-reply intervals and full offline block intervals retained',
                     cases=6,trials=6,requests_per_sequence=[64 * profile.get('streams', 1)], public_api_r3=profile.get('public_api_r3', False),
                     profiles=['direct','ordinary seL4 IPC','protected hardware'],batch_sizes=[1,16])
+if args.json_quote and profile.get('offline_batches'):
+    manifest['batch_sizes'] = [16, 64]
+    manifest['timing'] = 'complete worker lifetime; known-ahead input batched in groups of 16 or 64'
+    if 'qualification' in manifest:
+        manifest['qualification']['qualification_cases'] = 0
+        manifest['qualification']['checks'] = 'performance-only guest selects six normal application cases'
+        manifest['qualification'].pop('accepted_causes', None)
 (out/'images.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print(f'PACKAGED {rotations} same-code images; only trial-order initialized data differs')
