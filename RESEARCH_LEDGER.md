@@ -725,6 +725,10 @@ Across the four accepted eight-request board rotations, hardware recovers a medi
 
 A protected parser returns SKU and quantity used by the client to check, price and answer each incoming request. Eight order-balanced native trials per condition verified 2,048 quotes for one-vs-sixteen requests per library invocation and another 2,048 for one-vs-sixty-four. Batching substantially improved native process throughput when the whole stream was available. Independent full QEMU runs on the descriptor-v1 and restricted checked-word r3 carriers each verified 256 replies and 136 intervals. The r3 build contains binding, synchronous fault and budget-expiry gates on the same image as the six timing conditions. Hardware enforcement and timing require serialized physical evidence. [Application, counterbalanced data and scope](software/results/json-quote/README.md).
 
+### BP-RPC-003 follow-up — Public GeoJSON report
+
+Six rotated FPGA trials measured the same jsmn worker under ordinary seL4 IPC and protected RPC for a complete 64-record USGS report. With one record per call the median processing saving was 132,559 cycles against 119,665 additional cycles outside processing. With two records per call the processing saving fell to 100,277 cycles against 121,104 additional cycles outside processing. The full worker lifetime was within 0.4% of parity for both policies. The timer boundaries establish the aggregate cost outside report processing. Longer-lived GeoJSON workers and individual setup operations remain unmeasured. [Timings, oracle and paired logs](software/results/event-report/README.md)
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration

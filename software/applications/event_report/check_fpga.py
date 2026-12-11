@@ -40,3 +40,19 @@ for batch in (1,2):
         ratios = [cycles[i,1,batch][field]/cycles[i,2,batch][field] for i in range(6)]
         print(f"batch {batch} {field} IPC/protected {median(ratios):.4f} "
               f"[{min(ratios):.4f}, {max(ratios):.4f}]", file=sys.stderr)
+    processing_saved = []
+    outside_cost = []
+    total_saved = []
+    for trial in range(6):
+        ipc = cycles[trial, 1, batch]
+        rpc = cycles[trial, 2, batch]
+        saved = ipc["run"] - rpc["run"]
+        extra = (rpc["lifetime"] - rpc["run"]) - (ipc["lifetime"] - ipc["run"])
+        processing_saved.append(saved)
+        outside_cost.append(extra)
+        total_saved.append(saved - extra)
+    for label, values in (("processing cycles saved", processing_saved),
+                          ("extra cycles outside processing", outside_cost),
+                          ("lifetime cycles saved", total_saved)):
+        print(f"batch {batch} {label} median {median(values):.1f} "
+              f"[{min(values)}, {max(values)}]", file=sys.stderr)
