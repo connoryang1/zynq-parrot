@@ -286,7 +286,7 @@ static void kvapp_init(void)
 {
     uint64_t state = UINT64_C(0x243f6a8885a308d3);
     for (unsigned r = 0; r < SEL4_RPC_KVAPP_REQUESTS; r++) {
-        const unsigned keys = 1u + (r * 5u) % SEL4_RPC_KVAPP_MAX_KEYS;
+        const unsigned keys = sel4_rpc_kvapp_key_count(r);
         char *out = kvapp_requests[r];
         *out++ = 'M'; *out++ = 'G'; *out++ = 'E'; *out++ = 'T';
         for (unsigned k = 0; k < keys; k++) {

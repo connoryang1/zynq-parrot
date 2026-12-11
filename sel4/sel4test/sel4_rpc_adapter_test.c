@@ -632,6 +632,17 @@ static int kvapp_measure(const char *path, sel4_rpc_kvapp_lookup_t lookup,
            " measured_total_cycles=%" PRIu64 "\n",
            path, SEL4_RPC_KVAPP_MEASURED, result.lookups, result.failures,
            result.checksum, match, result.total_cycles);
+    uint64_t size_cycles[SEL4_RPC_KVAPP_MAX_KEYS + 1] = {0};
+    unsigned size_requests[SEL4_RPC_KVAPP_MAX_KEYS + 1] = {0};
+    for (unsigned i = 0; i < SEL4_RPC_KVAPP_MEASURED; i++) {
+        unsigned keys = sel4_rpc_kvapp_key_count(i + SEL4_RPC_KVAPP_WARMUP);
+        size_cycles[keys] += kvapp_samples[i];
+        size_requests[keys]++;
+    }
+    for (unsigned keys = 1; keys <= SEL4_RPC_KVAPP_MAX_KEYS; keys++) {
+        printf("SEL4_RPC_KV_SIZE path=%s keys=%u requests=%u cycles=%" PRIu64 "\n",
+               path, keys, size_requests[keys], size_cycles[keys]);
+    }
     char name[48];
     snprintf(name, sizeof(name), "kvapp/%s", path);
     print_cycle_distribution(name, kvapp_samples, SEL4_RPC_KVAPP_MEASURED);

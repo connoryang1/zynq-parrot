@@ -44,6 +44,12 @@
 #define SEL4_RPC_KVAPP_REQUESTS (SEL4_RPC_KVAPP_WARMUP + SEL4_RPC_KVAPP_MEASURED)
 #define SEL4_RPC_KVAPP_MAX_KEYS 8u
 #define SEL4_RPC_KVAPP_LOOKUPS (SEL4_RPC_KVAPP_REQUESTS / 8u * 36u)
+
+static inline unsigned sel4_rpc_kvapp_key_count(unsigned request)
+{
+    return 1u + (request * 5u) % SEL4_RPC_KVAPP_MAX_KEYS;
+}
+
 #if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
 /* One untimed ordinary service operation checks expiry of a live hardware
  * lease. It is outside every benchmark loop and absent from QEMU/fault runs. */
