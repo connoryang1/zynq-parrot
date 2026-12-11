@@ -19,3 +19,7 @@ Three guest boots ran on one PYNQ-Z2 in the same board reservation using the sam
 | [3](copy-order3.log) | 364,788 | 256,220 | 258,404 | 356,760 | 1.402× |
 
 The four timing columns give total cycles per pass. The per-boot median speedup was **1.402×**, or 28.7% fewer cycles for the measured requests. Both within-boot comparisons favored the protected path on every boot (1.380–1.424× across the six pairs). These results cover a single live service, one deterministic request stream and a warm tree. Run `python3 compare_copied.py copy-order?.log` in this directory to reproduce each ratio.
+
+## How much can a handoff save without a tree lookup?
+
+The same three guest boots also sent one word (41) to a service that added one and returned 42. Each route ran through the generic RPC interface, checked the answer and measured 64 calls after warmup. The software route used ordinary seL4 IPC. Its per-boot median round trips cost 1,797, 1,796 and 1,797 cycles. The hardware route took 564 cycles on each boot. That gives a 3.18–3.19× round-trip speedup, saving roughly 1,233 cycles on a minimal service call. The measurement includes both wrappers, dispatch, the increment and the return. The B+tree workload has a different server adapter, handles four-word messages and does more application work per call. Subtracting these one-word medians from the B+tree totals would not isolate a raw switch cost.

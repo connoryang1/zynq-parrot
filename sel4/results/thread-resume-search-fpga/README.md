@@ -7,6 +7,6 @@ The normal seL4 guest performed the same 1 KiB bounded memory search through fix
 | First fixed, first resumed | 3,450 | 3,469 | 19 (0.55%) |
 | Last fixed, last resumed | 3,458 | 3,466 | 8 (0.23%) |
 
-The resumed search was slightly slower in both comparisons. This is a single boot and a different FPGA build from the r3 B+tree runs. Each service invocation searches its input again; a resumable service that uses a register-held cursor to continue earlier work has yet to be compared against a fixed service preserving the same cursor in private memory.
+The resumed search was slightly slower in both comparisons. This is a single boot and a different FPGA build from the r3 B+tree runs. Each service invocation searches its input again; a later [bare-metal cursor comparison](../stateful-cursor-fpga) tested a service that continues earlier work and saved eight median cycles per key.
 
 [Guest transcript](normal-uart.log) · [Paired results](paired.json). Recompute with `python3 scripts/sel4/analyze_thread_resume.py sel4/results/thread-resume-search-fpga/normal-uart.log`. The recorded route used top 10770356c1965bdacb5e088af69a7325af8875f8 and BlackParrot 7e3cb72c93ecff856702be18907fc73143525601. Bitstream SHA-256 was 15bdef20513ef9713fa871c4e03827159731764bc025b2215ddb297c613e932e.
