@@ -27,5 +27,5 @@ for ax, title, actors, labels, color in (
         ax.text((src + dst) / 2, y + .11, label, ha="center", fontsize=10, color=ink)
     ax.plot([2, 2], [1.3, 2.43], color=color, lw=4, solid_capstyle="butt")
     ax.text(1.95, 1.81, "Service work", ha="right", va="center", fontsize=9.5, color=color)
-for suffix in ("pdf", "png"):
-    fig.savefig(output / f"call-path.{suffix}", dpi=190, facecolor="white")
+fig.savefig(output / "call-path.png", dpi=190, facecolor="white")
+fig.savefig(output / "call-path.pdf", dpi=190, facecolor="white", metadata={"CreationDate": None})

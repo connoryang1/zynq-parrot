@@ -86,5 +86,5 @@ with (out / "service-reuse.csv").open("w") as stream:
         ax.set_axisbelow(True)
         ax.spines[["top", "right"]].set_visible(False)
 axes[0].set_ylabel("Cycles saved vs. ordinary IPC (%)")
-for ext in ("png", "pdf"):
-    fig.savefig(out / f"service-reuse.{ext}", dpi=200)
+fig.savefig(out / "service-reuse.png", dpi=200)
+fig.savefig(out / "service-reuse.pdf", dpi=200, metadata={"CreationDate": None})

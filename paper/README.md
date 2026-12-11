@@ -44,3 +44,15 @@ The clean-checkout audit ran against commit `1ed2660d2df6c8ad12b68bf14a58890cc1d
 The script also reproduces the resource differences from the two placed Vivado summaries, verifies routed setup and hold margins, and checks the physical clock calibration from six guest boots. [FPGA area and timing](../sel4/results/asidtag-r3-area/README.md)
 
 The script checks the guest and board-runner verdicts, runs each experiment's original analysis and compares the resulting tables with the published files byte for byte. The experiment links in the manuscript provide the build settings and board procedure for hardware reruns.
+
+## Regenerate the four figures
+
+From the sparse checkout above, fetch the two library revisions used by the plotting scripts. With Matplotlib 3.7.5 installed, the following commands regenerated all four PNG and PDF figures and the worker-reuse CSV on the build host. The final command checks the outputs against the files in Git.
+
+```sh
+git fetch --depth=1 --filter=blob:none origin 62d2ac89978895532fa8274474f78a96fefffcfa 826c309fd4c44fb561a2fdac3a10b846d0993a22
+for figure in call-path service-reuse library-overhead paced-latency; do
+    python3 "paper/figures/$figure.py"
+done
+git diff --exit-code -- paper/figures
+```
