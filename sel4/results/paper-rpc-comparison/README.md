@@ -1,4 +1,22 @@
-# Application speedup under batching
+# Protected RPC across FPGA applications
+
+![FPGA application cycle savings over ordinary seL4 IPC, grouped by timing interval](application-overview.png)
+
+Positive values mean fewer elapsed cycles with protected RPC. Each observation pairs two paths in the same trial. The chart reports median percentage savings computed from cycles, with the full observed range. These experiments use different guest images on a single FPGA board. A pooled average across rows would combine different timing intervals, inputs and software baselines.
+
+| Workload | Timed interval and comparison |
+| --- | --- |
+| JSON quote worker | 2,048 six-byte records per worker, including setup and teardown. Sequential inputs depend on previous answers. The offline client knows the stream and groups 64 records per call. Six rotated boots per condition. |
+| Earthquake report | One complete worker lifetime per report of 64 distinct public GeoJSON records. Both routes parse identical events with jsmn, check each reply and produce the same hourly report. Six rotated boots. |
+| zlib log report | Eight verified reports per lifetime, including caller and worker creation, compressed-input mapping and teardown. The software comparator is the faster of two buffer profiles by median cost across four rotations. The 64 KiB range includes a regression. |
+| B+tree | 64 measured multi-get requests with a live binding after warmup. Both paths need one round trip per request. Ordinary IPC uses registers for small requests and a shared page for larger ones. Three boots. |
+| lwIP UDP echo | All 33 in-memory packets per sequence, charging hardware binding and unbinding. Worker creation and physical network I/O are outside the interval. Two ordered comparisons per payload on each of three boots. |
+
+The B+tree saves 22.5% of cycles with a live service. Among complete library lifetimes, dependent quotes save 15.7%, the 1 MiB zlib report saves 4.4%, and both earthquake-report profiles are within 0.4% of parity. The UDP workload shows how a similar handoff can have quite different effects as payload size changes.
+
+[Vector figure](application-overview.pdf) · [Individual paired cycles and pinned source paths](application-overview.csv) · [Renderer](application_overview.py). Regenerate with `python3 application_overview.py` and Matplotlib 3.7.5. The renderer reads the pinned commits from the local Git object store. Fetch the library and seL4 experiment branches first if using a fresh single-branch checkout.
+
+## Register-message and batching experiments
 
 ![RPC speedups for JSON and B+tree](rpc-comparison.png)
 
