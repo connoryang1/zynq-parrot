@@ -13,8 +13,8 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 here = Path(__file__).resolve().parent
-lib = "aadaf058f2043fb7ed523aba9effa259487b4d59"
-sel4 = "c059596d1"
+lib = "88b940a0e691c78b5e5a36b2acd486fcdee426d6"
+sel4 = "ea67627e09e73183397b02c1c0758953621d61e4"
 groups = {}
 
 
@@ -46,14 +46,15 @@ for batch, label in ((1, "Dependent quotes · one record/call"), (64, "Offline q
         modes = {r["mode"]: int(r["body"]) for r in rows}
         pair(label, trial, modes["1"], modes["2"], lib, path)
 
-path = "software/results/event-report/fpga.csv"
-events = table(lib, path)
-for batch in (1, 2):
-    for trial in range(6):
-        modes = {int(r["mode"]): int(r["lifetime_cycles"]) for r in events
-                 if int(r["rotation"]) == trial and int(r["batch"]) == batch}
-        pair(f"Earthquake report · {batch} event" + ("s" if batch == 2 else "") + "/call",
-             trial, modes[1], modes[2], lib, path)
+for reports, subdir in ((1, ""), (8, "eight-reports/")):
+    path = f"software/results/event-report/{subdir}fpga.csv"
+    events = table(lib, path)
+    for batch in (1, 2):
+        label = f"GeoJSON · {reports} report{'s' if reports > 1 else ''} · {batch} per call"
+        for trial in range(6):
+            modes = {int(r["mode"]): int(r["lifetime_cycles"]) for r in events
+                     if int(r["rotation"]) == trial and int(r["batch"]) == batch}
+            pair(label, trial, modes[1], modes[2], lib, path)
 
 path = "software/results/persistent/sequences.csv"
 rows = table(lib, path)
@@ -72,24 +73,34 @@ for r in table(sel4, path):
         pair("B+tree multi-get", r["boot"], int(r["hybrid_ipc_cycles"]),
              int(r["protected_cycles"]), sel4, path)
 
+path = "sel4/results/two-client-btree/throughput.csv"
+for r in table(sel4, path):
+    pair("B+tree GET · two clients", r["boot"], int(r["ipc_first"]) + int(r["ipc_last"]),
+         int(r["protected_first"]) + int(r["protected_second"]), sel4, path)
+
 path = "sel4/results/sel4-network-fixed-fpga-summary.json"
 for p in json.loads(source(sel4, path))["payloads"]:
     for r in p["batches_with_binding"]:
         pair(f"UDP echo · {p['payload_bytes']:,} B", f"{r['trial']}/{r['ipc_slot']}",
              r["ipc_all_operations_cycles"], r["fixed_batch_with_binding_cycles"], sel4, path)
 
-fig, ax = plt.subplots(figsize=(8.6, 5.5))
+fig, ax = plt.subplots(figsize=(8.6, 6.5))
 fig.subplots_adjust(left=.35, right=.86, top=.88, bottom=.13)
 ax.axvline(0, color="#56616b", lw=1)
 positions, labels = [], []
 y = 0
+network_started = False
 with (here / "application-overview.csv").open("w") as f:
     writer = csv.writer(f, lineterminator="\n")
     writer.writerow(("workload", "trial", "ipc_cycles", "rpc_cycles", "cycles_saved_percent", "revision", "source"))
     for i, (label, pairs) in enumerate(groups.items()):
-        if i in (0, 7, 8):
-            heading = {0: "Library worker lifetime", 7: "Live service · setup excluded",
-                       8: "33 packets · bind and unbind included"}[i]
+        if i == 0 or label == "B+tree multi-get" or (label.startswith("UDP echo") and not network_started):
+            if i == 0:
+                heading, color = "Library worker lifetime", "#006f77"
+            elif label == "B+tree multi-get":
+                heading, color = "Live service · setup excluded", "#305d95"
+            else:
+                heading, network_started = "33 packets · bind and unbind included", True
             y += .8 if i else 0
             ax.text(-.5, y, heading, transform=ax.get_yaxis_transform(),
                     fontsize=10, fontweight="bold", color="#263746", va="center", clip_on=False)
@@ -100,7 +111,6 @@ with (here / "application-overview.csv").open("w") as f:
             savings.append(percent)
             writer.writerow((label, trial, ipc, rpc, f"{percent:.6f}", rev, source_path))
         m = median(savings)
-        color = "#006f77" if i < 7 else "#305d95"
         ax.errorbar(m, y, xerr=[[m - min(savings)], [max(savings) - m]],
                     fmt="o", color=color, markersize=5, capsize=3, lw=1.3)
         ax.text(1.02, y, f"{m:+.1f}%", transform=ax.get_yaxis_transform(), va="center",
