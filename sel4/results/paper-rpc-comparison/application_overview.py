@@ -14,7 +14,7 @@ from matplotlib.ticker import FuncFormatter
 
 here = Path(__file__).resolve().parent
 lib = "88b940a0e691c78b5e5a36b2acd486fcdee426d6"
-sel4 = "ea67627e09e73183397b02c1c0758953621d61e4"
+sel4 = "2de5db886bc0db349ebffd090f32d8c9eb05a7a4"
 groups = {}
 
 
@@ -73,7 +73,7 @@ for r in table(sel4, path):
         pair("B+tree multi-get", r["boot"], int(r["hybrid_ipc_cycles"]),
              int(r["protected_cycles"]), sel4, path)
 
-path = "sel4/results/two-client-btree/throughput.csv"
+path = "sel4/results/two-client-btree/register-server/throughput.csv"
 for r in table(sel4, path):
     pair("B+tree GET · two clients", r["boot"], int(r["ipc_first"]) + int(r["ipc_last"]),
          int(r["protected_first"]) + int(r["protected_second"]), sel4, path)
