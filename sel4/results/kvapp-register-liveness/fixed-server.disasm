@@ -1,0 +1,39 @@
+   11440:	8726                	mv	a4,s1
+   11442:	29c0006f          	j	0x116de
+   116de:	7139                	addi	sp,sp,-64
+   116e0:	fc06                	sd	ra,56(sp)
+   116e2:	832a                	mv	t1,a0
+   116e4:	88b2                	mv	a7,a2
+   116e6:	e43e                	sd	a5,8(sp)
+   116e8:	8612                	mv	a2,tp
+   116ea:	00063803          	ld	a6,0(a2)
+   116ee:	6608                	ld	a0,8(a2)
+   116f0:	e81a                	sd	t1,16(sp)
+   116f2:	863e                	mv	a2,a5
+   116f4:	ec2e                	sd	a1,24(sp)
+   116f6:	f436                	sd	a3,40(sp)
+   116f8:	85ba                	mv	a1,a4
+   116fa:	f046                	sd	a7,32(sp)
+   116fc:	0814                	addi	a3,sp,16
+   116fe:	9802                	jalr	a6
+   11700:	85aa                	mv	a1,a0
+   11702:	0030                	addi	a2,sp,8
+   11704:	0808                	addi	a0,sp,16
+   11706:	bedff0ef          	jal	0x112f2
+   1170a:	10500073          	wfi
+   1170e:	10500073          	wfi
+   11712:	bfe5                	j	0x1170a
+   112f2:	872a                	mv	a4,a0
+   112f4:	87ae                	mv	a5,a1
+   112f6:	8832                	mv	a6,a2
+   112f8:	6108                	ld	a0,0(a0)
+   112fa:	670c                	ld	a1,8(a4)
+   112fc:	6b10                	ld	a2,16(a4)
+   112fe:	6f14                	ld	a3,24(a4)
+   11300:	80951073          	csrw	0x809,a0
+   11304:	e308                	sd	a0,0(a4)
+   11306:	e70c                	sd	a1,8(a4)
+   11308:	eb10                	sd	a2,16(a4)
+   1130a:	ef14                	sd	a3,24(a4)
+   1130c:	00f83023          	sd	a5,0(a6)
+   11310:	8082                	ret
