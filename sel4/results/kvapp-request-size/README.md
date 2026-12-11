@@ -27,7 +27,7 @@ Use the smaller **1.095×** median for the full mix when comparing with the fast
 
 ### Effect of the public call interface
 
-On the same three guest boots, **generic protected RPC reached parity with four-key IPC** (IPC/RPC ratios 0.991×, 0.997× and 0.995×). The 1.095× median gain used the checked word API. Both protected clients performed one lookup per call. The generic client passed request/reply objects through the general service interface, while the word client used the register-message API and its matching service adapter. These timings compare both complete paths, including their software wrappers and handlers. The experiment does not isolate the cost of any one wrapper instruction. The `generic_cycles` and `chunk4_over_generic` columns in [chunks.csv](chunks.csv) retain the paired measurements.
+On the same three guest boots, **generic protected RPC reached parity with four-key IPC** (IPC/RPC ratios 0.9905×, 0.9965× and 0.9951×). The 1.095× median gain used the checked word API. Both protected clients performed one lookup per call. The generic client passed request/reply objects through the general service interface, while the word client used the register-message API and its matching service adapter. These timings compare both complete paths, including their software wrappers and handlers. The experiment does not isolate the cost of any one wrapper instruction. The `generic_cycles` and `chunk4_over_generic` columns in [chunks.csv](chunks.csv) retain the paired measurements.
 
 ## How long the service binding must stay live
 
