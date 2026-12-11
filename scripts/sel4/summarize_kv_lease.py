@@ -10,16 +10,22 @@ ROW = re.compile(r"SEL4_RPC_KV_LEASE pass=(\d+) interval=(\d+) rebinds=(\d+) "
                  r"cycles=(\d+) checksum=0xc847fc939ad9c437")
 
 
-def report(path):
+def report(path, four_key=False):
     log = path.read_text()
-    ipc = totals(log)["batched-ipc"]
+    if four_key:
+        rows = totals(log, ("chunk4-ipc-a", "chunk4-ipc-b", "batched-ipc-b"))
+        ipc = (rows["chunk4-ipc-a"] + rows["chunk4-ipc-b"]) / 2
+        baseline = "four_key_ipc_cycles"
+    else:
+        ipc = totals(log)["batched-ipc"]
+        baseline = "batched_ipc_cycles"
     # The host runner echoes a transcript tail after printing its status.
     first = log.split("RUNNER_EXIT=", 1)[0]
     rows = [line for line in first.splitlines() if line.startswith("SEL4_RPC_KV_LEASE ")]
     expected = [(p, n) for p, order in enumerate((INTERVALS, INTERVALS[::-1])) for n in order]
     if len(rows) != len(expected):
         raise ValueError(f"expected 14 sweep rows, got {len(rows)}")
-    print("pass,requests_per_renewal,renewals,total_rpc_cycles,batched_ipc_cycles,ipc_over_rpc")
+    print(f"pass,requests_per_renewal,renewals,total_rpc_cycles,{baseline},ipc_over_rpc")
     for line, key in zip(rows, expected):
         match = ROW.fullmatch(line)
         if not match:
@@ -33,4 +39,7 @@ def report(path):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
-    report(parser.parse_args().log)
+    parser.add_argument("--four-key", action="store_true",
+                        help="compare against the mean of two four-key IPC passes")
+    args = parser.parse_args()
+    report(args.log, args.four_key)

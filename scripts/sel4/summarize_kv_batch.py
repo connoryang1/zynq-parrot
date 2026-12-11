@@ -11,7 +11,7 @@ ROW = re.compile(
 )
 
 
-def totals(log):
+def totals(log, additional_paths=()):
     rows = {}
     for line in log.splitlines():
         if line.startswith("SEL4_RPC_KVAPP "):
@@ -21,7 +21,7 @@ def totals(log):
             name, cycles = match.groups()
             if rows.setdefault(name, int(cycles)) != int(cycles) or not int(cycles):
                 raise ValueError(f"inconsistent or zero cycle count for {name}")
-    if set(rows) != PATHS:
+    if set(rows) != PATHS.union(additional_paths):
         raise ValueError(f"unexpected result set: {sorted(rows)}")
     if not re.search(r"CORE(?:\[0\])? PASS.*?BSG PASS", log, re.S) or re.search(
         r"Test suite failed|CORE(?:\[0\])? FAIL|BSG FAIL", log

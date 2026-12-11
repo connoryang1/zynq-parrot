@@ -24,3 +24,21 @@ An additional three-boot experiment compared two software batching strategies in
 For requests of five through eight keys, splitting the request reduced total IPC cycles by 10.9–11.4%. In the full request mix it reduced IPC cycles by 8.2–8.5%. Against this faster software baseline, checked RPC achieved 1.085×, 1.095× and 1.101× on the three boots. On five through eight keys alone the ratios were 1.037–1.050×. For one through four keys the two ordinary strategies send identical messages, and their aggregate cycles differed by 0.2–2.7%. The length gate explains fastpath eligibility. The guest does not record whether each message took the fastpath.
 
 Use the smaller **1.095×** median for the full mix when comparing with the fastest tested software batching strategy. The earlier **1.19×** describes a whole-request IPC baseline. The three new boots used identical NBF 01970877928629b075787d0f0fa4fab158f894cbaa9b74227ef10e494898d33c on the same r3 board. [Per-boot paired totals](chunks.csv) are reproduced by `python3 compare_chunks.py kv-chunk?.log`.
+
+## How long the service binding must stay live
+
+The same three guests timed renewal of a warm B+tree service binding at the start of a request. The client unbound and rebound the existing endpoint. Worker, address spaces and tree stayed live. Each interval was measured twice per boot, once in each sweep direction. For each run the numerator is the mean of its boot's two four-key IPC passes and the denominator is the complete checked-RPC request time, including renewals.
+
+| Requests between renewals | Renewals in 64 measured requests | IPC/RPC range across six comparisons |
+| ---: | ---: | ---: |
+| No renewal | 0 | 1.114–1.132× |
+| 64 | 1 | 1.077–1.091× |
+| 32 | 2 | 1.047–1.068× |
+| 16 | 4 | 1.001–1.008× |
+| 8 | 8 | 0.915–0.927× |
+| 4 | 16 | 0.784–0.792× |
+| 1 | 64 | 0.424–0.428× |
+
+Keeping the binding for 16 requests produced near parity in all six comparisons. At 32 requests checked RPC retained a 4.7–6.8% throughput advantage under serial execution, while at eight requests four-key IPC won throughout. These observations cover one warm service and the tested renewal intervals. The lease sweep invokes the checked lookup from its own request loop, so use its zero-renewal row as its control. The headline 1.095× result uses the original scalar callback loop.
+
+[Boot 1](renewals-boot1.csv) · [Boot 2](renewals-boot2.csv) · [Boot 3](renewals-boot3.csv). Run `python3 scripts/sel4/summarize_kv_lease.py --four-key sel4/results/kvapp-request-size/kv-chunk1.log` from the repository root. The checker verifies the direct checksum, successful guest verdict, renewal counts and sweep order.
