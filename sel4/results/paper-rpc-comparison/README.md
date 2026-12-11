@@ -17,6 +17,8 @@ The single-client B+tree multi-get saves 22.5% of cycles with a live service. Th
 
 [Vector figure](application-overview.pdf) · [Individual paired cycles and pinned source paths](application-overview.csv) · [Renderer](application_overview.py). Regenerate with `python3 application_overview.py` and Matplotlib 3.7.5. The renderer reads the pinned commits from the local Git object store. Fetch the library and seL4 experiment branches first if using a fresh single-branch checkout.
 
+The persistent GeoJSON and two-client B+tree measurements used the same protected bitstream. Against a matched FPGA build with the existing hardware contexts, adding protected RPC required 2,378 LUTs and 2,641 registers, with identical block RAM and DSP usage. [Hardware cost, timing and bitstream identity](../asidtag-r3-area/README.md)
+
 ## Register-message and batching experiments
 
 ![RPC speedups for JSON and B+tree](rpc-comparison.png)
