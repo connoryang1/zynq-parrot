@@ -1,0 +1,39 @@
+--- a/testing/mt_protected_rpc_reference_test.c
++++ b/testing/mt_protected_rpc_reference_test.c
+@@ -142,6 +142,7 @@
+     "li t3, 0x1111222233334444\n"
+     "bne t2, t3, 4f\n"
+     /* Repeat the same protected call to expose a steady-state measurement. */
++    "li s5, 64\nli s6, 0x50030\n10:\n"
+     "li t0, 0x50000\n"
+     "sd zero, 8(t0)\n"
+     "csrr s3, 0xcc0\n"
+@@ -161,6 +162,7 @@
+     "ld t1, 8(t0)\n"
+     "li t2, 0x5555666677778888\n"
+     "bne t1, t2, 7f\n"
++    "sd s4, 0(s6)\naddi s6, s6, 8\naddi s5, s5, -1\nbnez s5, 10b\n"
+     "li t1, 1\n"
+     "sd t1, 24(t0)\n"
+     "j 8f\n"
+@@ -219,7 +221,7 @@
+                    && caller_private[0] == CALLER_PRIVATE_VALUE
+                    && server_private[0] == SERVER_PRIVATE_VALUE
+                    && shared_page[1] == SERVER_PRIVATE_VALUE
+-                   && call_count == 2
++                   && call_count == 65
+                    && current_domain == 0
+                    && return_active == 0
+                    && unexpected_mcause == 0;
+@@ -230,6 +232,11 @@
+     bp_hprint_uint64(shared_page[2]);
+     bp_print_string("\nProtected RPC repeat call+reply cycles: ");
+     bp_hprint_uint64(shared_page[5]);
++    bp_print_string("\nMONITOR_REPEAT_HEX");
++    for (unsigned i = 0; i < 64; ++i) {
++      bp_print_string(" ");
++      bp_hprint_uint64(shared_page[6 + i]);
++    }
+     bp_print_string("\n[BSG-PASS] protected RPC capability, isolation and return\n");
+     bp_finish(0);
+   }

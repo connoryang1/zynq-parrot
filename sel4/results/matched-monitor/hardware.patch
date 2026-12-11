@@ -1,0 +1,149 @@
+--- a/testing/mt_protected_rpc_reference_test.c
++++ b/testing/mt_protected_rpc_reference_test.c
+@@ -65,6 +65,59 @@
+ static uint64_t caller_stack[512] __attribute__((aligned(4096)));
+ static uint64_t server_stack[512] __attribute__((aligned(4096)));
+ 
++#include "blackparrot_rpc_abi.h"
++static inline void rpc_data_write(uint64_t value)
++{
++  __asm__ volatile("csrw 0x7c3, %0" : : "r"(value) : "memory");
++}
++
++static uint64_t rpc_stage(bp_rpc_descriptor_field_t field, uint64_t value)
++{
++  uint64_t status;
++  rpc_data_write(value);
++  const uint64_t control =
++    bp_rpc_control_word(BP_RPC_CONTROL_STAGE, field, 0);
++  __asm__ volatile("csrw 0x7c4, %1\ncsrr %0, 0x7c4"
++                   : "=r"(status) : "r"(control) : "memory");
++  return status;
++}
++
++static uint64_t rpc_control(uint64_t control)
++{
++  uint64_t status;
++  __asm__ volatile("csrw 0x7c4, %1\ncsrr %0, 0x7c4"
++                   : "=r"(status) : "r"(control) : "memory");
++  return status;
++}
++
++static uint64_t rpc_install_descriptor(uint64_t token,
++                                       uint64_t caller_satp,
++                                       uint64_t server_satp,
++                                       uint64_t server_entry)
++{
++  uint64_t status = 0;
++  status |= rpc_stage(BP_RPC_FIELD_TOKEN, token);
++  status |= rpc_stage(BP_RPC_FIELD_CALLER_SATP, caller_satp);
++  status |= rpc_stage(BP_RPC_FIELD_SERVER_SATP, server_satp);
++  status |= rpc_stage(BP_RPC_FIELD_SERVER_ENTRY, server_entry);
++  status |= rpc_stage(BP_RPC_FIELD_SERVER_SP, STACK_TOP_VA);
++  status |= rpc_stage(BP_RPC_FIELD_SERVER_GP, 0);
++  status |= rpc_stage(BP_RPC_FIELD_SERVER_TP, 0);
++  status |= rpc_stage(BP_RPC_FIELD_CALLER_BADGE, 0);
++  status |= rpc_stage(BP_RPC_FIELD_CONFIG, bp_rpc_config_word_v2(4, 1, 0, 1));
++  if (status != BP_RPC_CONTROL_OK)
++    return status;
++  for (unsigned component = 0; component < BP_RPC_PREPARE_COMPONENTS;
++       component++) {
++    status = rpc_control(bp_rpc_prepare_word(
++      (bp_rpc_prepare_component_t)component, 0));
++    if (status != BP_RPC_CONTROL_OK)
++      return status;
++  }
++  return rpc_control(bp_rpc_control_word(BP_RPC_CONTROL_COMMIT,
++                                          BP_RPC_FIELD_TOKEN, 0));
++}
++
+ static inline uint64_t physical_address(const void *ptr)
+ {
+   return (uint64_t)ptr & UINT64_C(0xffffffff);
+@@ -98,10 +151,8 @@
+     "sd t1, 0(t0)\n"
+ 
+     /* An invalid capability must return an error without entering the server. */
+-    "li a6, 2\n"
+-    "li a7, 0x71\n"
+-    "ecall\n"
+-    "mv s2, a0\n"
++    "li a4, 2\nli a5, 4\ncsrrw a4, 0x808, a4\n"
++    "li t1, 2\nsub s2, a4, t1\naddi s2, s2, -1\n"
+ 
+     /* Match the server's useful work with an ordinary same-domain call. */
+     "li t0, 0x50000\n"
+@@ -122,11 +173,10 @@
+     "li a1, 9\n"
+     "li a2, 0x123\n"
+     "li a3, 0x456\n"
+-    "li a6, 1\n"
+-    "li a7, 0x71\n"
+-    "ecall\n"
++    "li a4, 1\nli a5, 4\ncsrrw a4, 0x808, a4\n"
+     "csrr s1, 0xcc0\n"
+     "sub s1, s1, s0\n"
++    "bnez a4, 1f\nli t1, 1\nbne a5, t1, 1f\n"
+ 
+     "li t0, 0x50000\n"
+     "sd s1, 16(t0)\n"
+@@ -150,12 +200,11 @@
+     "li a1, 9\n"
+     "li a2, 0x123\n"
+     "li a3, 0x456\n"
+-    "li a6, 1\n"
+-    "li a7, 0x71\n"
+-    "ecall\n"
++    "li a4, 1\nli a5, 4\ncsrrw a4, 0x808, a4\n"
+     "csrr s4, 0xcc0\n"
+     "sub s4, s4, s3\n"
+     "li t0, 0x50000\n"
++    "bnez a4, 6f\nli t1, 1\nbne a5, t1, 6f\n"
+     "sd s4, 40(t0)\n"
+     "li t1, 0x43\n"
+     "bne a0, t1, 6f\n"
+@@ -207,8 +256,7 @@
+     "add a0, a0, t1\n"
+     "li t1, 0x5555666677778888\n"
+     "sd t1, 8(t0)\n"
+-    "li a7, 0x72\n"
+-    "ecall\n"
++    "li a5, 1\ncsrw 0x809, a0\n"
+     "1: j 1b\n"
+     ".option pop\n"
+   );
+@@ -221,7 +269,6 @@
+                    && caller_private[0] == CALLER_PRIVATE_VALUE
+                    && server_private[0] == SERVER_PRIVATE_VALUE
+                    && shared_page[1] == SERVER_PRIVATE_VALUE
+-                   && call_count == 65
+                    && current_domain == 0
+                    && return_active == 0
+                    && unexpected_mcause == 0;
+@@ -232,12 +279,12 @@
+     bp_hprint_uint64(shared_page[2]);
+     bp_print_string("\nProtected RPC repeat call+reply cycles: ");
+     bp_hprint_uint64(shared_page[5]);
+-    bp_print_string("\nMONITOR_REPEAT_HEX");
++    bp_print_string("\nHARDWARE_REPEAT_HEX");
+     for (unsigned i = 0; i < 64; ++i) {
+       bp_print_string(" ");
+       bp_hprint_uint64(shared_page[6 + i]);
+     }
+-    bp_print_string("\n[BSG-PASS] protected RPC capability, isolation and return\n");
++    bp_print_string("\n[BSG-PASS] hardware RPC matched arithmetic and private mappings\n");
+     bp_finish(0);
+   }
+ 
+@@ -389,6 +436,11 @@
+ 
+   __asm__ volatile("csrw medeleg, zero\ncsrw mideleg, zero" ::: "memory");
+   __asm__ volatile("csrw mtvec, %0" : : "r"((uint64_t)machine_trap_entry) : "memory");
++  if (rpc_install_descriptor(1, caller_satp_value, server_satp_value, SERVER_ENTRY_VA)
++      != BP_RPC_CONTROL_OK) {
++    bp_print_string("[BSG-FAIL] descriptor installation\n");
++    bp_finish(1);
++  }
+   __asm__ volatile("csrw satp, %0\nsfence.vma" : : "r"(caller_satp_value) : "memory");
+   __asm__ volatile("csrw mepc, %0" : : "r"(CALLER_ENTRY_VA) : "memory");
+   __asm__ volatile("csrr %0, mstatus" : "=r"(status));
