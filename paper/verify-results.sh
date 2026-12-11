@@ -72,6 +72,9 @@ checkout "$work/library" 77ad7562d88d2f74e44c6ebae8405c3ef3359b63 <<'PATHS'
 PATHS
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+correction="$root/sel4/results/asidtag-r3-area/frontend-correction"
+python3 "$correction/summarize-replay.py" "$root/sel4/results/matched-monitor/parser/catalog/cycles.csv" \
+    "$root/sel4/results/paper-rpc-comparison/independent-clients/paced/latency.csv" | cmp - "$correction/original-summary.csv"
 peer="$root/sel4/results/context-residency/unrelated"
 python3 "$peer/summarize.py" --scheduled "$peer"/sched?.log.gz | cmp - "$peer/scheduled.csv"
 python3 "$peer/summarize.py" --peer-progress "$peer"/sched?.log.gz | cmp - "$peer/peer-progress.csv"
