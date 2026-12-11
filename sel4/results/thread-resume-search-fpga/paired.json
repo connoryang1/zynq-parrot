@@ -1,0 +1,195 @@
+{
+  "source": "normal-uart.log",
+  "source_sha256": "2c5a02f6aa2631e9b507e0d90de50a48d5edbaaf192d085b8462550e19317f07",
+  "evidence_mode": "physical-sel4",
+  "normalization": {
+    "removed_exact_host_heartbeat_records": 0,
+    "normalized_sha256": "2c5a02f6aa2631e9b507e0d90de50a48d5edbaaf192d085b8462550e19317f07"
+  },
+  "order": [
+    "fixed",
+    "resume",
+    "resume",
+    "fixed"
+  ],
+  "bootstrap_index": 0,
+  "calls_per_slot": 65,
+  "raw_sample_count": 260,
+  "recurring_sample_count": 256,
+  "slots": [
+    {
+      "slot": 0,
+      "mode": "fixed",
+      "raw_sample_count": 65,
+      "total_cycles": 240762,
+      "bootstrap_index": 0,
+      "bootstrap_cycles": {
+        "total": 4316,
+        "pre": 914,
+        "service": 3152,
+        "post": 250
+      },
+      "all_operations_median_cycles": 3450,
+      "recurring_sample_count": 64,
+      "recurring_median_cycles": 3450.0,
+      "recurring_component_median_cycles": {
+        "pre": 382.0,
+        "service": 2879.0,
+        "post": 189.0
+      }
+    },
+    {
+      "slot": 1,
+      "mode": "resume",
+      "raw_sample_count": 65,
+      "total_cycles": 241847,
+      "bootstrap_index": 0,
+      "bootstrap_cycles": {
+        "total": 4314,
+        "pre": 1027,
+        "service": 3031,
+        "post": 256
+      },
+      "all_operations_median_cycles": 3469,
+      "recurring_sample_count": 64,
+      "recurring_median_cycles": 3469.0,
+      "recurring_component_median_cycles": {
+        "pre": 399.0,
+        "service": 2879.0,
+        "post": 191.0
+      }
+    },
+    {
+      "slot": 2,
+      "mode": "resume",
+      "raw_sample_count": 65,
+      "total_cycles": 241294,
+      "bootstrap_index": 0,
+      "bootstrap_cycles": {
+        "total": 3967,
+        "pre": 719,
+        "service": 2955,
+        "post": 293
+      },
+      "all_operations_median_cycles": 3466,
+      "recurring_sample_count": 64,
+      "recurring_median_cycles": 3466.0,
+      "recurring_component_median_cycles": {
+        "pre": 399.0,
+        "service": 2879.0,
+        "post": 188.0
+      }
+    },
+    {
+      "slot": 3,
+      "mode": "fixed",
+      "raw_sample_count": 65,
+      "total_cycles": 241599,
+      "bootstrap_index": 0,
+      "bootstrap_cycles": {
+        "total": 4006,
+        "pre": 798,
+        "service": 2945,
+        "post": 263
+      },
+      "all_operations_median_cycles": 3458,
+      "recurring_sample_count": 64,
+      "recurring_median_cycles": 3458.0,
+      "recurring_component_median_cycles": {
+        "pre": 386.0,
+        "service": 2879.0,
+        "post": 193.0
+      }
+    }
+  ],
+  "mode_summaries": {
+    "fixed": {
+      "slots": [
+        0,
+        3
+      ],
+      "bootstrap_samples_cycles": [
+        {
+          "total": 4316,
+          "pre": 914,
+          "service": 3152,
+          "post": 250
+        },
+        {
+          "total": 4006,
+          "pre": 798,
+          "service": 2945,
+          "post": 263
+        }
+      ],
+      "bootstrap_median_cycles": 4161.0,
+      "raw_sample_count": 130,
+      "all_operations_median_cycles": 3458.0,
+      "recurring_sample_count": 128,
+      "recurring_median_cycles": 3458.0,
+      "recurring_component_median_cycles": {
+        "pre": 386.0,
+        "service": 2879.0,
+        "post": 193.0
+      }
+    },
+    "resume": {
+      "slots": [
+        1,
+        2
+      ],
+      "bootstrap_samples_cycles": [
+        {
+          "total": 4314,
+          "pre": 1027,
+          "service": 3031,
+          "post": 256
+        },
+        {
+          "total": 3967,
+          "pre": 719,
+          "service": 2955,
+          "post": 293
+        }
+      ],
+      "bootstrap_median_cycles": 4140.5,
+      "raw_sample_count": 130,
+      "all_operations_median_cycles": 3466.0,
+      "recurring_sample_count": 128,
+      "recurring_median_cycles": 3466.0,
+      "recurring_component_median_cycles": {
+        "pre": 399.0,
+        "service": 2879.0,
+        "post": 188.0
+      }
+    }
+  },
+  "paired_comparisons": [
+    {
+      "fixed_slot": 0,
+      "resume_slot": 1,
+      "fixed_all_operations_median_cycles": 3450,
+      "resume_all_operations_median_cycles": 3469,
+      "fixed_recurring_median_cycles": 3450.0,
+      "resume_recurring_median_cycles": 3469.0,
+      "recurring_median_reduction_percent": -0.550725
+    },
+    {
+      "fixed_slot": 3,
+      "resume_slot": 2,
+      "fixed_all_operations_median_cycles": 3458,
+      "resume_all_operations_median_cycles": 3466,
+      "fixed_recurring_median_cycles": 3458.0,
+      "resume_recurring_median_cycles": 3466.0,
+      "recurring_median_reduction_percent": -0.231348
+    }
+  ],
+  "interpretation": [
+    "Each exact bootstrap sample is retained separately; its cold/order effect is not attributed as a speedup.",
+    "All-operation medians include bootstrap; paired reductions use recurring medians only.",
+    "Component medians are independent; adding them is not a total-latency median.",
+    "Intervals include complete RPC wrappers and the bounded search; binding/process lifecycle is excluded.",
+    "These measurements do not establish an application speedup or equivalent scheduling/CPU accounting."
+  ],
+  "scope": "physical seL4 same-image complete bounded-service operations; binding/process lifecycle excluded"
+}

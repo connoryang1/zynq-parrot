@@ -56,8 +56,9 @@ after protected reply. Recurring call/reply handoffs each remain three cycles
 from committed switch to matching target dispatch; the nine-cycle saving is
 software-entry work. The initial fixed call takes 50 cycles to dispatch and
 is retained separately. Raw evidence is in
-`logs/sel4-thread-resume-20261120`; routed fit and physical qualification are
-pending, so the accepted results below remain the current FPGA baseline.
+`logs/sel4-thread-resume-20261120`; the subsequent normal seL4 guest on the routed November 21 FPGA measured
+8–19 more recurring cycles for resume in two within-boot pairs. See the
+[physical search comparison](results/thread-resume-search-fpga/README.md).
 
 This mode uses the existing resident GPR/CSR/NPC storage plus two control bits.
 The caller remains synchronous; interrupt deferral, caller CPU accounting,

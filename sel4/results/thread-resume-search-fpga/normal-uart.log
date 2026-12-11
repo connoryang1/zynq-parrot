@@ -1,0 +1,155 @@
+Script started on 2026-11-21 08:08:47+0000
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 180000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=0, bitbang=0, dram_init=0, dram_base=0
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbe8076a0 40000004 16 1
+INFO:    Creating host: 0xbe8076a0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3d2e000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3d2e000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1543276
+DEBUG-PS: ps.cpp: 1-1544129
+DEBUG-PS: ps.cpp: 2-1544943
+DEBUG-PS: ps.cpp: 3-1545756
+DEBUG-PS: ps.cpp: 4-1546567
+DEBUG-PS: ps.cpp: 5-1547391
+DEBUG-PS: ps.cpp: 6-1548223
+DEBUG-PS: ps.cpp: 7-1549034
+DEBUG-PS: ps.cpp: 8-1549841
+DEBUG-PS: ps.cpp: 9-1550697
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 111282
+DEBUG-PS: ps.cpp: finished loading 111282 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[8033f000..8040ffff]
+Looking for DTB in CPIO archive...found at 803584e8.
+Loaded DTB from 803584e8.
+   paddr=[80218000..80218fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80217fff]
+  vaddr=[ffffffff80200000..ffffffff80217fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 80219000
+  paddr=[80219000..8031efff]
+  vaddr=[10000..115fff]
+  virt_entry=14e26
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080218000)
+  [ffffffc080218000..ffffffc08021845b)
+  [ffffffc080219000..ffffffc08031f000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... [0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [decodeRISCVPageTableInvocation/787 T0xffffffc083fc7400 "" @31cf6]: RISCVPageTableMap: All objects mapped at this address>>[0m
+
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=19
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4IPCRPC0002
+Running test SEL4IPCRPC0002 (Backend-neutral protected RPC over ordinary seL4 IPC)
+[0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [bp_rpc_bind/255 T0xffffffc083fc7c00 "" @1cc78]: BlackParrot RPC bind: caller and server address spaces are not distinct>>[0m
+SEL4_RPC_REGION_GUARD physical-mismatch=denied write-escalation=denied runtime-state=denied
+SEL4_RPC_BIND accepted
+SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified tcb-control=verified cap-delete=verified rebind=verified
+SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified
+SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified rebind=verified
+SEL4_RPC_THREAD_RAW slot=0 mode=fixed calls=65 total_cycles=240762 samples=4316:914:3152:250,3456:382:2879:195,3448:382:2879:187,3448:382:2879:187,6073:382:2879:2812,3519:386:2879:254,3514:382:2879:253,3481:382:2879:220,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,5752:382:2879:2491,3483:386:2879:218,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,3448:382:2879:187,6838:382:2879:3577,3656:547:2920:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,5832:382:2879:2571,3454:386:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,5733:382:2879:2472,3454:386:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,5733:382:2879:2472,3454:386:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189,3450:382:2879:189
+SEL4_RPC_THREAD_RAW slot=1 mode=resume calls=65 total_cycles=241847 samples=4314:1027:3031:256,3478:407:2879:192,3466:399:2879:188,3466:399:2879:188,6200:399:2879:2922,3536:403:2879:254,3538:399:2879:260,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,5747:399:2879:2469,3470:403:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,5733:399:2879:2455,3470:403:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,6876:399:2879:3598,3702:591:2920:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,5738:399:2879:2460,3473:403:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,5733:399:2879:2455,3473:403:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191
+SEL4_RPC_THREAD_RAW slot=2 mode=resume calls=65 total_cycles=241294 samples=3967:719:2955:293,3478:407:2879:192,3466:399:2879:188,3466:399:2879:188,3462:399:2879:184,6141:399:2879:2863,3505:403:2879:223,3502:399:2879:224,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,5747:399:2879:2469,3470:403:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,5733:399:2879:2455,3470:403:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,5733:399:2879:2455,3470:403:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,3466:399:2879:188,6812:399:2879:3534,3723:612:2920:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191,5738:399:2879:2460,3473:403:2879:191,3469:399:2879:191,3469:399:2879:191,3469:399:2879:191
+SEL4_RPC_THREAD_RAW slot=3 mode=fixed calls=65 total_cycles=241599 samples=4006:798:2945:263,3472:394:2879:199,3464:386:2879:199,3464:386:2879:199,3456:386:2879:191,3456:386:2879:191,7012:386:2879:3747,3702:589:2920:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,5756:386:2879:2491,3462:390:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,5737:386:2879:2472,3462:390:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,5737:386:2879:2472,3462:390:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,5737:386:2879:2472,3462:390:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,3458:386:2879:193,6573:386:2879:3308,3653:540:2920:193,3458:386:2879:193,3458:386:2879:193
+SEL4_RPC_THREAD_RESUME modes=fixed,resume,resume,fixed work=same-handler route=hardware first=retained lifecycle=excluded
+SEL4_RPC_CALLER_BADGE value=24090 software=verified hardware=verified
+SEL4_RPC_WORKLOAD name=libc-bounded-search bytes=1024
+SEL4_RPC_ADAPTER path=in-process calls=256 total_cycles=798024 cycles_per_call=3117
+SEL4_RPC_ADAPTER path=hardware calls=256 total_cycles=955712 cycles_per_call=3733
+SEL4_RPC_ADAPTER path=software calls=256 total_cycles=1497383 cycles_per_call=5849
+SEL4_RPC_ADAPTER path=notification calls=256 total_cycles=2755461 cycles_per_call=10763
+SEL4_RPC_ADAPTER path=software-fallback calls=8 total_cycles=53311 cycles_per_call=6663
+SEL4_RPC_DISTRIBUTION path=in-process samples=64 min=2920 median=2920 p95=5045 max=5834
+SEL4_RPC_DISTRIBUTION path=hardware samples=64 min=3461 median=3461 p95=5748 max=6631
+SEL4_RPC_DISTRIBUTION path=software samples=64 min=5388 median=5406 p95=7637 max=8463
+SEL4_RPC_DISTRIBUTION path=notification samples=64 min=9853 median=10201 p95=12390 max=13086
+SEL4_RPC_TIMEBASE counter=blackparrot-global-cycle-csr-0xcc0 scope=core-wide
+SEL4_RPC_COMPONENTS path=in-process samples=64 pre_median=21 service_median=2890 post_median=9
+SEL4_RPC_COMPONENTS path=hardware samples=64 pre_median=389 service_median=2879 post_median=193
+SEL4_RPC_COMPONENTS path=software samples=64 pre_median=1304 service_median=2973 post_median=1122
+SEL4_RPC_COMPONENTS path=notification samples=64 pre_median=3693 service_median=2959 post_median=3540
+SEL4_RPC_NOTIFICATION_BASELINE mailbox=shared-rw data-region=server-ro request-signal=notification reply-signal=notification
+SEL4_RPC_CACHE_STATE kind=l1d-cold lower-cache=warm method=blackparrot-flush-all samples=64
+SEL4_RPC_DISTRIBUTION path=l1d-cold/in-process samples=64 min=3884 median=3884 p95=7587 max=18880
+SEL4_RPC_DISTRIBUTION path=l1d-cold/hardware samples=64 min=4872 median=4875 p95=9147 max=14284
+SEL4_RPC_DISTRIBUTION path=l1d-cold/software samples=64 min=9375 median=10063 p95=13061 max=13906
+SEL4_RPC_DISTRIBUTION path=l1d-cold/notification samples=64 min=14707 median=15301 p95=18481 max=19013
+SEL4_RPC_CACHE_STATE kind=data-hierarchy-cold l1d=cold l2=cold l1i=warm dram-row=uncontrolled method=4x-l2-evict samples=64
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/in-process samples=64 min=4376 median=4380 p95=8374 max=9846
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/hardware samples=64 min=5428 median=5726 p95=9729 max=11109
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/software samples=64 min=9420 median=9758 p95=13002 max=13849
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/notification samples=64 min=13990 median=14705 p95=18398 max=18790
+Test SEL4IPCRPC0002 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              806 (             326)
+INFO:    ps.cpp: minstret (instructions retired):       22,704,542 (         15a719e)
+INFO:    ps.cpp: minstret delta:                        22,703,736 (         15a6e78)
+INFO:    ps.cpp: MTIME start:                            5,856,549 (          595d25)
+INFO:    ps.cpp: MTIME stop:                            24,974,988 (         17d168c)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          19,118,439 (         123b967)
+INFO:    ps.cpp: IPC        :                             0.148441
+INFO:    ps.cpp: minstret (instructions retired):       22,704,623 (         15a71ef)
+INFO:    ps.cpp: wall clock time                :    3,823,749,029 (        e3e9c7a5) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,961,569.24 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3d2e000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-11-21 08:08:52+0000
