@@ -19,6 +19,8 @@ permission, lifecycle, and notification interface remains separate work.
 
 ## Protected local RPC extension
 
+The manuscript draft brings together the hardware cost, the isolated library workloads and the microkernel comparisons. [Protected RPC draft](paper/protected-rpc.md)
+
 ### What the FPGA evaluation establishes
 
 Two client processes sharing one B+tree service on one core achieved 10.6% higher aggregate throughput with protected RPC against ordinary IPC using explicit message registers on both ends (8.4–11.1% across three FPGA guest boots). Both clients issued one lookup per call and yielded after each lookup. Binding occurred before timing. [Methods and paired FPGA logs](sel4/results/two-client-btree/register-server/README.md)
