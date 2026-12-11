@@ -22,6 +22,7 @@ Run `bash paper/verify-results.sh` from a repository checkout. The [verification
 | Known queue length | Binding when at least eight calls were ready saved 14.5% and 27.3% on two constructed schedules | 3 |
 | Scanning a ready queue | The eight-call rule selected the fastest visit assignment on both constructed schedules, with every assignment timed on the FPGA | 3 |
 | Scanning the cache replay | Looking ahead used 1.50% fewer cycles than ordinary IPC, while waiting for the eighth request used 4.65% more | 3 |
+| Batching in the cache replay | In 32 sampled windows, batching up to four keys saved 34.7–36.3% for ordinary IPC and left no visits qualifying for an eight-call binding | 3 |
 | Cache-trace placement | Keeping the busier of two workers bound increased total cycles by 2.7% across three replay windows | 3 |
 | Placement using recent traffic | Binding the previously busy worker cost 10.2% more cycles over the first three selected windows | 3 |
 

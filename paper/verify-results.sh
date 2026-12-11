@@ -72,6 +72,9 @@ ready="$queue_model/mixed/online/lookahead"
 trace="$queue_model/trace"
 python3 "$ready/compare.py" "$ready"/boot?.log.gz | cmp - "$ready/cycles.csv"
 python3 "$trace/compare.py" --lookahead "$trace"/lookahead/boot?.log.gz | cmp - "$trace/lookahead/cycles.csv"
+batched="$trace/lookahead/batching"
+python3 "$batched/compare.py" "$batched"/boot?.log.gz | cmp - "$batched/cycles.csv"
+echo 'Verified 32 stratified queue windows at two batch sizes and three placements (3 boots).'
 echo 'Verified queued-destination decisions on constructed and cache-replay schedules (6 boots).'
 counts="$root/sel4/results/kvapp-register-liveness/kernel-fastpath/counters"
 python3 "$counts/summarize.py" "$counts"/count?.log | cmp - "$counts/counts.csv"
