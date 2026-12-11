@@ -4,7 +4,7 @@
 
 ## Reproduce the paper results from the FPGA records
 
-Run `bash paper/verify-results.sh` from a repository checkout. The [verification script](verify-results.sh) uses Bash, Git, Python 3 and the standard Unix tools to fetch the pinned result files and their analysis code from public GitHub. It uses temporary sparse checkouts and removes them on exit. No FPGA, RISC-V toolchain or Python packages are needed to analyze the records.
+Run `bash paper/verify-results.sh` from a repository checkout. The [verification script](verify-results.sh) uses Bash, Git, Python 3, a native C compiler and standard Unix tools. It reads the index fastpath counters, log-report timings and live-network records from the checkout and fetches the other pinned records from GitHub. It uses temporary sparse checkouts and removes them on exit. No FPGA, RISC-V toolchain or Python packages are needed to analyze the records.
 
 | Experiment | Result the reader can check | Guest boots |
 |---|---|---:|
@@ -13,6 +13,10 @@ Run `bash paper/verify-results.sh` from a repository checkout. The [verification
 | Bare-metal JSON, short inputs | Hardware saved 194 cycles per parse over the software monitor (24.6%) | 6 |
 | Bare-metal JSON, 64 USGS features | Hardware saved 210 cycles per parse over the software monitor (1.0%) | 6 |
 | Isolated seL4 JSON parser | With lengths supplied to both transports, protected RPC saved 2.67% over ordinary IPC across the eight-report worker lifetime | 6 |
+| Isolated seL4 zlib | With 256-byte input slices, protected RPC saved 4.28% of eight-report lifetime cycles | 4 |
+| Live seL4 lwIP | All eight replies agreed byte for byte across VM and FPGA guest records, four per transport | 2 |
+| seL4 call path | All 256 measured ordinary Calls and 256 ReplyRecv operations took the fastpath. Protected calls entered neither IPC routine in the matched phases | 2 |
+| Isolated parser recovery | Binding denial, worker fault, budget expiry and successful execution after rebinding appear in every control run | 6 |
 | seL4 B+tree | An already-bound service saved 22.5% against the register/shared-page IPC comparator | 3 |
 | Trace-paced lwIP | p99 response time fell by 5.2%, 15.9% and 3.6% on three in-memory arrival schedules | 3 |
 | Known queue length | Binding when at least eight calls were ready saved 14.5% and 27.3% on two constructed schedules | 3 |

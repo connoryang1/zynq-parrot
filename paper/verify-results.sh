@@ -55,12 +55,35 @@ checkout "$work/sel4" 716701a4321815a7bfe5983811bf92baa690ee52 <<'PATHS'
 /sel4/results/two-service-btree/register-batches/reuse-model/trace/pinned/previous-window/
 PATHS
 checkout "$work/library" 77ad7562d88d2f74e44c6ebae8405c3ef3359b63 <<'PATHS'
+/software/applications/json_quote/check_target.py
+/software/applications/json_quote/summarize_fpga.py
+/software/results/json-quote/public-api-r3/trial-?.log.gz
+/software/results/json-quote/public-api-r3/summary.txt
 /software/results/event-report/distinct-days/framing/
 /software/results/alignment/runtime-premium/lz4-layout/
 /software/results/library-fixtures.json
 /testing/library_payload_costs/summarize_fpga.py
 /testing/check_library_target.py
 PATHS
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+counts="$root/sel4/results/kvapp-register-liveness/kernel-fastpath/counters"
+python3 "$counts/summarize.py" "$counts"/count?.log | cmp - "$counts/counts.csv"
+echo 'Verified Call and ReplyRecv fastpath counters for each index phase (2 boots).'
+control="$work/library/software/results/json-quote/public-api-r3"
+for trial in {0..5}; do
+    gzip -dc "$control/trial-$trial.log.gz" > "$work/control-$trial.log"
+done
+python3 "$work/library/software/applications/json_quote/summarize_fpga.py" --r3-controls "$work"/control-?.log | cmp - "$control/summary.txt"
+echo 'Verified recorded binding denial, fault, budget expiry and recovery controls (6 boots).'
+
+buffers="$root/sel4/results/paper-rpc-comparison/log-report-buffers"
+wire="$root/sel4/results/network-packet-costs/wire-control"
+python3 "$buffers/summarize.py" "$buffers"/boot?.log.gz | cmp - "$buffers/fpga.csv"
+sh "$wire/lwip/build.sh" "$root" "$work/host-lwip.so"
+for boot in 1 2; do
+    python3 "$wire/guest/verify.py" "$work/host-lwip.so" "$wire/guest/live-$boot.tsv" --guest "$wire/guest/guest-$boot.txt"
+done
 
 monitor="$work/sel4/sel4/results/matched-monitor"
 index="$work/sel4/sel4/results/kvapp-request-size/four-key-copied/register-ipc/shared-page/matched"
