@@ -1,0 +1,29 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -1157,6 +1157,15 @@
+     seL4_Yield();
+ 
+     kvapp_batch_ctx_t batch = {.endpoint = rpc_endpoint, .mailbox = mailbox_base};
++    static const unsigned repeat_mode[] = {0, 1, 1, 0, 1, 0, 0, 1};
++    batch.direct_limit = 4;
++    for (unsigned i = 0; i < sizeof(repeat_mode) / sizeof(repeat_mode[0]); i++) {
++        char name[32];
++        snprintf(name, sizeof(name), "frame-%u-%u", i, repeat_mode[i]);
++        seL4_DebugPutChar(repeat_mode[i] ? 31 : 30);
++        test_assert(kvapp_measure(name, NULL, kvapp_batch_ipc, &batch));
++    }
++    seL4_DebugPutChar(30);
+     static const char *const batch_names[] = {"page-ipc-a", "hybrid-ipc-a", "hybrid-ipc-b", "page-ipc-b"};
+     for (unsigned pass = 0; pass < SEL4_RPC_KVAPP_BATCH_PASSES; pass++) {
+         batch.direct_limit = (pass == 1 || pass == 2) ? 4 : 0;
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -315,7 +315,7 @@
+ #if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
+     if (argc == 7) {
+         seL4_Word badge;
+-        const unsigned messages = SEL4_RPC_KVAPP_BATCH_PASSES * SEL4_RPC_KVAPP_REQUESTS;
++        const unsigned messages = (8 + SEL4_RPC_KVAPP_BATCH_PASSES) * SEL4_RPC_KVAPP_REQUESTS;
+         kvapp_page = (void *)(uintptr_t)strtoull(argv[6], NULL, 0);
+         seL4_Word w0, w1, w2, w3;
+         seL4_MessageInfo_t request = seL4_RecvWithMRs(endpoint, &badge, &w0, &w1, &w2, &w3);

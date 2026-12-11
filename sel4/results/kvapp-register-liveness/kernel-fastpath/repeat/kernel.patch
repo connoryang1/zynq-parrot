@@ -1,0 +1,117 @@
+--- a/src/api/syscall.c
++++ b/src/api/syscall.c
+@@ -6,6 +6,8 @@
+ 
+ #include <config.h>
+ #include <types.h>
++
++volatile unsigned int kv_repeat_frames;
+ #include <benchmark/benchmark.h>
+ #include <arch/benchmark.h>
+ #include <benchmark/benchmark_track.h>
+@@ -108,7 +110,12 @@
+ #endif
+ #ifdef CONFIG_PRINTING
+     if (w == SysDebugPutChar) {
+-        kernel_putchar(getRegister(NODE_STATE(ksCurThread), capRegister));
++        word_t ch = getRegister(NODE_STATE(ksCurThread), capRegister);
++        if (ch == 30 || ch == 31) {
++            kv_repeat_frames = ch == 31;
++        } else {
++            kernel_putchar(ch);
++        }
+         return EXCEPTION_NONE;
+     }
+     if (w == SysDebugDumpScheduler) {
+--- a/src/arch/riscv/traps.S
++++ b/src/arch/riscv/traps.S
+@@ -72,6 +72,44 @@
+ #endif
+   STORE    x1, (4*REGBYTES)(t0)
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++  .option push
++  .option norelax
++  la ra, kv_repeat_frames
++  .option pop
++  lw ra, 0(ra)
++  beqz ra, .Lkv_saves_done
++  STORE sp, (1*REGBYTES)(t0)
++  STORE gp, (2*REGBYTES)(t0)
++  STORE tp, (3*REGBYTES)(t0)
++  STORE t1, (5*REGBYTES)(t0)
++  STORE t2, (6*REGBYTES)(t0)
++  STORE s0, (7*REGBYTES)(t0)
++  STORE s1, (8*REGBYTES)(t0)
++  STORE a0, (9*REGBYTES)(t0)
++  STORE a1, (10*REGBYTES)(t0)
++  STORE a2, (11*REGBYTES)(t0)
++  STORE a3, (12*REGBYTES)(t0)
++  STORE a4, (13*REGBYTES)(t0)
++  STORE a5, (14*REGBYTES)(t0)
++  STORE a6, (15*REGBYTES)(t0)
++  STORE a7, (16*REGBYTES)(t0)
++  STORE s2, (17*REGBYTES)(t0)
++  STORE s3, (18*REGBYTES)(t0)
++  STORE s4, (19*REGBYTES)(t0)
++  STORE s5, (20*REGBYTES)(t0)
++  STORE s6, (21*REGBYTES)(t0)
++  STORE s7, (22*REGBYTES)(t0)
++  STORE s8, (23*REGBYTES)(t0)
++  STORE s9, (24*REGBYTES)(t0)
++  STORE s10, (25*REGBYTES)(t0)
++  STORE s11, (26*REGBYTES)(t0)
++  STORE t3, (27*REGBYTES)(t0)
++  STORE t4, (28*REGBYTES)(t0)
++  STORE t5, (29*REGBYTES)(t0)
++  STORE t6, (30*REGBYTES)(t0)
++.Lkv_saves_done:
++#endif
+   csrr x1, sstatus
+   STORE x1, (32*REGBYTES)(t0)
+ 
+--- a/include/arch/riscv/arch/fastpath/fastpath.h
++++ b/include/arch/riscv/arch/fastpath/fastpath.h
+@@ -136,6 +136,42 @@
+     register word_t cur_thread_reg asm("t0") = cur_thread_regs;
+ 
+     asm volatile(
++#ifdef CONFIG_PLAT_BLACKPARROT
++        ".option push\n.option norelax\nla t1, kv_repeat_frames\n.option pop\n"
++        "lw t1, 0(t1)\nbeqz t1, 1f\n"
++        LOAD_S "  ra, (0*%[REGSIZE])(t0)  \n"
++        LOAD_S "  sp, (1*%[REGSIZE])(t0)  \n"
++        LOAD_S "  gp, (2*%[REGSIZE])(t0)  \n"
++        LOAD_S "  tp, (3*%[REGSIZE])(t0)  \n"
++        /* skip t0/x5, t1/x6, they are restored later */
++        LOAD_S "  t2, (6*%[REGSIZE])(t0)  \n"
++        LOAD_S "  s0, (7*%[REGSIZE])(t0)  \n"
++        LOAD_S "  s1, (8*%[REGSIZE])(t0)  \n"
++        /* skip a0/x10, a1/x11, they have been restored already */
++        LOAD_S "  a2, (11*%[REGSIZE])(t0) \n"
++        LOAD_S "  a3, (12*%[REGSIZE])(t0) \n"
++        LOAD_S "  a4, (13*%[REGSIZE])(t0) \n"
++        LOAD_S "  a5, (14*%[REGSIZE])(t0) \n"
++        LOAD_S "  a6, (15*%[REGSIZE])(t0) \n"
++        LOAD_S "  a7, (16*%[REGSIZE])(t0) \n"
++        LOAD_S "  s2, (17*%[REGSIZE])(t0) \n"
++        LOAD_S "  s3, (18*%[REGSIZE])(t0) \n"
++        LOAD_S "  s4, (19*%[REGSIZE])(t0) \n"
++        LOAD_S "  s5, (20*%[REGSIZE])(t0) \n"
++        LOAD_S "  s6, (21*%[REGSIZE])(t0) \n"
++        LOAD_S "  s7, (22*%[REGSIZE])(t0) \n"
++        LOAD_S "  s8, (23*%[REGSIZE])(t0) \n"
++        LOAD_S "  s9, (24*%[REGSIZE])(t0) \n"
++        LOAD_S "  s10, (25*%[REGSIZE])(t0)\n"
++        LOAD_S "  s11, (26*%[REGSIZE])(t0)\n"
++        LOAD_S "  t3, (27*%[REGSIZE])(t0) \n"
++        LOAD_S "  t4, (28*%[REGSIZE])(t0) \n"
++        LOAD_S "  t5, (29*%[REGSIZE])(t0) \n"
++        LOAD_S "  t6, (30*%[REGSIZE])(t0) \n"
++        LOAD_S " t1, (5*%[REGSIZE])(t0) \n"
++        LOAD_S " t1, (4*%[REGSIZE])(t0) \n"
++        "1:\n"
++#endif
+         LOAD_S "  ra, (0*%[REGSIZE])(t0)  \n"
+         LOAD_S "  sp, (1*%[REGSIZE])(t0)  \n"
+         LOAD_S "  gp, (2*%[REGSIZE])(t0)  \n"
