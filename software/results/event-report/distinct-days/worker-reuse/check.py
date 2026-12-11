@@ -9,6 +9,7 @@ root = Path(__file__).resolve().parent
 out = csv.writer(sys.stdout, lineterminator="\n")
 out.writerow(("rotation", "position", "transport", "workers", "parser_calls", "run_cycles", "lifetime_cycles"))
 totals = {}
+fresh_intervals = {}
 for rotation in range(6):
     with gzip.open(root / f"pool{rotation}.log.gz", "rt") as f:
         transcript, marker, status = f.read().partition("RUNNER_EXIT=")
@@ -30,6 +31,8 @@ for rotation in range(6):
                             hardware=(32 * days + 2) if transport == 2 else 0)
             if any(row[k] != v for k, v in expected.items()) or not 0 < row["run"] < row["lifetime"]:
                 raise ValueError(f"unexpected epoch in rotation {rotation}: {row}")
+            if days == 1:
+                fresh_intervals[rotation, transport, first] = (row["run"], row["lifetime"] - row["run"])
             processing += row["run"]
             lifetime += row["lifetime"]
             calls += row["calls"]
@@ -49,3 +52,25 @@ for mode, name in enumerate(("direct", "ordinary IPC", "protected RPC")):
 for days in (1, 8):
     print(f"RPC savings over IPC, {days} days per worker: {savings((1, days), (2, days))}",
           file=sys.stderr)
+
+first_extra = []
+later_extra = []
+processing_saved = []
+outside_extra = []
+for boot in range(6):
+    extra = []
+    saved = 0
+    for day in range(8):
+        ipc_run, ipc_outside = fresh_intervals[boot, 1, day]
+        rpc_run, rpc_outside = fresh_intervals[boot, 2, day]
+        extra.append(rpc_outside - ipc_outside)
+        saved += ipc_run - rpc_run
+    first_extra.append(extra[0])
+    later_extra.append(sum(extra[1:]) / 7)
+    processing_saved.append(saved)
+    outside_extra.append(sum(extra))
+for label, values in (("First fresh worker, extra cycles outside processing", first_extra),
+                      ("Mean of next seven fresh workers, extra cycles outside processing", later_extra),
+                      ("Eight fresh workers, processing cycles saved", processing_saved),
+                      ("Eight fresh workers, extra cycles outside processing", outside_extra)):
+    print(f"{label}: {median(values):,.0f} [{min(values):,.0f}, {max(values):,.0f}]", file=sys.stderr)
