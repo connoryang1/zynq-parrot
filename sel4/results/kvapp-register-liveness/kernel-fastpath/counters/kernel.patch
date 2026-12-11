@@ -1,0 +1,69 @@
+--- a/src/api/syscall.c
++++ b/src/api/syscall.c
+@@ -9,6 +9,7 @@
+ #include <benchmark/benchmark.h>
+ #include <arch/benchmark.h>
+ #include <benchmark/benchmark_track.h>
++extern unsigned int kv_call_entry, kv_call_commit, kv_reply_entry, kv_reply_commit;
+ #include <benchmark/benchmark_utilisation.h>
+ #include <api/syscall.h>
+ #include <api/failures.h>
+@@ -108,7 +109,15 @@
+ #endif
+ #ifdef CONFIG_PRINTING
+     if (w == SysDebugPutChar) {
+-        kernel_putchar(getRegister(NODE_STATE(ksCurThread), capRegister));
++        word_t ch = getRegister(NODE_STATE(ksCurThread), capRegister);
++        if (ch == 30) {
++            kv_call_entry = kv_call_commit = kv_reply_entry = kv_reply_commit = 0;
++        } else if (ch == 31) {
++            printf("KV_FASTPATH call=%u call_fast=%u reply_recv=%u reply_fast=%u\n",
++                   kv_call_entry, kv_call_commit, kv_reply_entry, kv_reply_commit);
++        } else {
++            kernel_putchar(ch);
++        }
+         return EXCEPTION_NONE;
+     }
+     if (w == SysDebugDumpScheduler) {
+--- a/src/fastpath/fastpath.c
++++ b/src/fastpath/fastpath.c
+@@ -16,12 +16,15 @@
+ #endif
+ #include <benchmark/benchmark_utilisation.h>
+ 
++unsigned int kv_call_entry, kv_call_commit, kv_reply_entry, kv_reply_commit;
++
+ #ifdef CONFIG_ARCH_ARM
+ static inline
+ FORCE_INLINE
+ #endif
+ void NORETURN fastpath_call(word_t cptr, word_t msgInfo)
+ {
++    kv_call_entry++;
+     seL4_MessageInfo_t info;
+     cap_t ep_cap;
+     endpoint_t *ep_ptr;
+@@ -194,6 +197,7 @@
+      * At this stage, we have committed to performing the IPC.
+      */
+ 
++    kv_call_commit++;
+ #ifdef CONFIG_BENCHMARK_TRACK_KERNEL_ENTRIES
+     ksKernelEntry.is_fastpath = true;
+ #endif
+@@ -272,6 +276,7 @@
+ void NORETURN fastpath_reply_recv(word_t cptr, word_t msgInfo)
+ #endif
+ {
++    kv_reply_entry++;
+     seL4_MessageInfo_t info;
+     cap_t ep_cap;
+     endpoint_t *ep_ptr;
+@@ -476,6 +481,7 @@
+      * At this stage, we have committed to performing the IPC.
+      */
+ 
++    kv_reply_commit++;
+ #ifdef CONFIG_BENCHMARK_TRACK_KERNEL_ENTRIES
+     ksKernelEntry.is_fastpath = true;
+ #endif

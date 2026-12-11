@@ -1,0 +1,29 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -658,12 +658,25 @@
+     return 1;
+ }
+ 
++static unsigned kv_clock_reads;
++static uint64_t kv_counting_clock(void)
++{
++    unsigned sample = kv_clock_reads++;
++    if (sample == 2 * SEL4_RPC_KVAPP_WARMUP) seL4_DebugPutChar(30);
++    uint64_t cycles = kvapp_clock();
++    if (sample + 1 == 2 * SEL4_RPC_KVAPP_REQUESTS) seL4_DebugPutChar(31);
++    return cycles;
++}
++
+ /* Returns nonzero when the run completed and matched the direct oracle. */
+ static int kvapp_measure(const char *path, sel4_rpc_kvapp_lookup_t lookup,
+                          sel4_rpc_batch_lookup_t batch, void *ctx)
+ {
+     sel4_rpc_kvapp_result_t result;
+-    sel4_rpc_kvapp_run(lookup, batch, ctx, kvapp_clock, kvapp_samples, &result);
++    kv_clock_reads = 0;
++    printf("KV_COUNT_PHASE path=%s\n", path);
++    sel4_rpc_kvapp_run(lookup, batch, ctx, kv_counting_clock, kvapp_samples, &result);
++    if (kv_clock_reads != 2 * SEL4_RPC_KVAPP_REQUESTS) return 0;
+     if (lookup == kvapp_direct) {
+         kvapp_direct_checksum = result.checksum;
+     }
