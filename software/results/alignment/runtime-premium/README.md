@@ -17,3 +17,17 @@ The native harness counts bytes explicitly passed to memcpy, memmove and memset 
 [All 42 layout/operation observations](byte-counts.csv) · [Reproduction script](../../../../testing/library_payload_costs/run.sh)
 
 A subsequent bare-metal FPGA comparison measured the two layouts with LZ4 and added the optional output-first form to the adapter. [Complete-call timing](lz4-layout/README.md)
+
+## One hash in one call or four
+
+BLAKE2s provides two interfaces for computing the same 32-byte digest. When the complete message is available, the client can submit it in one call. Its streaming alternative initializes a private hash state, updates it twice using half the message each time, and finalizes the digest. We compared those interfaces on the same input bytes and checked the expected digest for every operation.
+
+| Message size | Four protected calls, cycles | One protected call, cycles | Complete operation cycles saved |
+| ---: | ---: | ---: | ---: |
+| 64 B | 11,143 | 5,881 | 47.2% |
+| 512 B | 27,375 | 22,003 | 19.6% |
+| 3 KiB | 118,741 | 113,374 | 4.5% |
+
+The one-call interface saved about 5,300 cycles for each message size. At 64 B, it also saved 1,203 cycles in the direct handler comparison and 3,170 cycles with the public runtime executing in the caller's domain. Changing the interface changes the number of handler invocations, packing operations and domain crossings together. The comparison applies to complete messages already in memory. With incrementally arriving input, waiting to use the one-call interface would introduce a latency cost outside this experiment.
+
+Figures are warm medians of 64 verified whole transactions. All three original trials produced the same medians for these cases. The trials used a fixed path order on one FPGA, with worker setup outside timing. The [analysis](../../../../testing/library_hash_granularity.py) rechecks the original physical transcripts, input and expected-output hashes, and number of calls for both paths. [All three controls and trials](hash-calls.csv)
