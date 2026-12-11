@@ -72,6 +72,11 @@ checkout "$work/library" 77ad7562d88d2f74e44c6ebae8405c3ef3359b63 <<'PATHS'
 PATHS
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+frames="$root/sel4/results/kvapp-register-liveness/kernel-fastpath/timing"
+python3 "$frames/summarize.py" "$frames"/timereg?.log | cmp - "$frames/frame-cycles.csv"
+cursor="$root/sel4/results/stateful-cursor-fpga/equal-resume"
+python3 "$root/testing/rpc_cursor/storage.py" "$cursor"/store?.log | cmp - "$cursor/summary.csv"
+echo 'Verified the instrumented IPC frame windows and matched two-field cursor control (3 boots each).'
 queue_model="$root/sel4/results/two-service-btree/register-batches/reuse-model"
 ready="$queue_model/mixed/online/lookahead"
 trace="$queue_model/trace"

@@ -8,6 +8,12 @@ The [two-worker benchmark](streams.c) gives each worker 2,048 timed integer upda
 
 These are ordinary, cooperative bare-metal handoffs. The experiment isolates the cost of displacing register state. The OS scheduling frequency, useful work between switches and use of the service determine the application-level cost of reserving a context.
 
+## Can the same guest measure a protected call with one register bank?
+
+The deployed R3 RTL requires the service to be resident in a physical bank different from the active caller during descriptor preparation. The call checks that the service context is resident, and return checks that the caller is resident. Changing the peer from context 1 to context 2 in the cooperative benchmark therefore does not create a matching one-bank protected call. The relevant conditions appear in [descriptor preparation and protected call/return readiness](https://github.com/connoryang1/black-parrot/blob/e232bc1cf5ea81661b3e1d7252ff2d7e9f624e86/bp_be/src/v/bp_be_top.sv#L657-L735).
+
+A whole-bank comparison would require a second implementation that preserves both architectural contexts while time-sharing the active register file. Both implementations would need identical call authorization, private register contents, return semantics and service code. The current FPGA measurements answer narrower questions. [Keeping two cursor fields live](../stateful-cursor-fpga/equal-resume/README.md) saved two cycles at the median. [Timing the existing seL4 integer-frame accesses](../kvapp-register-liveness/kernel-fastpath/timing/README.md) measured 112.1 cycles across four windows per request. Neither number can be subtracted from the protected round-trip saving to estimate the effect of the whole bank.
+
 ## Reproduction
 
 Set `ZP_INSTALL_DIR` to the BlackParrot cross-tool installation and `NBF_TOOL` to the matching `bp_common/software/py/nbf.py`. Run [build.sh](build.sh) with an output directory. Launch three replicas of each guest with [the locked FPGA runner](../../../scripts/sel4/board_run_sel4.sh) and R3 bitstream SHA-256 `34d3f78ceca4c0c7354b09337a9034b04dbf7cafd34d4ac5662c260ca83c8032`. The NBF hashes for the ring and stream guests are `8210fa5a30396e02a02e2f5f580bf846416ea384d32c6ce1e713c7535004f155` and `b9792a21e054db5ddfd55e7706796e38b53bc8ddfb416f5fdf9945705eb5df45`. Run `python3 summarize.py DIR` with the three stream transcripts named `stream1.log` through `stream3.log` (optionally gzipped). It averages the two repetitions within each guest run and takes the median of the three paired percentage differences.

@@ -10,7 +10,7 @@ The joint paper and current measurements live on `experiment/sel4-kv-batched-ipc
 git clone --depth 1 --single-branch --branch experiment/sel4-kv-batched-ipc --filter=blob:none --no-checkout https://github.com/connoryang1/zynq-parrot.git paper-replay
 cd paper-replay
 git sparse-checkout init --cone
-git sparse-checkout set paper sel4/results sel4/workloads
+git sparse-checkout set paper sel4/results sel4/workloads testing/rpc_cursor
 git checkout --quiet
 bash paper/verify-results.sh
 ```
@@ -29,6 +29,7 @@ The clean-checkout audit ran against commit `1ed2660d2df6c8ad12b68bf14a58890cc1d
 | Isolated seL4 JSON parser | With lengths supplied to both transports, protected RPC saved 2.67% over ordinary IPC across the eight-report worker lifetime | 6 |
 | Isolated seL4 zlib | With 256-byte input slices, protected RPC saved 4.28% of eight-report lifetime cycles | 4 |
 | Live seL4 lwIP | All eight replies agreed byte for byte across VM and FPGA guest records, four per transport | 2 |
+| Register-state controls | Kernel entry and exit frame windows measured 112.1 cycles per request. Keeping two index cursor fields in registers saved two cycles per median lookup | 3 per control |
 | seL4 call path | All 256 measured ordinary Calls and 256 ReplyRecv operations took the fastpath. Protected calls entered neither IPC routine in the matched phases | 2 |
 | Isolated parser recovery | Binding denial, worker fault, budget expiry and successful execution after rebinding appear in every control run | 6 |
 | seL4 B+tree | An already-bound service saved 22.5% against the register/shared-page IPC comparator | 3 |
