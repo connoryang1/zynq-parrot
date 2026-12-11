@@ -1,0 +1,67 @@
+--- leaf.c
++++ json_leaf.c
+@@ -1,3 +1,4 @@
++#include "parser_page.h"
+ /*
+  * Establish a software protected-RPC reference before adding a hardware fast
+  * path. Two U-mode domains use distinct Sv39 page tables; an M-mode reference
+@@ -268,7 +269,10 @@
+     "csrr s3, 0xcc0\n"
+     "sd s3, 0(s6)\n"
+     "21:\n"
+-    "mv a0, s5\n"
++    "andi a0, s5, 1\n"
++    "slli a0, a0, 5\n"
++    "li t0, 0x50c00\n"
++    "add a0, a0, t0\n"
+     "li a1, 9\n"
+     "li a2, 0\n"
+     "li a3, 0x456\n"
+@@ -285,7 +289,12 @@
+     "22:\n"
+     "jal ra, local_service\n"
+     "23:\n"
+-    "addi t0, s5, 9\n"
++    "andi t0, s5, 1\n"
++    "beqz t0, 26f\n"
++    "li t0, 55\n"
++    "j 27f\n"
++    "26: li t0, 37\n"
++    "27:\n"
+     "bne a0, t0, 6f\n"
+     "addi s5, s5, -1\n"
+     "bnez s5, 21b\n"
+@@ -326,8 +335,8 @@
+     "sd t1, 8(t0)\n"
+     "jalr zero, 0(ra)\n"
+     "24:\n"
+-    "add a0, a0, a1\n"
+-    "jalr zero, 0(ra)\n"
++    "li t0, 0x70000\n"
++    "jalr zero, 0(t0)\n"
+     ".option pop\n"
+   );
+ }
+@@ -350,7 +359,9 @@
+     "li a5, 1\ncsrw 0x809, a0\n"
+     "1: j 1b\n"
+     "24:\n"
+-    "add a0, a0, a1\n"
++    "li sp, 0x60ff0\n"
++    "li t0, 0x70000\n"
++    "jalr ra, 0(t0)\n"
+     "li a5, 1\n"
+     "csrw 0x809, a0\n"
+     "25: j 25b\n"
+@@ -517,6 +528,11 @@
+   map_low_page(server_leaf, SHARED_VA, shared_page, rw);
+   map_low_page(server_leaf, STACK_VA, server_stack, rw);
+ 
++  map_low_page(caller_leaf, 0x70000, parser_page, rx);
++  map_low_page(server_leaf, 0x70000, parser_page, rx);
++  __builtin_memcpy((char *)shared_page + 3072, "{\"k\":7}", 8);
++  __builtin_memcpy((char *)shared_page + 3104, "{\"k\":[2,5]}", 12);
++
+   caller_satp_value = SV39_MODE | (physical_address(caller_root) >> 12);
+   server_satp_value = SV39_MODE | (UINT64_C(1) << SATP_ASID_SHIFT)
+                       | (physical_address(server_root) >> 12);

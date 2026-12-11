@@ -1,10 +1,14 @@
 """Verify the completed guest runs and emit elapsed cycles per 64 checked replies."""
+import argparse
 import csv
 from pathlib import Path
 import re
 import sys
 
-root = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--directory", type=Path, default=Path(__file__).resolve().parent)
+parser.add_argument("--prefix", default="batch")
+args = parser.parse_args()
 writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(("replica", "path", "pass", "batch_cycles", "cycles_per_call"))
 for replica in (1, 2, 3):
@@ -13,7 +17,7 @@ for replica in (1, 2, 3):
          "hardware RPC matched arithmetic and private mappings"),
         ("mon", "MONITOR", ("monitor",), "protected RPC capability, isolation and return"),
     ):
-        path = root / f"batch{guest}{replica}.log"
+        path = args.directory / f"{args.prefix}{guest}{replica}.log"
         body, exit_marker, status = path.read_text().partition("RUNNER_EXIT=")
         if not (exit_marker and status.startswith("0\n") and "CORE PASS" in body
                 and "BSG PASS" in body and f"[BSG-PASS] {verdict}" in body
