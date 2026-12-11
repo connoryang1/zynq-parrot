@@ -1,0 +1,72 @@
+{
+  "source_checkpoint": "07804347e98d5d1564032c76fdb4e1cb2d34bb14",
+  "carrier_checkpoint": "a73d513b64179fe1582b1c084e6beb14bf479e83",
+  "trial_order_address": "0x803b9e60",
+  "firmware_sha256": "eed1f0b757ee783f3cd2160ca68d4678c51bda9e1cf66e63e80bed5584318993",
+  "images": [
+    {
+      "trial": 0,
+      "nbf": "/dev/shm/quote-life32/images/prpc-json-quote-order0.nbf",
+      "sha256": "2c364f14d769b9e43d18802fe847b1e267d690b81f18bbbe90e1897842341bc6"
+    },
+    {
+      "trial": 1,
+      "nbf": "/dev/shm/quote-life32/images/prpc-json-quote-order1.nbf",
+      "sha256": "2b3faf3efd93fb2432a7b3cc831312cf6b099425049f0805fee0ab0197bb1010"
+    },
+    {
+      "trial": 2,
+      "nbf": "/dev/shm/quote-life32/images/prpc-json-quote-order2.nbf",
+      "sha256": "a6ecaf6db21466fc4621752dda7369a05fa7ee8669a369a14225c983c6deb7b8"
+    },
+    {
+      "trial": 3,
+      "nbf": "/dev/shm/quote-life32/images/prpc-json-quote-order3.nbf",
+      "sha256": "3ea8c7da97f57d3d140b1aa21b7457b7d3aa7a31bed339f2fd1d4d1f94311556"
+    },
+    {
+      "trial": 4,
+      "nbf": "/dev/shm/quote-life32/images/prpc-json-quote-order4.nbf",
+      "sha256": "e51cb3681d399a07d4ab617f66c1aa32e20b5f56163f254264d6eea34338bcf3"
+    },
+    {
+      "trial": 5,
+      "nbf": "/dev/shm/quote-life32/images/prpc-json-quote-order5.nbf",
+      "sha256": "1206e907b0622e04ab0658a19ec0cbec1fbbb2a5264e8dc08a6447cc6fe63d84"
+    }
+  ],
+  "timing": "service setup through cleanup; sequential input-to-verified-reply intervals and full offline block intervals retained",
+  "excluded": "OS/firmware boot and external input I/O",
+  "cases": 6,
+  "trials": 6,
+  "persistent": false,
+  "requests_per_sequence": [
+    2048
+  ],
+  "profiles": [
+    "direct",
+    "ordinary seL4 IPC",
+    "protected hardware"
+  ],
+  "qualification": {
+    "kernel_sha256": "501ba7cfe5aabc5d0e0686582eb03ee090c6e88c526f3b3f227fe62134a8fe8b",
+    "server_sha256": "a92fa010a79f85945bf3f3917dbaf55913c961a2bcf155d4716dcde3408f9e32",
+    "client_sha256": "de93357c60b8c748b0e3ef1fde6eef71b8e3ae03eb7fe6cdd43d4932fd83328f",
+    "elfloader_sha256": "3d1797a7372387d499957e70a17a10d4d069e4dc9cefe6ed9f1cb35c9f060aeb",
+    "fault_reporter_source_sha256": "fa44b52899dbab13728e09fae64f4c968567cd27d37ea7df9b54ec75ed19fb90",
+    "qualification_cases": 2,
+    "timing_cases": 6,
+    "accepted_causes": {
+      "synchronous": 2,
+      "budget": 10
+    },
+    "budget_cycles": 65280,
+    "checks": "bad binding denied, hardware fault, revoked retry, successful fresh binding and full quote replies",
+    "required_rtl": "e232bc1cf5 (top 20403e75d) or separately qualified compatible implementation"
+  },
+  "public_api_r3": true,
+  "batch_sizes": [
+    1,
+    16
+  ]
+}
