@@ -7,3 +7,15 @@ The protected client uses the generic public API with forced hardware routing. I
 On the [first boot](first-boot.log), both ordinary IPC passes completed in 358,695 and 358,531 cycles. Protected RPC used 253,995 cycles, giving 1.412× against the mean of the two IPC passes. The direct, ordinary IPC and protected results agreed on the complete checksum. This guest ran the two IPC passes before the protected phase. Its NBF SHA-256 was f7ad9ea45b635ed32f76bd885eaa4275a881e6de5cd111cd257ed785f94ccc4b.
 
 The [order change](order.patch) additionally runs two protected passes between the two four-key ordinary IPC passes. Use the [checker](compare_copied.py) on each full board-runner log to validate the totals and ordering. Paired ratios compare the two adjacent passes on either side, and the combined ratio weights all timed requests equally.
+
+## Repeated comparison with reversed execution order
+
+Three guest boots ran on one PYNQ-Z2 in the same board reservation using the same NBF (SHA-256 35161f17d9e71d7d244e589b743983ac21210938c2b6bd7d9f33c848c267a865). All three passed. Each pass measured the same 64 text requests with four keys per transfer on both paths. The IPC/RPC/RPC/IPC order gives two adjacent comparisons with opposite orders in each boot.
+
+| Boot | IPC first | RPC first | RPC second | IPC last | Combined IPC/RPC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [1](copy-order1.log) | 364,816 | 256,176 | 258,465 | 356,776 | 1.402× |
+| [2](copy-order2.log) | 361,741 | 254,663 | 255,357 | 363,004 | 1.421× |
+| [3](copy-order3.log) | 364,788 | 256,220 | 258,404 | 356,760 | 1.402× |
+
+The four timing columns give total cycles per pass. The per-boot median speedup was **1.402×**, or 28.7% fewer cycles for the measured requests. Both within-boot comparisons favored the protected path on every boot (1.380–1.424× across the six pairs). These results cover a single live service, one deterministic request stream and a warm tree. Run `python3 compare_copied.py copy-order?.log` in this directory to reproduce each ratio.
