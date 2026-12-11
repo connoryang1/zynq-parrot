@@ -2,11 +2,12 @@
 #include <string.h>
 #include "event_fixtures.h"
 
-int event_report(const prpc_client *client, unsigned batch, unsigned peak[24])
+int event_report_day(const prpc_client *client, unsigned batch, unsigned day, unsigned peak[24])
 {
     if (batch != 1 && batch != 2) return PRPC_INVALID;
+    if (day >= sizeof(expected_peak) / sizeof(expected_peak[0])) return PRPC_INVALID;
     memset(peak, 0, 24 * sizeof(*peak));
-    for (unsigned i = 0; i < sizeof(records) / sizeof(records[0]); i += batch) {
+    for (unsigned i = day * 64; i < (day + 1) * 64; i += batch) {
         char input[1536];
         size_t used = 0;
         event_value values[2];
@@ -25,10 +26,15 @@ int event_report(const prpc_client *client, unsigned batch, unsigned peak[24])
             event_value v = values[j], expected = expected_events[i+j];
             if (v.time_ms != expected.time_ms || v.significance != expected.significance)
                 return PRPC_PROTOCOL;
-            uint64_t hour = (v.time_ms - UINT64_C(1704067200000)) / UINT64_C(3600000);
+            uint64_t hour = (v.time_ms - (UINT64_C(1704067200000) + day * UINT64_C(86400000))) / UINT64_C(3600000);
             if (hour >= 24) return PRPC_PROTOCOL;
             if (v.significance > peak[hour]) peak[hour] = (unsigned)v.significance;
         }
     }
-    return memcmp(peak, expected_peak, sizeof(expected_peak)) ? PRPC_PROTOCOL : PRPC_OK;
+    return memcmp(peak, expected_peak[day], sizeof(expected_peak[day])) ? PRPC_PROTOCOL : PRPC_OK;
+}
+
+int event_report(const prpc_client *client, unsigned batch, unsigned peak[24])
+{
+    return event_report_day(client, batch, 0, peak);
 }

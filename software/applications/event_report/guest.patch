@@ -23,7 +23,7 @@
 +    uint64_t report_start = cycles();
 +    const unsigned reports = control_test ? 1 : EVENT_REPORTS;
 +    for (unsigned i = 0; i < reports; i++) {
-+        test_eq(event_report(&client, batch, peak), PRPC_OK);
++        test_eq(event_report_day(&client, batch, EVENT_DISTINCT_DAYS ? i : 0, peak), PRPC_OK);
 +    }
 +    uint64_t report_cycles = cycles() - report_start;
 +    call_count += reports * 64 / batch;
