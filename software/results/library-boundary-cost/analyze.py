@@ -8,15 +8,19 @@ root = Path(__file__).resolve().parents[1]
 writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(["application", "profile", "trial", "processing_calls", "direct_run", "ipc_run",
                  "hardware_run", "run_saving_per_call", "lifecycle_delta_outside_run",
-                 "lifetime_speedup", "direct_fraction_of_ipc_run"])
+                 "lifetime_speedup", "direct_fraction_of_ipc_run",
+                 "ipc_gap_recovered", "hardware_over_direct_run"])
 
 
 def emit(application, profile, trial, calls, run, lifetime):
     direct, ipc, hardware = run
     saved = ipc - hardware
     outside = (lifetime[1] - ipc) - (lifetime[2] - hardware)
+    if ipc <= direct:
+        raise ValueError(f"no positive IPC processing gap for {application} {profile} trial {trial}")
     writer.writerow([application, profile, trial, calls, *run, round(saved / calls, 2),
-                     outside, round(lifetime[1] / lifetime[2], 5), round(direct / ipc, 5)])
+                     outside, round(lifetime[1] / lifetime[2], 5), round(direct / ipc, 5),
+                     round(saved / (ipc - direct), 5), round(hardware / direct, 5)])
 
 
 for trial in range(6):

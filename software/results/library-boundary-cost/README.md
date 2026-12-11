@@ -15,3 +15,17 @@ Each entry is a median of paired trial observations. JSON processed the same 2,0
 JSON used six rotated r3 FPGA guest boots per profile. zlib used four rotations on its earlier physical carrier with eight complete reports per lifetime. The zlib comparison selects narrow IPC to match call counts, buffers and operations to hardware. For 64 KiB the faster of the two IPC buffer configurations can beat hardware in an individual rotation. The two applications used different images and adapters, so these paired costs characterize the evaluated workloads and cannot establish that one transport implementation has intrinsically faster calls.
 
 The calculation uses processing calls only and excludes INIT and CLOSE from the denominator. The final column includes them along with worker setup and teardown. Source records and validation are retained for the [JSON workers](../json-quote/worker-lifetimes/README.md) and [zlib workers](../persistent/README.md). Reproduce the [paired observations](paired.csv) with `python3 analyze.py > paired.csv` in this directory.
+
+## How close does the protected worker come to an in-process call?
+
+For each trial we compare the three processing intervals for the same input. The share of the IPC gap recovered is (IPC − protected) / (IPC − direct). The last column divides protected processing cycles by direct processing cycles. Each value is a median of within-trial ratios. These intervals exclude worker setup and teardown.
+
+| Application | Share of IPC gap recovered | Protected / direct processing cycles |
+| --- | ---: | ---: |
+| JSON, dependent records | 34.4% | 1.948× |
+| JSON, batches of 16 | 30.6% | 1.094× |
+| zlib, 64 KiB reports | 27.0% | 1.155× |
+| zlib, 256 KiB reports | 25.8% | 1.163× |
+| zlib, 1 MiB reports | 25.7% | 1.166× |
+
+Dependent JSON gains the most relative to ordinary IPC, yet its protected worker still takes almost twice the processing cycles of its direct control. Batching brings both isolated JSON paths closer to the direct control. The remaining gaps include differences in the complete software paths and cache behavior. This comparison does not attribute them to particular instructions.
