@@ -83,8 +83,8 @@ for backend, interface, marker, color, shift in interfaces:
     series(kv, range(3), groups[backend], interface + ", 1 key", marker, color, shift)
 matched = []
 for trial in range(3):
-    path = f"sel4/results/kvapp-request-size/four-key-copied/copy-order{trial+1}.log"
-    rows = fields(transcript("8bd27e7e3", path), "SEL4_RPC_KVAPP")
+    path = f"sel4/results/kvapp-request-size/four-key-copied/register-ipc/reg{trial+1}.log"
+    rows = fields(transcript("e7b85ad31", path), "SEL4_RPC_KVAPP")
     order = ["chunk4-ipc-a", "ordered-copied-a", "ordered-copied-b", "chunk4-ipc-b"]
     names = [r["path"] for r in rows]
     first = names.index(order[0])
@@ -96,7 +96,7 @@ for trial in range(3):
     a, b, c, d = [int(r["measured_total_cycles"]) for r in selected]
     ipc, rpc = (a+d)/2, (b+c)/2
     matched.append(ipc/rpc)
-    records.append(("B+tree", 64, "four-key limit", trial, ipc, rpc, path, "Generic, up to 4"))
+    records.append(("B+tree", 64, "four-key limit, explicit MR", trial, ipc, rpc, path, "Generic, up to 4"))
 series(kv, [2], [matched], "Generic, up to 4", "o", "#176338", .2)
 kv.legend(loc="upper right", frameon=False, fontsize=9)
 kv.set(xticks=[0, 1, 2], xticklabels=["Per key", "Whole request", "Up to 4 keys"],
