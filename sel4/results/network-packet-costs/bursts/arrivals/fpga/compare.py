@@ -11,15 +11,19 @@ from queued import batches_ns, service_times
 from latency import percentiles
 
 timing_components = sys.argv[1:] == ["--components"]
-if sys.argv[1:] and not timing_components:
-    raise SystemExit("usage: compare.py [--components]")
+paired_packets = sys.argv[1:] == ["--paired-packets"]
+if sys.argv[1:] and not (timing_components or paired_packets):
+    raise SystemExit("usage: compare.py [--components | --paired-packets]")
 
 source = (here / "schedule.h").read_text().split("= {", 1)[1]
 schedules = [list(map(int, re.findall(r"\d+", block))) for block in re.findall(r"\{([^{}]*)\}", source)]
 assert len(schedules) == 3 and all(len(s) == 256 and s[0] == 0 and s == sorted(s) for s in schedules)
 costs = service_times(here.parents[1])
 out = csv.writer(sys.stdout, lineterminator="\n")
-if timing_components:
+if paired_packets:
+    out.writerow(("boot", "day", "distinct_arrivals", "both_rpc_earlier", "both_ipc_earlier",
+                  "overlap_or_tie"))
+elif timing_components:
     out.writerow(("boot", "day", "packets_per_mode", "ipc_mean_wait_us", "rpc_mean_wait_us",
                   "ipc_mean_in_batch_us", "rpc_mean_in_batch_us", "mean_wait_saved_us",
                   "mean_in_batch_saved_us", "mean_total_saved_us"))
@@ -65,6 +69,18 @@ for boot in range(1, 4):
                 first += width
                 last_end = end
             assert first == 256
+        if paired_packets:
+            # Both passes replay the same arrival IDs in order on each transport.
+            assert all(len(values) == 2 * len(due) for values in elapsed.values())
+            rpc_earlier = ipc_earlier = 0
+            for packet in range(len(due)):
+                ipc = elapsed["ipc"][packet::len(due)]
+                rpc = elapsed["fixed"][packet::len(due)]
+                rpc_earlier += max(rpc) < min(ipc)
+                ipc_earlier += max(ipc) < min(rpc)
+            out.writerow((boot, day + 1, len(due), rpc_earlier, ipc_earlier,
+                          len(due) - rpc_earlier - ipc_earlier))
+            continue
         if timing_components:
             count = 512
             for mode in ("ipc", "fixed"):

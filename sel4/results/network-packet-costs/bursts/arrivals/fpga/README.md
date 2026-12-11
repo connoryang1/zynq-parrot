@@ -18,6 +18,18 @@ Each schedule runs in ordinary, protected, protected, ordinary order. Each boot 
 
 Generate the timing header using `python3 schedule.py mawi-jan*.prefix`, or use [the retained cycle offsets](schedule.h). Start with the [width-sweep guest](../../README.md), apply [the pacing changes](guest.patch), and place schedule.h beside sel4_rpc_network_test.c as udp_paced_schedule.h. Build and package with the width-sweep settings. The patched server's ordinary request limit exceeds the maximum possible ordinary calls in the guest. After checking its final reply, the caller suspends and destroys the server. Run `python3 compare.py` to verify all guest verdicts, batch widths, eligibility at dispatch, and packet coverage, and reproduce the paired measurement table.
 
+## Did the same packets finish sooner?
+
+For each of the 256 scheduled arrivals, compare its two ordinary IPC response times with its two protected response times on the same boot. Count an arrival as consistently faster on one transport only when both observations beat both observations on the other. This preserves packet identity when batching changes which requests finish together.
+
+| Schedule | Arrivals consistently faster with protected RPC, by boot | Arrivals consistently faster with ordinary IPC, by boot |
+|---|---|---|
+| Jan 1 | 248, 244, 250 | 4, 9, 4 |
+| Jan 2 | 212, 216, 205 | 13, 21, 12 |
+| Jan 3 | 172, 232, 120 | 60, 0, 0 |
+
+On Jan 1 at least 95% of arrivals finished sooner with protected RPC on each boot. On Jan 3 the p99 improved on all boots, yet on boot 1 ordinary IPC consistently served 60 of 256 arrivals sooner. On boot 3 the two observed ranges overlapped for 136 arrivals. A lower p99 therefore does not establish a latency improvement for each client request. These are descriptive comparisons of repeated arrivals on one FPGA. Reproduce the [packet counts](paired-packets.csv) with `python3 compare.py --paired-packets`.
+
 ## Where did the packets save time?
 
 For each packet, the interval from its scheduled arrival to its batch's dispatch measures waiting. The interval from dispatch to verified completion measures the time the packet spends in that batch. The sum is exactly the packet's observed response time. The guest dispatches the largest eligible batch immediately. Changes in batch width, caller processing, stack work and transport all affect these intervals.

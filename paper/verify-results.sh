@@ -90,6 +90,8 @@ sessions="$root/sel4/results/paper-rpc-comparison/independent-clients"
 python3 "$sessions/compare.py" "$sessions"/rotation?.log.gz | cmp - "$sessions/cycles.csv"
 echo 'Verified dependent JSON sessions using scalar and cross-session calls (6 boots).'
 buffers="$root/sel4/results/paper-rpc-comparison/log-report-buffers"
+paced="$root/sel4/results/network-packet-costs/bursts/arrivals/fpga"
+python3 "$paced/compare.py" --paired-packets | cmp - "$paced/paired-packets.csv"
 wire="$root/sel4/results/network-packet-costs/wire-control"
 python3 "$buffers/summarize.py" "$buffers"/boot?.log.gz | cmp - "$buffers/fpga.csv"
 sh "$wire/lwip/build.sh" "$root" "$work/host-lwip.so"
