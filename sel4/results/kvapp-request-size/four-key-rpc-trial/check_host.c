@@ -28,6 +28,25 @@ static uint64_t unused_clock(void)
     return 0;
 }
 
+/* Offline checksum model. A selected chunk width leaves the unreturned
+ * outputs at the application's initial zero and preserves completed chunks. */
+static int model_batch(void *ctx, unsigned count, const uint64_t *keys, uint64_t *values)
+{
+    unsigned omitted = *(const unsigned *)ctx;
+    for (unsigned base = 0; base < count; base += PROTECTED_RPC_MAX_WORDS) {
+        unsigned width = count - base;
+        if (width > PROTECTED_RPC_MAX_WORDS) width = PROTECTED_RPC_MAX_WORDS;
+        if (omitted & (1u << (width - 1))) return 0;
+        for (unsigned i = 0; i < width; i++) {
+            protected_rpc_message_t reply = {0};
+            assert(sel4_rpc_kv_get(SEL4_RPC_OP_BTREE_GET, keys[base + i], &reply)
+                   == PROTECTED_RPC_OK);
+            values[base + i] = reply.words[1];
+        }
+    }
+    return 1;
+}
+
 int main(void)
 {
     protected_rpc_blackparrot_server_runtime_t runtime;
@@ -45,4 +64,15 @@ int main(void)
     printf("PASS checked transport hook: calls by length %u/%u/%u/%u, "
            "lookups=%" PRIu64 ", checksum=%#" PRIx64 "\n",
            calls[1], calls[2], calls[3], calls[4], result.lookups, result.checksum);
+    unsigned matches = 0;
+    for (unsigned mask = 0; mask < 16; mask++) {
+        sel4_rpc_kvapp_run(NULL, model_batch, &mask, unused_clock, samples, &result);
+        if (mask == 0) assert(result.checksum == UINT64_C(0xc847fc939ad9c437));
+        if (result.failures == 45 && result.checksum == UINT64_C(0x1fbd6a9eb156ac8d)) {
+            assert(mask == (1u << (4 - 1)));
+            matches++;
+        }
+    }
+    assert(matches == 1);
+    puts("Of 16 width-only models, only omitting four-word chunks matches the board checksum and failure count.");
 }
