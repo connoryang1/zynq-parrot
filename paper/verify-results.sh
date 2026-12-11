@@ -60,6 +60,11 @@ checkout "$work/library" 77ad7562d88d2f74e44c6ebae8405c3ef3359b63 <<'PATHS'
 /software/results/json-quote/public-api-r3/trial-?.log.gz
 /software/results/json-quote/public-api-r3/summary.txt
 /software/results/event-report/distinct-days/framing/
+/software/results/alignment/fpga/*-raw.log
+/software/results/alignment/runtime-premium/paired.csv
+/software/results/alignment/runtime-premium/hash-calls.csv
+/testing/library_hash_granularity.py
+/testing/library_runtime_premium.py
 /software/results/alignment/runtime-premium/lz4-layout/
 /software/results/library-fixtures.json
 /testing/library_payload_costs/summarize_fpga.py
@@ -101,7 +106,11 @@ done
 
 monitor="$work/sel4/sel4/results/matched-monitor"
 index="$work/sel4/sel4/results/kvapp-request-size/four-key-copied/register-ipc/shared-page/matched"
-decoder="$work/library/software/results/alignment/runtime-premium/lz4-layout"
+premium="$work/library/software/results/alignment/runtime-premium"
+decoder="$premium/lz4-layout"
+python3 "$work/library/testing/library_runtime_premium.py" | cmp - "$premium/paired.csv"
+python3 "$work/library/testing/library_hash_granularity.py" | cmp - "$premium/hash-calls.csv"
+echo 'Verified four-library handler, runtime and protected-call comparisons (12 boots).'
 parser="$work/library/software/results/event-report/distinct-days/framing"
 
 area="$work/sel4/sel4/results/asidtag-r3-area"

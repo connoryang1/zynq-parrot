@@ -9,6 +9,7 @@ Run `bash paper/verify-results.sh` from a repository checkout. The [verification
 | Experiment | Result the reader can check | Guest boots |
 |---|---|---:|
 | Protected round trip | Repeated median of 51 cycles in hardware and 229 through the software monitor | 6 |
+| Bare-metal library runtime | Across 21 operation and size combinations, 53.5–79.7% of the extra cycles over direct handler calls were already present with the public runtime in the caller | 12 |
 | Bare-metal LZ4 library | Writing 3 KiB decoded output at the start of the reply saved 3.4–4.9% of complete protected-call cycles across the two fixtures | 3 |
 | Bare-metal JSON, short inputs | Hardware saved 194 cycles per parse over the software monitor (24.6%) | 6 |
 | Bare-metal JSON, 64 USGS features | Hardware saved 210 cycles per parse over the software monitor (1.0%) | 6 |
