@@ -1,0 +1,54 @@
+--- json_leaf.c
++++ catalog_leaf.c
+@@ -1,4 +1,5 @@
+ #include "parser_page.h"
++#include "catalog.h"
+ /*
+  * Establish a software protected-RPC reference before adding a hardware fast
+  * path. Two U-mode domains use distinct Sv39 page tables; an M-mode reference
+@@ -269,11 +270,12 @@
+     "csrr s3, 0xcc0\n"
+     "sd s3, 0(s6)\n"
+     "21:\n"
+-    "andi a0, s5, 1\n"
+-    "slli a0, a0, 5\n"
+-    "li t0, 0x50c00\n"
++    "addi a0, s5, -1\n"
++    "slli a0, a0, 10\n"
++    "li t0, 0x80000\n"
+     "add a0, a0, t0\n"
+-    "li a1, 9\n"
++    "lwu a1, 1016(a0)\n"
++    "lwu s9, 1020(a0)\n"
+     "li a2, 0\n"
+     "li a3, 0x456\n"
+     "li a4, 1\n"
+@@ -289,13 +291,7 @@
+     "22:\n"
+     "jal ra, local_service\n"
+     "23:\n"
+-    "andi t0, s5, 1\n"
+-    "beqz t0, 26f\n"
+-    "li t0, 55\n"
+-    "j 27f\n"
+-    "26: li t0, 37\n"
+-    "27:\n"
+-    "bne a0, t0, 6f\n"
++    "bne a0, s9, 6f\n"
+     "addi s5, s5, -1\n"
+     "bnez s5, 21b\n"
+     "csrr s4, 0xcc0\n"
+@@ -530,8 +526,11 @@
+ 
+   map_low_page(caller_leaf, 0x70000, parser_page, rx);
+   map_low_page(server_leaf, 0x70000, parser_page, rx);
+-  __builtin_memcpy((char *)shared_page + 3072, "{\"k\":7}", 8);
+-  __builtin_memcpy((char *)shared_page + 3104, "{\"k\":[2,5]}", 12);
++  for (unsigned page = 0; page < sizeof(catalog)/4096; ++page) {
++    const void *data = (const char *)catalog + 4096 * page;
++    map_low_page(caller_leaf, 0x80000 + 4096 * page, data, PTE_V | PTE_R | PTE_U | PTE_A);
++    map_low_page(server_leaf, 0x80000 + 4096 * page, data, PTE_V | PTE_R | PTE_U | PTE_A);
++  }
+ 
+   caller_satp_value = SV39_MODE | (physical_address(caller_root) >> 12);
+   server_satp_value = SV39_MODE | (UINT64_C(1) << SATP_ASID_SHIFT)
