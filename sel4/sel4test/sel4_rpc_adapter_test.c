@@ -559,12 +559,22 @@ static int kvapp_lean(void *ctx, uint64_t key, uint64_t *value)
 #endif
 #endif
 
+static int kvapp_batch_ipc(void *ctx, unsigned count, const uint64_t *keys, uint64_t *values)
+{
+    const protected_rpc_endpoint_t *ep = ctx;
+    for (unsigned i = 0; i < count; i++) seL4_SetMR(i, keys[i]);
+    seL4_MessageInfo_t reply = seL4_Call(ep->opaque, seL4_MessageInfo_new(0, 0, 0, count));
+    if (seL4_MessageInfo_get_label(reply) || seL4_MessageInfo_get_length(reply) != count) return 0;
+    for (unsigned i = 0; i < count; i++) values[i] = seL4_GetMR(i);
+    return 1;
+}
+
 /* Returns nonzero when the run completed and matched the direct oracle. */
 static int kvapp_measure(const char *path, sel4_rpc_kvapp_lookup_t lookup,
                          void *ctx)
 {
     sel4_rpc_kvapp_result_t result;
-    sel4_rpc_kvapp_run(lookup, ctx, kvapp_clock, kvapp_samples, &result);
+    sel4_rpc_kvapp_run(lookup, lookup ? NULL : kvapp_batch_ipc, ctx, kvapp_clock, kvapp_samples, &result);
     if (lookup == kvapp_direct) {
         kvapp_direct_checksum = result.checksum;
     }
@@ -1028,6 +1038,8 @@ static int test_blackparrot_hardware_binding(env_t env)
     /* Let the server leave its notification loop and block on the endpoint. */
     seL4_Yield();
 
+    protected_rpc_endpoint_t batch_endpoint = rpc_endpoint;
+    test_assert(kvapp_measure("batched-ipc", NULL, &batch_endpoint));
     const protected_rpc_call_options_t software = {
         .route = PROTECTED_RPC_ROUTE_SOFTWARE,
     };

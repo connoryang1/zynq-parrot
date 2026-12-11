@@ -314,7 +314,7 @@ static int kvapp_hex_digit(char c, uint64_t *digit)
 }
 
 static uint64_t kvapp_handle(const char *line, char *reply,
-                             sel4_rpc_kvapp_lookup_t lookup, void *ctx,
+                             sel4_rpc_kvapp_lookup_t lookup, sel4_rpc_batch_lookup_t batch, void *ctx,
                              sel4_rpc_kvapp_result_t *out)
 {
     const char *in = line;
@@ -325,7 +325,10 @@ static uint64_t kvapp_handle(const char *line, char *reply,
     }
     in += 4;
     *rp++ = 'V'; *rp++ = 'A'; *rp++ = 'L';
+    unsigned count = 0;
+    uint64_t keys[SEL4_RPC_KVAPP_MAX_KEYS], values[SEL4_RPC_KVAPP_MAX_KEYS] = {0};
     while (*in == ' ') {
+        if (count >= SEL4_RPC_KVAPP_MAX_KEYS) { out->failures++; return 0; }
         in++;
         uint64_t key = 0;
         for (unsigned i = 0; i < 16; i++) {
@@ -336,13 +339,18 @@ static uint64_t kvapp_handle(const char *line, char *reply,
             }
             key = (key << 4) | digit;
         }
-        uint64_t value = 0;
-        if (!lookup(ctx, key, &value)) {
-            out->failures++;
-        }
-        out->lookups++;
+        keys[count++] = key;
+    }
+    if (batch) {
+        if (!batch(ctx, count, keys, values)) out->failures++;
+    } else {
+        for (unsigned i = 0; i < count; i++)
+            if (!lookup(ctx, keys[i], &values[i])) out->failures++;
+    }
+    out->lookups += count;
+    for (unsigned i = 0; i < count; i++) {
         *rp++ = ' ';
-        rp = kvapp_put_hex(rp, value);
+        rp = kvapp_put_hex(rp, values[i]);
     }
     *rp++ = '\n';
     uint64_t hash = UINT64_C(0xcbf29ce484222325);
@@ -352,7 +360,7 @@ static uint64_t kvapp_handle(const char *line, char *reply,
     return hash;
 }
 
-void sel4_rpc_kvapp_run(sel4_rpc_kvapp_lookup_t lookup, void *ctx,
+void sel4_rpc_kvapp_run(sel4_rpc_kvapp_lookup_t lookup, sel4_rpc_batch_lookup_t batch, void *ctx,
                         uint64_t (*clock)(void), uint64_t *cycles,
                         sel4_rpc_kvapp_result_t *out)
 {
@@ -366,7 +374,7 @@ void sel4_rpc_kvapp_run(sel4_rpc_kvapp_lookup_t lookup, void *ctx,
     out->total_cycles = 0;
     for (unsigned r = 0; r < SEL4_RPC_KVAPP_REQUESTS; r++) {
         const uint64_t start = clock();
-        const uint64_t hash = kvapp_handle(kvapp_requests[r], reply, lookup,
+        const uint64_t hash = kvapp_handle(kvapp_requests[r], reply, lookup, batch,
                                            ctx, out);
         const uint64_t elapsed = clock() - start;
         out->checksum = out->checksum * UINT64_C(31) + hash;

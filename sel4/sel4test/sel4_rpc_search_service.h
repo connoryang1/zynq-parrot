@@ -94,6 +94,7 @@ protected_rpc_status_t sel4_rpc_compute(uint64_t op, uint64_t iterations,
 
 typedef int (*sel4_rpc_kvapp_lookup_t)(void *ctx, uint64_t key,
                                        uint64_t *value);
+typedef int (*sel4_rpc_batch_lookup_t)(void *, unsigned, const uint64_t *, uint64_t *);
 typedef struct {
     uint64_t checksum;
     uint64_t lookups;
@@ -102,7 +103,7 @@ typedef struct {
 } sel4_rpc_kvapp_result_t;
 /* Runs all requests; per-request cycles for the measured ones go to
  * cycles[0..SEL4_RPC_KVAPP_MEASURED). */
-void sel4_rpc_kvapp_run(sel4_rpc_kvapp_lookup_t lookup, void *ctx,
+void sel4_rpc_kvapp_run(sel4_rpc_kvapp_lookup_t lookup, sel4_rpc_batch_lookup_t batch, void *ctx,
                         uint64_t (*clock)(void), uint64_t *cycles,
                         sel4_rpc_kvapp_result_t *out);
 

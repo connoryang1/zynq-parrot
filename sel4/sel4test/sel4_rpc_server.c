@@ -265,6 +265,25 @@ int main(int argc, char **argv)
 #endif
 #endif
 
+#if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
+    if (argc == 7) {
+        seL4_Word badge;
+        seL4_MessageInfo_t request = seL4_Recv(endpoint, &badge);
+        for (unsigned r = 0; r < SEL4_RPC_KVAPP_REQUESTS; r++) {
+            unsigned count = seL4_MessageInfo_get_length(request);
+            int ok = badge == SEL4_RPC_SEARCH_CALLER_BADGE && count > 0
+                     && count <= SEL4_RPC_KVAPP_MAX_KEYS && !seL4_MessageInfo_get_label(request);
+            for (unsigned i = 0; ok && i < count; i++) {
+                protected_rpc_message_t result = {0};
+                ok = sel4_rpc_kv_get(SEL4_RPC_OP_BTREE_GET, seL4_GetMR(i), &result) == PROTECTED_RPC_OK;
+                seL4_SetMR(i, result.words[1]);
+            }
+            seL4_MessageInfo_t reply = seL4_MessageInfo_new(ok ? 0 : 1, 0, 0, ok ? count : 0);
+            if (r + 1 == SEL4_RPC_KVAPP_REQUESTS) seL4_Reply(reply);
+            else request = seL4_ReplyRecv(endpoint, reply, &badge);
+        }
+    }
+#endif
     const protected_rpc_status_t status = protected_rpc_serve(
         (protected_rpc_endpoint_t){.opaque = endpoint}, &server_config);
 
