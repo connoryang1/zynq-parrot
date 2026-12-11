@@ -26,7 +26,8 @@ typedef struct {
 } quote_stats;
 
 /* batch=1 releases each input only after checking and formatting the prior
- * reply. batch=QUOTE_BATCH replays the identical known-ahead request stream. */
+ * reply. Offline batches of 16 or 64 replay the identical known-ahead stream
+ * when they fit the compiled QUOTE_BATCH capacity. */
 int quote_run(const prpc_client *, unsigned batch, quote_clock, quote_stats *);
 int quote_run_streams(const prpc_client *, unsigned batch, unsigned streams,
                       quote_clock, quote_stats *);

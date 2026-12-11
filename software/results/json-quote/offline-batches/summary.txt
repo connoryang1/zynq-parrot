@@ -1,0 +1,19 @@
+PASS fpga trial 0: 6 routes/profiles, 12288 verified quotes and 480 timing brackets
+PASS fpga trial 1: 6 routes/profiles, 12288 verified quotes and 480 timing brackets
+PASS fpga trial 2: 6 routes/profiles, 12288 verified quotes and 480 timing brackets
+PASS fpga trial 3: 6 routes/profiles, 12288 verified quotes and 480 timing brackets
+PASS fpga trial 4: 6 routes/profiles, 12288 verified quotes and 480 timing brackets
+PASS fpga trial 5: 6 routes/profiles, 12288 verified quotes and 480 timing brackets
+
+Batch 16, cycles per verified record. Ratios are paired by rotation.
+run direct=2705.5 IPC=3054.4 hardware=2928.4, IPC/hardware 1.043x [1.039, 1.050], hardware/direct premium 8.2% [8.1, 8.3]
+body direct=2717.4 IPC=5080.3 hardware=5016.5, IPC/hardware 1.013x [1.008, 1.020], hardware/direct premium 84.6% [84.3, 85.0]
+
+Batch 64, cycles per verified record. Ratios are paired by rotation.
+run direct=2661.4 IPC=2788.6 hardware=2750.5, IPC/hardware 1.014x [1.011, 1.018], hardware/direct premium 3.3% [3.2, 3.7]
+body direct=2673.2 IPC=4817.9 hardware=4840.2, IPC/hardware 0.996x [0.993, 0.997], hardware/direct premium 81.0% [80.7, 81.5]
+
+Lifetime speedup from batching 64 instead of 16 offline records:
+direct: 1.017x [1.014, 1.019]
+ordinary IPC: 1.055x [1.052, 1.059]
+hardware: 1.037x [1.034, 1.039]
