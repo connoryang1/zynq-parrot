@@ -4,14 +4,14 @@ from pathlib import Path
 import re
 
 
-PATHS = {"in-process", "software", "batched-ipc", "hardware", "lean-final", "checked-words"}
+PATHS = {"in-process", "software", "hardware", "lean-final", "checked-words"}
 ROW = re.compile(
     r"^SEL4_RPC_KVAPP path=(\S+) requests=64 lookups=324 failures=0 "
     r"checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=(\d+)$"
 )
 
 
-def totals(log, additional_paths=()):
+def totals(log, additional_paths=(), *, first_ipc="batched-ipc"):
     rows = {}
     for line in log.splitlines():
         if line.startswith("SEL4_RPC_KVAPP "):
@@ -21,7 +21,7 @@ def totals(log, additional_paths=()):
             name, cycles = match.groups()
             if rows.setdefault(name, int(cycles)) != int(cycles) or not int(cycles):
                 raise ValueError(f"inconsistent or zero cycle count for {name}")
-    if set(rows) != PATHS.union(additional_paths):
+    if set(rows) != PATHS.union(additional_paths, (first_ipc,)):
         raise ValueError(f"unexpected result set: {sorted(rows)}")
     if not re.search(r"CORE(?:\[0\])? PASS.*?BSG PASS", log, re.S) or re.search(
         r"Test suite failed|CORE(?:\[0\])? FAIL|BSG FAIL", log

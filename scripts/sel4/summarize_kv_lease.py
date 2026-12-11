@@ -10,16 +10,19 @@ ROW = re.compile(r"pass=(\d+) interval=(\d+) rebinds=(\d+) "
                  r"cycles=(\d+) checksum=0xc847fc939ad9c437")
 
 
-def report(path, four_key=False, copied=False):
+def report(path, four_key=False, copied=False, shared_page=False):
     log = path.read_text()
-    prefix = "SEL4_RPC_KV_BATCH_LEASE " if copied else "SEL4_RPC_KV_LEASE "
-    if four_key or copied:
-        paths = ["chunk4-ipc-a", "chunk4-ipc-b", "batched-ipc-b"]
-        if copied:
+    prefix = "SEL4_RPC_KV_BATCH_LEASE " if copied or shared_page else "SEL4_RPC_KV_LEASE "
+    if four_key or copied or shared_page:
+        first_ipc = "mailbox-ipc-a" if shared_page else "batched-ipc"
+        last_ipc = "mailbox-ipc-b" if shared_page else "batched-ipc-b"
+        paths = ["chunk4-ipc-a", "chunk4-ipc-b", last_ipc]
+        if copied or shared_page:
             paths.extend(("copied-chunk4", "ordered-copied-a", "ordered-copied-b"))
-        rows = totals(log, paths)
-        ipc = (rows["chunk4-ipc-a"] + rows["chunk4-ipc-b"]) / 2
-        baseline = "four_key_ipc_cycles"
+        rows = totals(log, paths, first_ipc=first_ipc)
+        a, b = (first_ipc, last_ipc) if shared_page else ("chunk4-ipc-a", "chunk4-ipc-b")
+        ipc = (rows[a] + rows[b]) / 2
+        baseline = "shared_page_ipc_cycles" if shared_page else "four_key_ipc_cycles"
     else:
         ipc = totals(log)["batched-ipc"]
         baseline = "batched_ipc_cycles"
@@ -47,5 +50,7 @@ if __name__ == "__main__":
                         help="compare against the mean of two four-key IPC passes")
     parser.add_argument("--copied", action="store_true",
                         help="validate the copied-message renewal sweep against four-key IPC")
+    parser.add_argument("--shared-page", action="store_true",
+                        help="validate copied-message renewals against one-round-trip IPC")
     args = parser.parse_args()
-    report(args.log, args.four_key, args.copied)
+    report(args.log, args.four_key, args.copied, args.shared_page)
