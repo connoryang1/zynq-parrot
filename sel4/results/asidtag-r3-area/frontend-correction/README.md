@@ -10,6 +10,10 @@ Before programming the board, run `python3 check-routed-timing.py /path/to/summa
 
 The [reference table](original-summary.csv) records per-path cycles and the original range across repetitions. The [analysis](summarize-replay.py) takes the catalog parser cycle table and the paced JSON latency table in that order. It uses both hardware passes per paired parser guest and compares seL4 p99 within each boot. Run it on each implementation’s validated tables separately. Its ranges describe variation on the FPGA used for the experiment.
 
+## Routed implementation
+
+The [corrected package](black_parrot_bd_1.zynq.pynqz2.tar.xz.b64) contains the bitstream, hardware handoff and address map used by the board runner. Its SHA-256 is `273647f1a822ad3fc2244932cea89b1a5c14761a097efa2bcb4521dcfc0e7630`, and the extracted bitstream SHA-256 is `4aa9b7981589060eddddd356421e6ac8d1ba84baa75167c7e75ad67ac02b657a`. The build used the [pinned source revisions](revisions.txt). All 78,404 routable nets were fully routed. Final setup and hold slack were +0.149 ns and +0.021 ns, with zero failing endpoints. The corrected design used 47,884 LUTs, 24,668 registers, 88 block RAM tiles and 11 DSPs. Relative to the original R3 build, placement used 103 more LUTs and 18 more registers. [Vivado summary](vivado.txt) · [Route status](route-status.rpt) · [Original R3 implementation](../protected-vivado.txt)
+
 ## Simulation
 
 The [carrier](https://github.com/connoryang1/zynq-parrot/commit/59cdc6eb216863a200e5b2fef5d706a2605eaf14) pins the [corrected R3 processor](https://github.com/connoryang1/black-parrot/commit/99a8c062a4e317beb511b815b536f6d00dc00cee). A fresh Verilator build with the static seL4 configuration passed the existing `mt_protected_rpc_hardware_test` guest. Both core and host emitted their pass markers. After the verdict the simulator reported a GPIO teardown assertion, which its existing run checker recognizes as a post-verdict shutdown condition. This smoke test exercises the ordinary hardware call path. It does not measure the corrected image on the FPGA.
