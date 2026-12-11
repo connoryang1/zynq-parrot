@@ -86,6 +86,9 @@ done
 python3 "$work/library/software/applications/json_quote/summarize_fpga.py" --r3-controls "$work"/control-?.log | cmp - "$control/summary.txt"
 echo 'Verified recorded binding denial, fault, budget expiry and recovery controls (6 boots).'
 
+sessions="$root/sel4/results/paper-rpc-comparison/independent-clients"
+python3 "$sessions/compare.py" "$sessions"/rotation?.log.gz | cmp - "$sessions/cycles.csv"
+echo 'Verified dependent JSON sessions using scalar and cross-session calls (6 boots).'
 buffers="$root/sel4/results/paper-rpc-comparison/log-report-buffers"
 wire="$root/sel4/results/network-packet-costs/wire-control"
 python3 "$buffers/summarize.py" "$buffers"/boot?.log.gz | cmp - "$buffers/fpga.csv"

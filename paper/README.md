@@ -12,6 +12,7 @@ Run `bash paper/verify-results.sh` from a repository checkout. The [verification
 | Bare-metal LZ4 library | Writing 3 KiB decoded output at the start of the reply saved 3.4–4.9% of complete protected-call cycles across the two fixtures | 3 |
 | Bare-metal JSON, short inputs | Hardware saved 194 cycles per parse over the software monitor (24.6%) | 6 |
 | Bare-metal JSON, 64 USGS features | Hardware saved 210 cycles per parse over the software monitor (1.0%) | 6 |
+| Independent JSON sessions | Cross-session batching saved 49.7% on ordinary IPC. Protected RPC saved 2.0% over batched IPC across complete worker lifetimes | 6 |
 | Isolated seL4 JSON parser | With lengths supplied to both transports, protected RPC saved 2.67% over ordinary IPC across the eight-report worker lifetime | 6 |
 | Isolated seL4 zlib | With 256-byte input slices, protected RPC saved 4.28% of eight-report lifetime cycles | 4 |
 | Live seL4 lwIP | All eight replies agreed byte for byte across VM and FPGA guest records, four per transport | 2 |
