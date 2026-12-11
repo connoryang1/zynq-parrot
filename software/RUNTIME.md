@@ -13,7 +13,7 @@ int transport = prpc_invoke(&library, 1, NULL, buffers, 2, &result);
    On success, result.sizes[1] gives the published output prefix. */
 ```
 
-Backend construction/lifecycle remains explicit: native uses `prpc_process_open`/`close`; a BlackParrot embedding constructs the address spaces/binding and exchanges INIT/CLOSE envelopes. Small typed wrappers can preserve familiar application function signatures. `examples/text_client.c` is a complete executable, and `examples/libraries/` wraps unmodified jsmn, LZ4, BLAKE2s and zlib in 35/20/30/50 physical source lines respectively, including includes and registration. Their pinned versions, licenses and source hashes are in `vendor/`.
+Backend construction/lifecycle remains explicit: native uses `prpc_process_open`/`close`; a BlackParrot embedding constructs the address spaces/binding and exchanges INIT/CLOSE envelopes. Small typed wrappers can preserve familiar application function signatures. `examples/text_client.c` is a complete executable, and `examples/libraries/` wraps unmodified jsmn, LZ4, BLAKE2s and zlib in 35/20/30/52 physical source lines respectively, including includes and registration. Their pinned versions, licenses and source hashes are in `vendor/`.
 
 ```sh
 make -C software -f Makefile.runtime test check-libraries

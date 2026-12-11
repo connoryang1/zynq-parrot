@@ -50,8 +50,14 @@ int main(int argc,char **argv)
             output_chunk = 32768;
         }
     }
-    void *object=dlopen(argv[2],RTLD_NOW|RTLD_LOCAL);assert(object);
-    const prpc_plugin *plugin=dlsym(object,"prpc_plugin_v1");assert(plugin);
+    void *object = NULL;
+    const prpc_plugin *plugin = NULL;
+    if (argc != 6 || selected_mode == 0) {
+        object = dlopen(argv[2], RTLD_NOW | RTLD_LOCAL);
+        assert(object);
+        plugin = dlsym(object, "prpc_plugin_v1");
+        assert(plugin);
+    }
     const char *names[]={"function-narrow","process-narrow","process-wide"};
     for(size_t i=0;i<log_fixture_count;i++)for(unsigned mode=0;mode<3;mode++){
         if (argc == 6 && mode != selected_mode) continue;
@@ -96,7 +102,7 @@ int main(int argc,char **argv)
             printf("PRPC_APP_REQUEST_REPORT index=%u %s\n",request,reports[request]);
         }
     }
-    dlclose(object);
+    if (object) dlclose(object);
     if (argc == 6) puts("PASS matched access-log reports");
     else puts("PASS complete access-log reports: direct, process narrow and process wide");
 }
