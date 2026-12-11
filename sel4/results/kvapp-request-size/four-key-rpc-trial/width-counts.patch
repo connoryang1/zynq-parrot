@@ -1,0 +1,42 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -542,6 +542,10 @@
+     return 1;
+ }
+ 
++static struct {
++    unsigned calls, accepted, disposition, status, returned;
++} kv_width[PROTECTED_RPC_MAX_WORDS + 1];
++
+ static int kvapp_checked_batch(void *ctx, unsigned count, const uint64_t *keys,
+                                uint64_t *values)
+ {
+@@ -552,8 +556,13 @@
+         protected_rpc_message_t message = {.length = n};
+         for (unsigned i = 0; i < n; i++) message.words[i] = keys[start + i];
+         protected_rpc_word_result_t call = protected_rpc_call_words(*endpoint, &message);
++        kv_width[n].calls++;
++        kv_width[n].disposition = call.disposition;
++        kv_width[n].status = call.status;
++        kv_width[n].returned = message.length;
+         if (call.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED ||
+             call.status != PROTECTED_RPC_OK || message.length != n) return 0;
++        kv_width[n].accepted++;
+         for (unsigned i = 0; i < n; i++) values[start + i] = message.words[i];
+     }
+     return 1;
+@@ -1654,7 +1663,13 @@
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         lean_binding.server_tp = batch_state;
+         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding), PROTECTED_RPC_OK);
+-        test_assert(kvapp_measure("checked-chunk4", NULL, kvapp_checked_batch, &rpc_endpoint));
++        int batch_ok = kvapp_measure("checked-chunk4", NULL, kvapp_checked_batch, &rpc_endpoint);
++        for (unsigned n = 1; n <= PROTECTED_RPC_MAX_WORDS; n++) {
++            printf("KV_WIDTH words=%u calls=%u accepted=%u last_disposition=%u last_status=%u last_returned=%u\n",
++                   n, kv_width[n].calls, kv_width[n].accepted, kv_width[n].disposition,
++                   kv_width[n].status, kv_width[n].returned);
++        }
++        test_assert(batch_ok);
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                 PROTECTED_RPC_OK);
