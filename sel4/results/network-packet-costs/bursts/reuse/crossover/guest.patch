@@ -1,0 +1,47 @@
+--- a/sel4/sel4test/sel4_rpc_network_service.h
++++ b/sel4/sel4test/sel4_rpc_network_service.h
+@@ -8,13 +8,13 @@
+ #define NETWORK_PAGE_BYTES 4096u
+ #define NETWORK_OUTPUT_OFFSET 2048u
+ #define NETWORK_OUTPUT_CAPACITY 1536u
+-#define NETWORK_PACKETS 256u
++#define NETWORK_PACKETS 960u
+ #define NETWORK_WIDTH 16u
+ #define NETWORK_STRIDE 128u
+ #define NETWORK_PAYLOAD 64u
+ #define NETWORK_PACKET_BYTES (28u + NETWORK_PAYLOAD)
+ #define NETWORK_MAX_BURST (NETWORK_OUTPUT_OFFSET / NETWORK_STRIDE)
+-#define NETWORK_CASES 3u
++#define NETWORK_CASES 4u
+ #define NETWORK_SOFTWARE_CALLS (2u * NETWORK_CASES * (NETWORK_PACKETS / NETWORK_WIDTH))
+ 
+ protected_rpc_status_t sel4_rpc_network_service(
+--- a/sel4/sel4test/sel4_rpc_network_test.c
++++ b/sel4/sel4test/sel4_rpc_network_test.c
+@@ -123,7 +123,7 @@
+     seL4_Yield();
+     const uint64_t setup_cycles = cycles() - setup_start;
+     const protected_rpc_endpoint_t rpc = {.opaque = caller_cap.capPtr};
+-    const unsigned reuse_intervals[NETWORK_CASES] = {2, 8, 16};
++    const unsigned reuse_intervals[NETWORK_CASES] = {4, 5, 6, 10};
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(SEL4_NETWORK_FIXED_ONLY)
+     const unsigned modes[] = {0, 1, 1, 0};
+ #elif defined(CONFIG_PLAT_BLACKPARROT)
+@@ -146,7 +146,7 @@
+                 .route = mode == 0 ? PROTECTED_RPC_ROUTE_SOFTWARE
+                                    : PROTECTED_RPC_ROUTE_HARDWARE,
+             };
+-            network_sample_t samples[NETWORK_PACKETS / NETWORK_WIDTH];
++            static network_sample_t samples[NETWORK_PACKETS / NETWORK_WIDTH];
+             unsigned bindings = 0;
+             const uint64_t pass_start = cycles();
+             for (unsigned sample = 0; sample < calls; sample++) {
+@@ -255,7 +255,7 @@
+     test_eq(seL4_MessageInfo_get_label(ready), PROTECTED_RPC_OK);
+     test_eq(seL4_MessageInfo_get_length(ready), 0);
+     printf("SEL4_NETWORK_COMPLETE stack=lwip-2.2.1 protocol=ipv4-udp-echo "
+-           "interface=memory payloads=64 width=16 reuse=2,8,16 operations=%" PRIu64
++           "interface=memory payloads=64 width=16 reuse=4,5,6,10 operations=%" PRIu64
+            " checksums=verified payload=verified sequence=verified "
+            "first=retained lifecycle=separate setup_cycles=%" PRIu64 "\n",
+            operations, setup_cycles);
