@@ -29,3 +29,9 @@ For each trial we compare the three processing intervals for the same input. The
 | zlib, 1 MiB reports | 25.7% | 1.166× |
 
 Dependent JSON gains the most relative to ordinary IPC, yet its protected worker still takes almost twice the processing cycles of its direct control. Batching brings both isolated JSON paths closer to the direct control. The remaining gaps include differences in the complete software paths and cache behavior. This comparison does not attribute them to particular instructions.
+
+## Does a larger IPC buffer help the log-report application?
+
+With eight reports per worker, the 1 MiB log prefix required 4,104 processing calls through narrow IPC and only 264 through wide IPC. Yet wide IPC took 8.93–8.98% more processing cycles and 8.56–8.61% more complete lifetime cycles on the four boots. Across all three sizes and four boots, wide IPC always took longer during processing. Its one lifetime win was on a 64 KiB input. The profiles change both the amount of data passed per call and the mailbox footprint. These measurements do not establish which operation accounts for the difference.
+
+The original comparison selected one software profile per input across rotations. Giving software its faster observed *complete lifetime* separately on every rotation left the 256 KiB and 1 MiB median protected savings at 3.79% and 4.42%. At 64 KiB, hardware won two rotations and lost two. The median moved from a 2.45% saving against narrow IPC to a 0.96% slowdown against that retrospective choice. The comparison uses the same eight verified reports in all modes and excludes INIT and CLOSE only from the processing call counts. [Paired observations](zlib-buffers.csv) · [Recompute from the four board records](zlib_buffers.py)
