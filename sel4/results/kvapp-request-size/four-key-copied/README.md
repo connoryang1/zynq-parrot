@@ -1,0 +1,9 @@
+# Four keys per call with the public copied-message API
+
+Both the ordinary seL4 IPC client and the protected client send at most four keys and receive one value per key. They issue 96 transfers for the same 64 timed text requests (288 lookups). Eight warmup requests bring the complete oracle to 324 lookups per pass. The client parses the text requests, formats each response and validates the stream digest. The process, tree and binding are live during the measured interval.
+
+The protected client uses the generic public API with forced hardware routing. It checks the returned path, status and reply length before using the values. Its server runs the same dedicated batch handler as the earlier unsuccessful checked-word trial. Reproduce the first guest by applying [the original batch service](../four-key-rpc-trial/guest.patch) to revision 53d7a40e3 and then [the copied-message client](../four-key-rpc-trial/copied-client.patch). The hardware is the r3 bitstream 34d3f78ceca4c0c7354b09337a9034b04dbf7cafd34d4ac5662c260ca83c8032.
+
+On the [first boot](first-boot.log), both ordinary IPC passes completed in 358,695 and 358,531 cycles. Protected RPC used 253,995 cycles, giving 1.412× against the mean of the two IPC passes. The direct, ordinary IPC and protected results agreed on the complete checksum. This guest ran the two IPC passes before the protected phase. Its NBF SHA-256 was f7ad9ea45b635ed32f76bd885eaa4275a881e6de5cd111cd257ed785f94ccc4b.
+
+The [order change](order.patch) additionally runs two protected passes between the two four-key ordinary IPC passes. Use the [checker](compare_copied.py) on each full board-runner log to validate the totals and ordering. Paired ratios compare the two adjacent passes on either side, and the combined ratio weights all timed requests equally.
