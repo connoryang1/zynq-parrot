@@ -1,0 +1,138 @@
+diff --git a/software/examples/libraries/zlib_plugin.c b/software/examples/libraries/zlib_plugin.c
+index aad3fd9ab..6a197bb54 100644
+--- a/software/examples/libraries/zlib_plugin.c
++++ b/software/examples/libraries/zlib_plugin.c
+@@ -27,17 +27,19 @@ static int invoke(prpc_context *ctx, uint32_t method, const uint64_t words[4],
+ {
+     (void)words;
+     z_stream *stream = ctx->state;
++    const unsigned input = method == 2;
++    const unsigned output = 1 - input;
+     int rc;
+     if (method == 0 && !count) rc = inflateReset(stream);
+-    else if (method == 1 && count == 2 && buffers[0].flags == PRPC_IN &&
+-             buffers[1].flags == PRPC_OUT && buffers[0].size <= UINT_MAX &&
+-             buffers[1].size <= UINT_MAX) {
+-        stream->next_in = buffers[0].data; stream->avail_in = (uInt)buffers[0].size;
+-        stream->next_out = buffers[1].data; stream->avail_out = (uInt)buffers[1].size;
++    else if ((method == 1 || method == 2) && count == 2 && buffers[input].flags == PRPC_IN &&
++             buffers[output].flags == PRPC_OUT && buffers[input].size <= UINT_MAX &&
++             buffers[output].size <= UINT_MAX) {
++        stream->next_in = buffers[input].data; stream->avail_in = (uInt)buffers[input].size;
++        stream->next_out = buffers[output].data; stream->avail_out = (uInt)buffers[output].size;
+         rc = inflate(stream, Z_NO_FLUSH);
+-        result[1] = buffers[0].size - stream->avail_in;
+-        result[2] = buffers[1].size - stream->avail_out;
+-        buffers[1].size = (size_t)result[2];
++        result[1] = buffers[input].size - stream->avail_in;
++        result[2] = buffers[output].size - stream->avail_out;
++        buffers[output].size = (size_t)result[2];
+         /* Packet views expire on return; do not retain their pointers. */
+         stream->next_in = NULL; stream->next_out = NULL;
+         stream->avail_in = stream->avail_out = 0;
+diff --git a/software/tests/library_workloads.c b/software/tests/library_workloads.c
+index dbb07124d..d6289597f 100644
+--- a/software/tests/library_workloads.c
++++ b/software/tests/library_workloads.c
+@@ -1,6 +1,8 @@
+ #include "library_workloads.h"
+ #include <string.h>
+ 
++unsigned zlib_output_first;
++
+ static int checked(const prpc_client *client, uint32_t method, const prpc_buffer *b,
+                     size_t count, prpc_result *r)
+ {
+@@ -39,20 +41,22 @@ int prpc_library_operation(const prpc_client *client, const prpc_fixture *f,
+         return checked(client, 2, b, 1, r);
+     }
+     if (f->operation != OP_INFLATE_STREAM) return PRPC_INVALID;
+-    b[0] = prpc_input(f->input, split);
+-    b[1] = prpc_output(output, f->output_size + 32);
+-    rc = checked(client, 1, b, 2, r);
++    const unsigned input = zlib_output_first;
++    const unsigned out = 1 - input;
++    b[input] = prpc_input(f->input, split);
++    b[out] = prpc_output(output, f->output_size + 32);
++    rc = checked(client, 1 + input, b, 2, r);
+     if (rc || (int64_t)r->words[0] != 0 || r->words[1] != split ||
+-        r->sizes[1] > f->output_size) return rc ? rc : PRPC_PROTOCOL;
+-    const size_t produced = r->sizes[1];
+-    b[0] = prpc_input(f->input + split, f->input_size - split);
+-    b[1] = prpc_output(output + produced, f->output_size + 32 - produced);
+-    rc = checked(client, 1, b, 2, r);
++        r->sizes[out] > f->output_size) return rc ? rc : PRPC_PROTOCOL;
++    const size_t produced = r->sizes[out];
++    b[input] = prpc_input(f->input + split, f->input_size - split);
++    b[out] = prpc_output(output + produced, f->output_size + 32 - produced);
++    rc = checked(client, 1 + input, b, 2, r);
+     if (rc || (int64_t)r->words[0] != 1 || r->words[1] != f->input_size - split ||
+-        r->sizes[1] > f->output_size - produced) return rc ? rc : PRPC_PROTOCOL;
++        r->sizes[out] > f->output_size - produced) return rc ? rc : PRPC_PROTOCOL;
+     /* Canonical transaction result: total produced bytes, while words retain
+      * library status, last-call consumption and private allocator high-water. */
+-    r->sizes[1] += produced;
++    r->sizes[1] = r->sizes[out] + produced;
+     return 0;
+ }
+ int prpc_library_verify(const prpc_fixture *f, const unsigned char output[4096],
+diff --git a/testing/build_library_board_images.py b/testing/build_library_board_images.py
+index c1a63b7b6..53d92e5c7 100644
+--- a/testing/build_library_board_images.py
++++ b/testing/build_library_board_images.py
+@@ -50,7 +50,7 @@ def package(name,elf):
+ control=out/'rpc_control.riscv'
+ run(common+['-DPRPC_OPERATION_CONTROL','-o',control,crt_object,root/'testing/mt_protected_rpc_hardware_test.c'])
+ package('prpc-eval-control',control)
+-for library in ('json','lz4','blake2','zlib'):
++for library in ('zlib',):
+     directory=root/'testing/.prpc-libraries'/library
+     run(['make','-C','testing',str(directory/'images.S'),'PRPC_LIBRARY='+library,'ZP_INSTALL_DIR='+str(args.install)])
+     elf=out/(library+'.riscv')
+@@ -69,7 +69,7 @@ for library in ('json','lz4','blake2','zlib'):
+         kind,flags,fileoff,vaddr,paddr,filesz,memsz,align=struct.unpack_from('<IIQQQQQQ',data,phoff+index*phentsize)
+         if kind==1 and vaddr<=address< vaddr+filesz: offset=fileoff+address-vaddr;break
+     assert offset is not None
+-    config=args.samples | (1<<8) | (63<<16)
++    config=args.samples | (1<<8) | (15<<16)
+     struct.pack_into('<Q',data,offset,config);patched.write_bytes(data)
+     package('prpc-eval-'+library,patched)
+ manifest={'boot_mode':'machine (BP_FPGA_PROGRAM; no NBF debug pulse)',
+diff --git a/testing/prpc_target_libraries.c b/testing/prpc_target_libraries.c
+index 3ea4eb07d..30f7d8505 100644
+--- a/testing/prpc_target_libraries.c
++++ b/testing/prpc_target_libraries.c
+@@ -56,20 +56,11 @@ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_ent
+             prpc_benchmark_row *row = &report->rows[report->count++];
+             row->fixture = index; row->mode = mode; row->calls = prpc_library_call_count(fixture);
+             row->samples = samples; row->input = fixture->input_size; row->output = fixture->output_size;
+-            prpc_direct direct;
+-            prpc_client client;
+-            if (mode < 2) {
+-                begin = cycle();
+-                CHECK(!prpc_direct_initialize(&direct, &prpc_plugin_v1, mode == 0,
+-                    persistent, sizeof(persistent), scratch, sizeof(scratch)));
+-                row->init = cycle() - begin;
+-                client = prpc_direct_client(&direct);
+-            } else {
+-                binding.flags = mode == 2 || mode == 4 ? PRPC_BP_STAGED : 0;
+-                if (mode >= 4) binding.flags |= PRPC_BP_PACKED;
+-                client = prpc_blackparrot_client(&binding);
+-                row->init = hardware_init;
+-            }
++            extern unsigned zlib_output_first;
++            zlib_output_first = mode == 1 || mode == 2;
++            binding.flags = 0;
++            prpc_client client = prpc_blackparrot_client(&binding);
++            row->init = hardware_init;
+             uint64_t sorted[PRPC_BENCH_SAMPLES];
+             prpc_result result;
+             for (unsigned sample = 0; sample <= samples; sample++) {
+@@ -85,7 +76,6 @@ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_ent
+             row->min = sorted[0]; row->median = sorted[samples/2];
+             row->p95 = sorted[(samples*95+99)/100-1]; row->max = sorted[samples-1];
+             row->arena = fixture->library == LIB_ZLIB ? result.words[3] : 0;
+-            if (mode < 2) prpc_direct_close(&direct);
+         }
+     }
+     prpc_packet close = {.abi = PRPC_WIRE_ABI, .kind = PRPC_CLOSE};

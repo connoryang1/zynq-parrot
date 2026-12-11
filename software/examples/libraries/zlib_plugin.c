@@ -27,17 +27,19 @@ static int invoke(prpc_context *ctx, uint32_t method, const uint64_t words[4],
 {
     (void)words;
     z_stream *stream = ctx->state;
+    const unsigned input = method == 2;
+    const unsigned output = 1 - input;
     int rc;
     if (method == 0 && !count) rc = inflateReset(stream);
-    else if (method == 1 && count == 2 && buffers[0].flags == PRPC_IN &&
-             buffers[1].flags == PRPC_OUT && buffers[0].size <= UINT_MAX &&
-             buffers[1].size <= UINT_MAX) {
-        stream->next_in = buffers[0].data; stream->avail_in = (uInt)buffers[0].size;
-        stream->next_out = buffers[1].data; stream->avail_out = (uInt)buffers[1].size;
+    else if ((method == 1 || method == 2) && count == 2 && buffers[input].flags == PRPC_IN &&
+             buffers[output].flags == PRPC_OUT && buffers[input].size <= UINT_MAX &&
+             buffers[output].size <= UINT_MAX) {
+        stream->next_in = buffers[input].data; stream->avail_in = (uInt)buffers[input].size;
+        stream->next_out = buffers[output].data; stream->avail_out = (uInt)buffers[output].size;
         rc = inflate(stream, Z_NO_FLUSH);
-        result[1] = buffers[0].size - stream->avail_in;
-        result[2] = buffers[1].size - stream->avail_out;
-        buffers[1].size = (size_t)result[2];
+        result[1] = buffers[input].size - stream->avail_in;
+        result[2] = buffers[output].size - stream->avail_out;
+        buffers[output].size = (size_t)result[2];
         /* Packet views expire on return; do not retain their pointers. */
         stream->next_in = NULL; stream->next_out = NULL;
         stream->avail_in = stream->avail_out = 0;

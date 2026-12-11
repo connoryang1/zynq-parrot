@@ -25,6 +25,8 @@ The client prints `HELLO LIBRARY`. Supply absolute worker/plugin paths. The nati
 
 The LZ4 example offers two compatible call forms. Existing callers use method 1 with input then output. Callers can use method 2 with output then input and read the output length from sizes[0]. The latter avoids moving the decoded block within the reply packet. It saved 3.41–4.89% of complete protected-call cycles for the two 3 KiB inputs. [FPGA comparison](results/alignment/runtime-premium/lz4-layout/README.md)
 
+The zlib adapter also accepts method 2 with output then input. Method 0 resets the stream and method 1 accepts input then output. Both inflate methods report consumed and produced bytes in words[1] and words[2], and the output size follows its buffer position. With one reset and two input chunks per transaction, output-first saved 1.26–2.55% across six FPGA cases. [Streaming zlib results](results/alignment/runtime-premium/zlib-layout/README.md)
+
 ## Supported semantics
 
 | Capability | Contract |
