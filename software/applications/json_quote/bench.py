@@ -10,7 +10,9 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("build", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("--batch-size", type=int, choices=(16, 64), default=16)
+parser.add_argument("--streams", type=int, choices=(1, 2, 32), default=1)
 args = parser.parse_args()
+records = 64 * args.streams
 args.output.mkdir(parents=True, exist_ok=True)
 build = args.build.resolve()
 
@@ -42,9 +44,9 @@ with (args.output / "native.csv").open("x") as trials, (args.output / "intervals
                 build / "quote-plugin.so", path, str(batch)], text=True).splitlines()
             summary, samples = (line.split(",") for line in lines)
             observed = [int(n) for n in summary[1:7]]
-            assert summary[0] == path and observed == [batch, 64, 64//batch, size, 512, digest]
+            assert summary[0] == path and observed == [batch, records, records//batch, size * args.streams, 512 * args.streams, digest]
             durations = list(map(int, samples))
-            assert len(durations) == 64//batch and min(durations) > 0
+            assert len(durations) == records//batch and min(durations) > 0
             setup, elapsed, cleanup, lifetime = map(int, summary[7:])
             assert lifetime >= setup + elapsed + cleanup and elapsed >= sum(durations)
             totals.writerow([trial, position, *summary])

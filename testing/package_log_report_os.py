@@ -73,6 +73,8 @@ manifest={'source_checkpoint':subprocess.check_output(['git','rev-parse','HEAD']
     'profiles':{'direct':{'input':1024,'output':2048},'ipc-narrow':{'input':1024,'output':2048},
                 'hardware':{'input':1024,'output':2048},'ipc-wide':{'input':8192,'output':32768}}}
 if args.json_quote:
+    profile_path = args.build / 'quote-profile.json'
+    profile = json.loads(profile_path.read_text()) if profile_path.exists() else {}
     identity=args.carrier/'source.json'
     if identity.exists():
         manifest['carrier_checkpoint']=json.loads(identity.read_text())['carrier_checkpoint']
@@ -83,7 +85,8 @@ if args.json_quote:
         assert b'JSON_QUOTE_KERNEL_FAULT cause=' in kernel.read_bytes()
         assert b'JSON_QUOTE_CONTROL kind=' in client.read_bytes()
         names=subprocess.check_output([str(prefix)+'nm',str(client)],text=True)
-        assert ' protected_rpc_call_words' in names
+        symbol = 'protected_rpc_call' if profile.get('public_api_r3') else 'protected_rpc_call_words'
+        assert any(line.endswith(' ' + symbol) for line in names.splitlines())
         config=(args.build/'kernel/gen_config/kernel/gen_config.h').read_text().splitlines()
         flags=dict(line.split()[1:3] for line in config if line.startswith('#define CONFIG_') and len(line.split())>=3)
         for key,value in [('CONFIG_BLACKPARROT_RPC_RETARGET','1'),('CONFIG_BLACKPARROT_ASID_REUSE','1'),
@@ -99,7 +102,7 @@ if args.json_quote:
              'checks':'bad binding denied, hardware fault, revoked retry, successful fresh binding and full quote replies',
              'required_rtl':'e232bc1cf5 (top 20403e75d) or separately qualified compatible implementation'}
     manifest.update(timing='service setup through cleanup; sequential input-to-verified-reply intervals and full offline block intervals retained',
-                    cases=6,trials=6,requests_per_sequence=[64],
+                    cases=6,trials=6,requests_per_sequence=[64 * profile.get('streams', 1)], public_api_r3=profile.get('public_api_r3', False),
                     profiles=['direct','ordinary seL4 IPC','protected hardware'],batch_sizes=[1,16])
 (out/'images.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print(f'PACKAGED {rotations} same-code images; only trial-order initialized data differs')

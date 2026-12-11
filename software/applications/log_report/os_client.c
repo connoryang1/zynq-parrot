@@ -217,12 +217,13 @@ static int application(env_t env,unsigned fixture,unsigned mode,unsigned request
     uint64_t call_count=2; /* INIT and CLOSE surround the entire sequence. */
 #ifdef PRPC_JSON_QUOTE
     unsigned batch = requests;
-    test_eq(quote_run(&client, batch, cycles, &quotes), PRPC_OK);
-    test_eq(quotes.requests, QUOTE_RECORDS);
-    test_eq(quotes.calls, QUOTE_RECORDS / batch);
+    const unsigned streams = fixture < 6 ? QUOTE_STREAMS : 1;
+    test_eq(quote_run_streams(&client, batch, streams, cycles, &quotes), PRPC_OK);
+    test_eq(quotes.requests, streams * QUOTE_RECORDS);
+    test_eq(quotes.calls, streams * QUOTE_RECORDS / batch);
     test_eq(quotes.digest, UINT64_C(14352273844991147341));
-    test_eq(quotes.input_bytes, UINT64_C(384));
-    test_eq(quotes.output_bytes, UINT64_C(512));
+    test_eq(quotes.input_bytes, streams * UINT64_C(384));
+    test_eq(quotes.output_bytes, streams * UINT64_C(512));
     call_count += quotes.calls;
 #if defined(CONFIG_PLAT_BLACKPARROT) && defined(PRPC_JSON_R3)
     if (control_test) {

@@ -10,6 +10,8 @@ parser.add_argument("--checkout", required=True, type=Path)
 parser.add_argument("--build", required=True, type=Path)
 parser.add_argument("--carrier", required=True, type=Path)
 parser.add_argument("--platform", choices=("blackparrot", "qemu-riscv-virt"), default="blackparrot")
+parser.add_argument("--streams", type=int, choices=(1, 2, 32), default=1)
+parser.add_argument("--public-api-r3", action="store_true")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 apps = root / "software/applications"
@@ -45,6 +47,23 @@ for dest, source in (("sel4_rpc_adapter_test.c", "os_client.c"), ("sel4_rpc_serv
     assert path.is_symlink(), f"Expected private materialized carrier symlink: {path}"
     path.unlink()
     path.symlink_to(apps / "log_report" / source)
+if args.public_api_r3:
+    if not checked:
+        parser.error("--public-api-r3 requires the r3 checked carrier")
+    evidence = root / "software/results/json-quote/public-api-r3"
+    for dest in ("sel4_rpc_adapter_test.c", "sel4_rpc_server.c"):
+        path = test / "src/tests" / dest
+        contents = path.read_bytes()
+        path.unlink()
+        path.write_bytes(contents)
+        subprocess.run(["patch", "-p1", "-i", evidence / (dest + ".patch")],
+                       cwd=path.parent, check=True)
+    for src in ("src/protected_rpc_hardware_blackparrot.c",
+                "src/protected_rpc_blackparrot_server.c", "internal/protected_rpc_blackparrot.h"):
+        path = test / "src/tests" / Path(src).name
+        path.unlink()
+        path.write_bytes(subprocess.check_output(
+            ["git", "show", "9f95d0d31:sel4/" + src], cwd=root))
 cmake = test / "CMakeLists.txt"
 s = cmake.read_text()
 marker = "# JSON quote benchmark"
@@ -60,7 +79,7 @@ if marker not in s:
             sources.append(apps / "json_quote/quote.c")
         s += f"target_sources({name} PRIVATE " + " ".join(f'"{p}"' for p in sources) + ")\n"
         s += f'target_include_directories({name} PRIVATE "{root}/software/include" "{apps}/json_quote")\n'
-        s += f"target_compile_definitions({name} PRIVATE PRPC_JSON_QUOTE=1 PRPC_BP_TEST=1 PRPC_DATA_SIZE=2048)\n"
+        s += f"target_compile_definitions({name} PRIVATE PRPC_JSON_QUOTE=1 PRPC_BP_TEST=1 PRPC_DATA_SIZE=2048 QUOTE_STREAMS={args.streams})\n"
         if checked:
             s += f"target_compile_definitions({name} PRIVATE PRPC_CHECKED_WORDS=1)\n"
         if r3:
@@ -87,3 +106,5 @@ if args.platform == "blackparrot":
                         "-DKernelBlackParrotUpLocalFence=ON", "-DKernelBlackParrotAsidReuse=ON"])
     command.append("-DKernelBlackParrotTestFinish=ON")
 subprocess.run(command, cwd=args.build, check=True)
+(args.build / "quote-profile.json").write_text(json.dumps({
+    "streams": args.streams, "public_api_r3": args.public_api_r3}) + "\n")

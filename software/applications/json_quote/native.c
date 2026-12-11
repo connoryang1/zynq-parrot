@@ -49,7 +49,7 @@ int main(int argc, char **argv)
     } else return 2;
     uint64_t opened = now();
     quote_stats stats;
-    assert(!quote_run(&client, batch, now, &stats));
+    assert(!quote_run_streams(&client, batch, QUOTE_STREAMS, now, &stats));
     uint64_t processed = now();
     if (process) assert(!prpc_process_close(process));
     else {

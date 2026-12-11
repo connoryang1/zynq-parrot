@@ -8,7 +8,9 @@ parser.add_argument("log", type=Path)
 parser.add_argument("--platform", choices=("qemu", "fpga"), required=True)
 parser.add_argument("--r3-controls", action="store_true")
 parser.add_argument("--trial", type=int, required=True)
+parser.add_argument("--streams", type=int, choices=(1, 2, 32), default=1)
 args = parser.parse_args()
+record_count = 64 * args.streams
 text = args.log.read_text(errors="replace").replace("\r", "")
 # In foreground mode the serialized board runner prints the full transcript,
 # its exit status, then a tail of the same transcript. Count only the first.
@@ -38,11 +40,11 @@ assert all(0 <= r["pos"] < len(order) for r in intervals)
 for pos, row in enumerate(summaries):
     condition = (order[pos] + args.trial) % len(order)
     mode, batch = condition // 2, (16 if condition % 2 else 1)
-    calls = 64 // batch
-    assert (row["mode"], row["batch"], row["requests"], row["calls"]) == (mode, batch, 64, calls)
+    calls = record_count // batch
+    assert (row["mode"], row["batch"], row["requests"], row["calls"]) == (mode, batch, record_count, calls)
     assert row["software"] == (calls + 2 if mode == 1 else 0)
     assert row["hardware"] == (calls + 2 if mode == 2 else 0)
-    assert (row["in"], row["out"], row["digest"]) == (384, 512, 14352273844991147341)
+    assert (row["in"], row["out"], row["digest"]) == (384 * args.streams, 512 * args.streams, 14352273844991147341)
     samples = [r for r in intervals if r["pos"] == pos]
     assert [r["call"] for r in samples] == list(range(calls))
     assert all(r["cycles"] > 0 for r in samples)
@@ -60,4 +62,4 @@ if args.r3_controls:
                               retry="revoked", recovered="14352273844991147341", quotes="64",
                               software="0", hardware="130")
 print(f"PASS {args.platform} trial {args.trial}: {len(order)} routes/profiles, "
-      f"{64 * len(order)} verified quotes and {len(intervals)} timing brackets")
+      f"{record_count * len(order)} verified quotes and {len(intervals)} timing brackets")

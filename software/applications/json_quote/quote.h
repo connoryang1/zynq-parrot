@@ -3,6 +3,12 @@
 #include "prpc.h"
 
 #define QUOTE_RECORDS 64u
+#ifndef QUOTE_STREAMS
+#define QUOTE_STREAMS 1u
+#endif
+#if QUOTE_STREAMS != 1 && QUOTE_STREAMS != 2 && QUOTE_STREAMS != 32
+#error Unsupported worker lifetime
+#endif
 #ifndef QUOTE_BATCH
 #define QUOTE_BATCH 16u
 #endif
@@ -16,10 +22,12 @@ typedef struct { uint32_t sku, quantity; } quote_item;
 typedef uint64_t (*quote_clock)(void);
 typedef struct {
     uint64_t calls, requests, input_bytes, output_bytes, digest, elapsed;
-    uint64_t call_intervals[QUOTE_RECORDS];
+    uint64_t call_intervals[QUOTE_RECORDS * QUOTE_STREAMS];
 } quote_stats;
 
 /* batch=1 releases each input only after checking and formatting the prior
  * reply. batch=QUOTE_BATCH replays the identical known-ahead request stream. */
 int quote_run(const prpc_client *, unsigned batch, quote_clock, quote_stats *);
+int quote_run_streams(const prpc_client *, unsigned batch, unsigned streams,
+                      quote_clock, quote_stats *);
 #endif
