@@ -17,3 +17,5 @@ Each pass timed 64 text requests, 288 lookups and 64 round trips after eight war
 Apply [the guest patch](matched-page.patch) after the [shared-page software control](../README.md). Run the parent directory's compare.py with --matched-page and the three page logs to reproduce the [paired cycles](comparison.csv). [Board and image hashes](board.log) · [Boot 1](page1.log) · [Boot 2](page2.log) · [Boot 3](page3.log)
 
 A [binding-renewal sweep](renewal/README.md) repeats this comparison while charging for periodically reinstalling the same worker binding.
+
+A [six-boot comparison](budget/README.md) repeated the same workload with the hardware execution budget enabled and disabled.
