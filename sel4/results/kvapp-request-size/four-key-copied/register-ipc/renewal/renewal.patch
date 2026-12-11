@@ -1,0 +1,37 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -579,10 +579,7 @@
+         }
+         lease->rebinds++;
+     }
+-    for (unsigned i = 0; i < count; i++) {
+-        if (!kvapp_checked(&lease->endpoint, keys[i], &values[i])) return 0;
+-    }
+-    return 1;
++    return kvapp_copied_batch(&lease->endpoint, count, keys, values);
+ }
+ 
+ static int kvapp_lease_sweep(protected_rpc_endpoint_t endpoint,
+@@ -600,7 +597,7 @@
+             if (result.failures || result.checksum != kvapp_direct_checksum ||
+                 result.lookups != SEL4_RPC_KVAPP_LOOKUPS || lease.request != SEL4_RPC_KVAPP_REQUESTS ||
+                 lease.rebinds != expected) return 0;
+-            printf("SEL4_RPC_KV_LEASE pass=%u interval=%u rebinds=%u cycles=%" PRIu64
++            printf("SEL4_RPC_KV_BATCH_LEASE pass=%u interval=%u rebinds=%u cycles=%" PRIu64
+                    " checksum=0x%" PRIx64 "\n", pass, interval, lease.rebinds,
+                    result.total_cycles, result.checksum);
+         }
+@@ -1675,12 +1672,12 @@
+             protected_rpc_endpoint_t kvapp_endpoint = rpc_endpoint;
+             test_assert(kvapp_measure("checked-words", kvapp_checked, NULL,
+                                       &kvapp_endpoint));
+-            test_assert(kvapp_lease_sweep(kvapp_endpoint, &lean_binding));
+         }
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         lean_binding.server_tp = batch_state;
+         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding), PROTECTED_RPC_OK);
+         test_assert(kvapp_measure("copied-chunk4", NULL, kvapp_copied_batch, &rpc_endpoint));
++        test_assert(kvapp_lease_sweep(rpc_endpoint, &lean_binding));
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                 PROTECTED_RPC_OK);
