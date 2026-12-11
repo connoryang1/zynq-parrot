@@ -61,6 +61,14 @@ small function call and far below conventional local IPC. General scheduling,
 multiple clients, nested calls, interruption, and capability delegation are
 follow-on work rather than prerequisites for that measurement.
 
+### Position relative to hardware IPC
+
+XPC already checks call authority in hardware, switches page tables, and returns through protected linkage state. Its Rocket prototype implements calls on an FPGA and its library manages general-purpose registers. Its extended paper also discusses a timeout for nonreturning callees. SkyBridge evaluated microkernel IPC acceleration on seL4 with a multi-tier SQLite workload. Both establish substantial prior art for the broad claim of faster kernel-bypassing process calls. [XPC, sections 3–4](https://ipads.se.sjtu.edu.cn/_media/publications/xpc-isca19.pdf) · [Extended XPC, section on fault isolation](https://ipads.sjtu.edu.cn/_media/publications/2022_-_a_-_tocs_-_xpc.pdf) · [SkyBridge](https://ipads.sjtu.edu.cn/_media/publications/skybridge-eurosys19.pdf)
+
+Our narrower architectural question is what an existing bank of resident thread registers buys when the kernel lends it to an isolated service. The routed protected implementation adds 2,378 LUTs and 2,641 registers over the core that already has context banks, at the same BRAM count. On this platform the checked B+tree client achieved 1.190–1.195× over whole-request batched seL4 IPC, and the JSON client saved 15.7% of lifetime cycles for 2,048 sequential records. Those experiments measure the combined hardware and runtime. [Paired area reports](sel4/results/asidtag-r3-area/paired-area.json) · [B+tree results](sel4/results/kvapp-batched-r3/README.md) · [JSON results](https://github.com/connoryang1/zynq-parrot/tree/c1bc510c0/software/results/json-quote/worker-lifetimes)
+
+A mechanism comparison should hold the processor, address spaces, handler, message, register confidentiality, and return semantics fixed while varying how caller and service register state is preserved. Measure a warm prepared service and the cost of replacing it. The existing service-count simulation establishes sensitivity to placement for raw handoffs. Protected end-to-end measurements under service replacement and a matched comparison with software-managed register preservation remain open. Until then, attribute the application speedups to the complete protected RPC implementation.
+
 ## Linux scheduling decomposition and hardware groups
 
 The October 3 physical measurements separate three costs that must not be
