@@ -13,7 +13,11 @@ from capture import read_arrivals
 
 def batches(times, costs):
     """Yield absolute nanosecond dispatch, completion and arrival times."""
-    arrivals = sorted(t * 1000 for t in times)
+    yield from batches_ns(sorted(t * 1000 for t in times), costs)
+
+
+def batches_ns(arrivals, costs):
+    """Dispatch a sorted nanosecond schedule against service times in nanoseconds."""
     widths = sorted(costs, reverse=True)
     first = 0
     free = 0

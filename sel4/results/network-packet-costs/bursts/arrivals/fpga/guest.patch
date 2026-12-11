@@ -1,0 +1,109 @@
+--- a/sel4/sel4test/sel4_rpc_network_test.c
++++ b/sel4/sel4test/sel4_rpc_network_test.c
+@@ -12,6 +12,7 @@
+ #include "protected_rpc_blackparrot.h"
+ #endif
+ #include "sel4_rpc_network_service.h"
++#include "udp_paced_schedule.h"
+ #include "workload.h"
+ #include "../helpers.h"
+ 
+@@ -123,7 +124,7 @@
+     seL4_Yield();
+     const uint64_t setup_cycles = cycles() - setup_start;
+     const protected_rpc_endpoint_t rpc = {.opaque = caller_cap.capPtr};
+-    const unsigned widths[NETWORK_CASES] = {1, 4, 16};
++    static struct { unsigned width; uint64_t start, end; } trace[256];
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(SEL4_NETWORK_FIXED_ONLY)
+     const unsigned modes[] = {0, 1, 1, 0};
+ #elif defined(CONFIG_PLAT_BLACKPARROT)
+@@ -136,8 +137,6 @@
+     unsigned output_ip_id = 0;
+     int have_ip_id = 0;
+     for (unsigned size_case = 0; size_case < NETWORK_CASES; size_case++) {
+-        const unsigned width = widths[size_case];
+-        const unsigned calls = NETWORK_PACKETS / width;
+         for (unsigned slot = 0; slot < sizeof(modes) / sizeof(modes[0]); slot++) {
+             const unsigned mode = modes[slot];
+             uint64_t bind_cycles = 0, unbind_cycles = 0;
+@@ -160,9 +159,15 @@
+                 .route = mode == 0 ? PROTECTED_RPC_ROUTE_SOFTWARE
+                                    : PROTECTED_RPC_ROUTE_HARDWARE,
+             };
+-            network_sample_t samples[NETWORK_PACKETS];
+-            for (unsigned sample = 0; sample < calls; sample++) {
+-                const uint64_t begin = cycles();
++            unsigned first = 0, calls = 0;
++            const uint32_t *due = due_cycles[size_case];
++            const uint64_t epoch = cycles();
++            while (first < 256) {
++                uint64_t now;
++                do { now = cycles() - epoch; } while (now < due[first]);
++                unsigned width = 1;
++                if (first + 16 <= 256 && due[first + 15] <= now) width = 16;
++                else if (first + 4 <= 256 && due[first + 3] <= now) width = 4;
+                 int built = 1;
+                 unsigned char *packets = page;
+                 for (unsigned i = 0; i < width; i++) {
+@@ -215,13 +220,11 @@
+                     goto cleanup;
+                 }
+                 operations += width;
+-                samples[sample] = (network_sample_t) {
+-                    .total = end - begin, .build = call_start - begin,
+-                    .pre = result.reply.words[2] - call_start,
+-                    .stack = result.reply.words[3] - result.reply.words[2],
+-                    .post = call_end - result.reply.words[3],
+-                    .verify = end - call_end,
+-                };
++                trace[calls].width = width;
++                trace[calls].start = now;
++                trace[calls].end = end - epoch;
++                calls++;
++                first += width;
+             }
+ #ifdef CONFIG_PLAT_BLACKPARROT
+             if (mode != 0) {
+@@ -233,24 +236,17 @@
+                 if (status != PROTECTED_RPC_OK) goto cleanup;
+             }
+ #endif
+-            printf("SEL4_NETWORK_BURST payload=64 width=%u slot=%u mode=%s calls=%u "
+-                   "bind_cycles=%" PRIu64 " unbind_cycles=%" PRIu64 " samples=",
+-                   width, slot, names[mode], calls,
+-                   bind_cycles, unbind_cycles);
+-            for (unsigned sample = 0; sample < calls; sample++) {
+-                network_sample_t *s = &samples[sample];
+-                printf("%s%" PRIu64 ":%" PRIu64 ":%" PRIu64 ":%" PRIu64
+-                       ":%" PRIu64 ":%" PRIu64, sample ? "," : "",
+-                       s->total, s->build, s->pre, s->stack, s->post, s->verify);
+-            }
++            printf("PACED case=%u slot=%u mode=%s calls=%u bind=%" PRIu64 " unbind=%" PRIu64 " samples=",
++                   size_case, slot, names[mode], calls, bind_cycles, unbind_cycles);
++            for (unsigned i = 0; i < calls; i++)
++                printf("%s%u:%" PRIu64 ":%" PRIu64, i ? "," : "",
++                       trace[i].width, trace[i].start, trace[i].end);
+             printf("\n");
+         }
+     }
+-    ready = seL4_Recv(control.cptr, NULL);
+-    test_eq(seL4_MessageInfo_get_label(ready), PROTECTED_RPC_OK);
+-    test_eq(seL4_MessageInfo_get_length(ready), 0);
++    test_eq(operations, 3072);
+     printf("SEL4_NETWORK_COMPLETE stack=lwip-2.2.1 protocol=ipv4-udp-echo "
+-           "interface=memory payloads=64 widths=1,4,16 operations=%" PRIu64
++           "interface=memory payloads=64 paced=1,4,16 operations=%" PRIu64
+            " checksums=verified payload=verified sequence=verified "
+            "first=retained lifecycle=separate setup_cycles=%" PRIu64 "\n",
+            operations, setup_cycles);
+--- a/sel4/sel4test/sel4_rpc_network_service.h
++++ b/sel4/sel4test/sel4_rpc_network_service.h
+@@ -14,7 +14,7 @@
+ #define NETWORK_PACKET_BYTES (28u + NETWORK_PAYLOAD)
+ #define NETWORK_MAX_BURST (NETWORK_OUTPUT_OFFSET / NETWORK_STRIDE)
+ #define NETWORK_CASES 3u
+-#define NETWORK_SOFTWARE_CALLS (2u * (NETWORK_PACKETS + NETWORK_PACKETS / 4u + NETWORK_PACKETS / 16u))
++#define NETWORK_SOFTWARE_CALLS (2u * NETWORK_CASES * 256u + 1u)
+ 
+ protected_rpc_status_t sel4_rpc_network_service(
+     const protected_rpc_call_context_t *context,
