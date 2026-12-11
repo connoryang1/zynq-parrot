@@ -6,6 +6,8 @@ First run an ordinary checked hardware call on the corrected full-core model. Fo
 
 To cover the library embedding without seL4, also repeat the [USGS catalog parser](../../matched-monitor/parser/catalog/README.md) in the same board reservation. Check the two parser image hashes against the original board record and run three paired-local/hardware and three software-monitor guests in the original alternating order. Report cycles per verified parse on each path and the difference between hardware and the monitor. This control uses the same input records, service instructions, guest binaries and timing calculation as the R3 catalog measurement.
 
+Before programming the board, run `python3 check-routed-timing.py /path/to/summary.txt` on the final Vivado build summary. It checks that setup and hold both have measured endpoints, zero failing endpoints and nonnegative worst slack.
+
 The [reference table](original-summary.csv) records per-path cycles and the original range across repetitions. The [analysis](summarize-replay.py) takes the catalog parser cycle table and the paced JSON latency table in that order. It uses both hardware passes per paired parser guest and compares seL4 p99 within each boot. Run it on each implementation’s validated tables separately. Its ranges describe variation on the FPGA used for the experiment.
 
 ## Simulation
