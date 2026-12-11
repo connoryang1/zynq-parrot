@@ -8,6 +8,7 @@ import sys
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("logs", type=Path, nargs=6)
+parser.add_argument("--reports", type=int, choices=(1, 8), default=1)
 args = parser.parse_args()
 cycles = {}
 writer = csv.writer(sys.stdout, lineterminator="\n")
@@ -27,8 +28,9 @@ for trial, path in enumerate(args.logs):
         r = {k:int(v) for k,v in row.items()}
         mode, index = divmod((trial + offset) % 6, 2)
         batch = 1 + index
-        calls = 64 // batch
-        if ((r["mode"], r["batch"], r["pos"], r["records"], r["calls"]) != (mode,batch,pos,64,calls)
+        records = 64 * args.reports
+        calls = records // batch
+        if ((r["mode"], r["batch"], r["pos"], r["records"], r["calls"]) != (mode,batch,pos,records,calls)
                 or r["software"] != (calls + 2 if mode == 1 else 0)
                 or r["hardware"] != (calls + 2 if mode == 2 else 0)
                 or not 0 < r["run"] <= r["lifetime"]):

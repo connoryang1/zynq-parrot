@@ -7,7 +7,7 @@
  #include <inttypes.h>
  #include <stdio.h>
  #else
-@@ -192,14 +193,11 @@
+@@ -192,14 +193,14 @@
      uint64_t call_count=2; /* INIT and CLOSE surround the entire sequence. */
  #ifdef PRPC_JSON_QUOTE
      unsigned batch = requests;
@@ -21,13 +21,16 @@
 -    call_count += quotes.calls;
 +    unsigned peak[24];
 +    uint64_t report_start = cycles();
-+    test_eq(event_report(&client, batch, peak), PRPC_OK);
++    const unsigned reports = control_test ? 1 : EVENT_REPORTS;
++    for (unsigned i = 0; i < reports; i++) {
++        test_eq(event_report(&client, batch, peak), PRPC_OK);
++    }
 +    uint64_t report_cycles = cycles() - report_start;
-+    call_count += 64 / batch;
++    call_count += reports * 64 / batch;
  #if defined(CONFIG_PLAT_BLACKPARROT) && defined(PRPC_JSON_R3)
      if (control_test) {
          const protected_rpc_endpoint_t endpoint_handle = {caller_endpoint.capPtr};
-@@ -274,17 +272,10 @@
+@@ -274,17 +275,10 @@
          return sel4test_get_result();
      }
  #endif
@@ -42,14 +45,14 @@
 -    for (unsigned i = 0; i < quotes.calls; ++i)
 -        printf("JSON_QUOTE_INTERVAL pos=%u call=%u cycles=%" PRIu64 "\n",
 -               fixture, i, quotes.call_intervals[i]);
-+    printf("EVENT_REPORT pos=%u mode=%u batch=%u records=64 calls=%u software=%" PRIu64
++    printf("EVENT_REPORT pos=%u mode=%u batch=%u records=%u calls=%u software=%" PRIu64
 +           " hardware=%" PRIu64 " run=%" PRIu64 " lifetime=%" PRIu64 "\n",
-+           fixture, mode, batch, 64 / batch, software_calls, hardware_calls,
++           fixture, mode, batch, reports * 64, reports * 64 / batch, software_calls, hardware_calls,
 +           report_cycles, finished-begin);
      return sel4test_get_result();
  #else
      stats->setup=prepared-begin;stats->init=initialized-prepared;stats->run=processed-initialized;
-@@ -307,7 +298,7 @@
+@@ -307,7 +301,7 @@
      unsigned n = sizeof(offsets) / sizeof(offsets[0]);
      unsigned condition = (offsets[pos] + (uint32_t)quote_order) % n;
  #ifdef PRPC_JSON_OFFLINE_BATCHES
