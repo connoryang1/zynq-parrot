@@ -18,3 +18,5 @@ Six guest boots rotated direct calls, ordinary IPC and protected RPC at one and 
 Reproduce the summary with `python3 software/applications/event_report/check_fpga.py --reports 8 software/results/event-report/distinct-days/day?.log.gz` from the repository root.
 
 [Startup and teardown measurements](stages/README.md) separate process configuration, call-path setup and cleanup in a six-boot follow-up.
+
+A [two-report measurement](two-reports/README.md) tests how soon the worker recovers its setup cost.
