@@ -69,6 +69,8 @@ Our narrower architectural question is what an existing bank of resident thread 
 
 A mechanism comparison should hold the processor, address spaces, handler, message, register confidentiality, and return semantics fixed while varying how caller and service register state is preserved. Measure a warm prepared service and the cost of replacing it. The existing service-count simulation establishes sensitivity to placement for raw handoffs. Protected end-to-end measurements under service replacement and a matched comparison with software-managed register preservation remain open. Until then, attribute the application speedups to the complete protected RPC implementation.
 
+The in-memory lwIP echo traces give an observed amortization window for an already-created worker. For each of six paired sequences per payload, sum packet cycles through prefix k starting with the first packet, and charge that sequence's full bind and unbind costs to hardware. The first prefix after which hardware stays ahead through packet 33 ranges from 3–5 packets at 64 bytes, 4–6 at 512 bytes and 5–6 at 1,400 bytes. This models stopping at each prefix using teardown measured at packet 33. The traces use one service and exclude process construction, NIC and wire time. They quantify the cost of binding reuse; they leave alternating-service behavior and its register-preservation cost open. [All 594 paired prefixes](sel4/results/network-binding-prefixes.csv) · [Reproduction script](scripts/sel4/network_binding_prefixes.py)
+
 ## Linux scheduling decomposition and hardware groups
 
 The October 3 physical measurements separate three costs that must not be
