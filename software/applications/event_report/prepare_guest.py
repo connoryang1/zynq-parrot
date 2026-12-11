@@ -7,11 +7,9 @@ import sys
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("checkout", type=Path)
 parser.add_argument("generated", type=Path)
-parser.add_argument("--reports", type=int, choices=(1, 8), default=1, help="reports per worker lifetime")
-parser.add_argument("--distinct-days", action="store_true", help="use eight different daily reports")
+parser.add_argument("--reports", type=int, choices=range(1, 9), default=1, help="reports per worker lifetime")
+parser.add_argument("--distinct-days", action="store_true", help="process successive days of the eight-day corpus")
 args = parser.parse_args()
-if args.distinct_days and args.reports != 8:
-    parser.error("--distinct-days requires --reports 8")
 app = Path(__file__).resolve().parent
 guest = args.checkout.resolve() / "projects/sel4test/apps/sel4test-tests"
 cmake = guest / "CMakeLists.txt"

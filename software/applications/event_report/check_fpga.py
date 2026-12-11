@@ -8,7 +8,7 @@ import sys
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("logs", type=Path, nargs=6)
-parser.add_argument("--reports", type=int, choices=(1, 8), default=1)
+parser.add_argument("--reports", type=int, choices=range(1, 9), default=1)
 args = parser.parse_args()
 cycles = {}
 writer = csv.writer(sys.stdout, lineterminator="\n")
