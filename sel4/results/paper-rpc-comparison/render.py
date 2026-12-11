@@ -52,7 +52,7 @@ for batch, marker, color, shift in [(1, "o", "#17648b", -.08), (16, "s", "#a6481
             assert all(int(r["requests"]) == count and int(r["digest"]) == 14352273844991147341 for r in rows)
             body = {r["mode"]: int(r["body"]) for r in rows}
             ratios.append(body["1"] / body["2"])
-            records.append(("JSON", count, batch, trial, body["1"], body["2"], path))
+            records.append(("JSON", count, batch, trial, body["1"], body["2"], path, "generic"))
         groups.append(ratios)
     series(lib, range(3), groups, f"{batch} record" + ("s" if batch != 1 else "") + "/call",
            marker, color, shift)
@@ -60,21 +60,28 @@ lib.set(xticks=range(3), xticklabels=["64", "128", "2,048"], xlabel="Records per
         ylabel="Speedup over ordinary IPC", title="a. JSON library, setup through teardown",
         ylim=(.94, 1.23))
 lib.legend(loc="upper left", frameon=False, fontsize=9)
-for ix, (label, names) in enumerate((
-        ("per-key", ("software",)),
-        ("whole-request", ("batched-ipc", "batched-ipc-b")),
-        ("four-key limit", ("chunk4-ipc-a", "chunk4-ipc-b")))):
-    ratios = []
-    for trial in range(3):
-        path = f"sel4/results/kvapp-request-size/kv-chunk{trial + 1}.log"
-        rows = fields(transcript(KV, path), "SEL4_RPC_KVAPP")
-        assert all(r["match"] == "1" and r["failures"] == "0" and
-                   r["checksum"] == "0xc847fc939ad9c437" for r in rows)
-        cycles = {r["path"]: int(r["measured_total_cycles"]) for r in rows}
+ipc_paths = (("per-key", ("software",)),
+             ("whole-request", ("batched-ipc", "batched-ipc-b")),
+             ("four-key limit", ("chunk4-ipc-a", "chunk4-ipc-b")))
+interfaces = (("checked-words", "Checked words", "D", "#17648b", -.08),
+              ("hardware", "Generic", "^", "#943d24", .08))
+groups = {backend: [[], [], []] for backend, *_ in interfaces}
+for trial in range(3):
+    path = f"sel4/results/kvapp-request-size/kv-chunk{trial + 1}.log"
+    rows = fields(transcript(KV, path), "SEL4_RPC_KVAPP")
+    assert all(r["match"] == "1" and r["failures"] == "0" and
+               r["checksum"] == "0xc847fc939ad9c437" for r in rows)
+    cycles = {r["path"]: int(r["measured_total_cycles"]) for r in rows}
+    assert len(cycles) == len(rows)
+    for ix, (label, names) in enumerate(ipc_paths):
         ipc = statistics.mean(cycles[name] for name in names)
-        ratios.append(ipc / cycles["checked-words"])
-        records.append(("B+tree", 64, label, trial, ipc, cycles["checked-words"], path))
-    series(kv, [ix], [ratios], label, "D", "#17648b", 0)
+        for backend, interface, *_ in interfaces:
+            rpc = cycles[backend]
+            groups[backend][ix].append(ipc / rpc)
+            records.append(("B+tree", 64, label, trial, ipc, rpc, path, interface))
+for backend, interface, marker, color, shift in interfaces:
+    series(kv, range(3), groups[backend], interface, marker, color, shift)
+kv.legend(loc="upper right", frameon=False, fontsize=9)
 kv.set(xticks=[0, 1, 2], xticklabels=["Per key", "Whole request", "Up to 4 keys"],
        title="b. B+tree, 64 warm multi-get requests", xlabel="Keys per ordinary IPC",
        xlim=(-.45, 2.45), ylim=(.88, 2.55))
@@ -90,5 +97,5 @@ fig.savefig(HERE / "rpc-comparison.png", dpi=200)
 with (HERE / "paired-cycles.csv").open("w") as f:
     writer = csv.writer(f, lineterminator="\n")
     writer.writerow(("workload", "records_or_requests", "batch_or_ipc_path", "boot_index",
-                     "ipc_cycles", "rpc_cycles", "source_path"))
+                     "ipc_cycles", "rpc_cycles", "source_path", "rpc_interface"))
     writer.writerows(records)
