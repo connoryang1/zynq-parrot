@@ -50,7 +50,7 @@ code { font: 9pt 'DejaVu Sans Mono', monospace; }
 figure { margin: 8pt 0; page-break-inside: avoid; }
 figure img { display: block; width: 100%; }
 .caption, td, th { font-size: 9.8pt; line-height: 1.28; }
-table { width: 100%; border-collapse: collapse; margin: 6pt 0; }
+table { page-break-inside: avoid; width: 100%; border-collapse: collapse; margin: 6pt 0; }
 tr { page-break-inside: avoid; }
 td, th { padding: 4pt 5pt; vertical-align: top; border-bottom: .5pt solid #bdcbd0; }
 th { text-align: left; color: #203e4b; background: #eaf0f2; }
