@@ -1,0 +1,39 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -542,19 +542,20 @@
+     return 1;
+ }
+ 
+-static int kvapp_checked_batch(void *ctx, unsigned count, const uint64_t *keys,
++static int kvapp_copied_batch(void *ctx, unsigned count, const uint64_t *keys,
+                                uint64_t *values)
+ {
+     const protected_rpc_endpoint_t *endpoint = ctx;
++    const protected_rpc_call_options_t options = {.route = PROTECTED_RPC_ROUTE_HARDWARE};
+     for (unsigned start = 0; start < count; start += PROTECTED_RPC_MAX_WORDS) {
+         unsigned n = count - start;
+         if (n > PROTECTED_RPC_MAX_WORDS) n = PROTECTED_RPC_MAX_WORDS;
+-        protected_rpc_message_t message = {.length = n};
+-        for (unsigned i = 0; i < n; i++) message.words[i] = keys[start + i];
+-        protected_rpc_word_result_t call = protected_rpc_call_words(*endpoint, &message);
+-        if (call.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED ||
+-            call.status != PROTECTED_RPC_OK || message.length != n) return 0;
+-        for (unsigned i = 0; i < n; i++) values[start + i] = message.words[i];
++        protected_rpc_message_t request = {.length = n};
++        for (unsigned i = 0; i < n; i++) request.words[i] = keys[start + i];
++        protected_rpc_call_result_t response;
++        if (protected_rpc_call(*endpoint, &request, &options, &response) != PROTECTED_RPC_OK ||
++            response.path != PROTECTED_RPC_PATH_HARDWARE || response.reply.length != n) return 0;
++        for (unsigned i = 0; i < n; i++) values[start + i] = response.reply.words[i];
+     }
+     return 1;
+ }
+@@ -1654,7 +1655,7 @@
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         lean_binding.server_tp = batch_state;
+         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding), PROTECTED_RPC_OK);
+-        test_assert(kvapp_measure("checked-chunk4", NULL, kvapp_checked_batch, &rpc_endpoint));
++        test_assert(kvapp_measure("copied-chunk4", NULL, kvapp_copied_batch, &rpc_endpoint));
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                 PROTECTED_RPC_OK);
