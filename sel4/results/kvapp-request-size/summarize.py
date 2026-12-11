@@ -11,13 +11,13 @@ TOTAL = re.compile(
 )
 
 
-def read_boot(path, additional_paths=()):
+def read_boot(path, additional_paths=(), *, first_ipc="batched-ipc"):
     transcript, marker, status = path.read_text().partition("RUNNER_EXIT=")
     if not (marker and status.startswith("0\n") and "CORE PASS" in transcript
             and "BSG PASS" in transcript):
         raise ValueError(f"Missing guest verdict in {path}")
     totals = TOTAL.findall(transcript)
-    paths = {"batched-ipc", "checked-words", "lean-final", "in-process", "software", "hardware"}
+    paths = {first_ipc, "checked-words", "lean-final", "in-process", "software", "hardware"}
     paths.update(additional_paths)
     if (len(totals) != len(paths) or {p for p, _, _ in totals} != paths
             or len({checksum for _, checksum, _ in totals}) != 1):

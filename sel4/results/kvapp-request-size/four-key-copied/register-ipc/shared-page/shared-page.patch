@@ -1,0 +1,87 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -627,6 +627,7 @@
+ 
+ typedef struct {
+     protected_rpc_endpoint_t endpoint;
++    volatile seL4_Word *mailbox;
+     unsigned max_keys;
+ } kvapp_batch_ctx_t;
+ 
+@@ -636,7 +637,7 @@
+     for (unsigned start = 0; start < count; start += batch->max_keys) {
+         unsigned n = count - start;
+         if (n > batch->max_keys) n = batch->max_keys;
+-        if (batch->max_keys == 4) {
++        if (n <= 4) {
+             seL4_Word w0 = keys[start], w1 = n > 1 ? keys[start + 1] : 0;
+             seL4_Word w2 = n > 2 ? keys[start + 2] : 0, w3 = n > 3 ? keys[start + 3] : 0;
+             seL4_MessageInfo_t reply = seL4_CallWithMRs(batch->endpoint.opaque,
+@@ -648,10 +649,13 @@
+             if (n > 3) values[start + 3] = w3;
+             continue;
+         }
+-        for (unsigned i = 0; i < n; i++) seL4_SetMR(i, keys[start + i]);
+-        seL4_MessageInfo_t reply = seL4_Call(batch->endpoint.opaque, seL4_MessageInfo_new(0, 0, 0, n));
+-        if (seL4_MessageInfo_get_label(reply) || seL4_MessageInfo_get_length(reply) != n) return 0;
+-        for (unsigned i = 0; i < n; i++) values[start + i] = seL4_GetMR(i);
++        for (unsigned i = 0; i < n; i++) batch->mailbox[i] = keys[start + i];
++        seL4_Word length = n;
++        seL4_MessageInfo_t reply = seL4_CallWithMRs(batch->endpoint.opaque,
++            seL4_MessageInfo_new(1, 0, 0, 1), &length, NULL, NULL, NULL);
++        if (seL4_MessageInfo_get_label(reply) || seL4_MessageInfo_get_length(reply) != 1 ||
++            length != n) return 0;
++        for (unsigned i = 0; i < n; i++) values[start + i] = batch->mailbox[i];
+     }
+     return 1;
+ }
+@@ -1154,8 +1158,8 @@
+     /* Let the server leave its notification loop and block on the endpoint. */
+     seL4_Yield();
+ 
+-    kvapp_batch_ctx_t batch = {.endpoint = rpc_endpoint};
+-    static const char *const batch_names[] = {"batched-ipc", "chunk4-ipc-a", "chunk4-ipc-b", "batched-ipc-b"};
++    kvapp_batch_ctx_t batch = {.endpoint = rpc_endpoint, .mailbox = mailbox_base};
++    static const char *const batch_names[] = {"mailbox-ipc-a", "chunk4-ipc-a", "chunk4-ipc-b", "mailbox-ipc-b"};
+     for (unsigned pass = 0; pass < SEL4_RPC_KVAPP_BATCH_PASSES; pass++) {
+         batch.max_keys = sel4_rpc_kvapp_batch_limit(pass);
+         test_assert(kvapp_measure(batch_names[pass], NULL, kvapp_batch_ipc, &batch));
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -317,20 +317,26 @@
+                 messages += (sel4_rpc_kvapp_key_count(r) + limit - 1) / limit;
+             }
+         }
++        volatile seL4_Word *mailbox = (void *)(uintptr_t)strtoull(argv[6], NULL, 0);
+         seL4_Word w0, w1, w2, w3;
+         seL4_MessageInfo_t request = seL4_RecvWithMRs(endpoint, &badge, &w0, &w1, &w2, &w3);
+         for (unsigned r = 0; r < messages; r++) {
+             unsigned count = seL4_MessageInfo_get_length(request);
+-            int ok = badge == SEL4_RPC_SEARCH_CALLER_BADGE && count > 0
+-                     && count <= SEL4_RPC_KVAPP_MAX_KEYS && !seL4_MessageInfo_get_label(request);
+-            if (ok) ok = lookup_ipc_word(&w0);
+-            if (ok && count > 1) ok = lookup_ipc_word(&w1);
+-            if (ok && count > 2) ok = lookup_ipc_word(&w2);
+-            if (ok && count > 3) ok = lookup_ipc_word(&w3);
+-            for (unsigned i = 4; ok && i < count; i++) {
+-                seL4_Word word = seL4_GetMR(i);
+-                ok = lookup_ipc_word(&word);
+-                seL4_SetMR(i, word);
++            seL4_Word label = seL4_MessageInfo_get_label(request);
++            int ok = badge == SEL4_RPC_SEARCH_CALLER_BADGE;
++            if (label == 1) {
++                ok = ok && count == 1 && w0 > 4 && w0 <= SEL4_RPC_KVAPP_MAX_KEYS;
++                for (unsigned i = 0; ok && i < w0; i++) {
++                    seL4_Word word = mailbox[i];
++                    ok = lookup_ipc_word(&word);
++                    mailbox[i] = word;
++                }
++            } else {
++                ok = ok && label == 0 && count > 0 && count <= 4;
++                if (ok) ok = lookup_ipc_word(&w0);
++                if (ok && count > 1) ok = lookup_ipc_word(&w1);
++                if (ok && count > 2) ok = lookup_ipc_word(&w2);
++                if (ok && count > 3) ok = lookup_ipc_word(&w3);
+             }
+             seL4_MessageInfo_t reply = seL4_MessageInfo_new(ok ? 0 : 1, 0, 0, ok ? count : 0);
+             if (r + 1 == messages) seL4_ReplyWithMRs(reply, &w0, &w1, &w2, &w3);
