@@ -1,0 +1,51 @@
+--- a/src/tests/sel4_rpc_adapter_test.c
++++ b/src/tests/sel4_rpc_adapter_test.c
+@@ -81,6 +81,8 @@
+     memset(server->context.scratch.base,0,server->context.scratch.used);
+     server->context.scratch.used=0;return 0;
+ }
++static unsigned first_day;
++static unsigned days_per_worker = EVENT_REPORTS;
+ static int application(env_t env,unsigned fixture,unsigned mode,unsigned requests)
+ {
+ #ifndef PRPC_JSON_QUOTE
+@@ -195,9 +197,9 @@
+     unsigned batch = requests;
+     unsigned peak[24];
+     uint64_t report_start = cycles();
+-    const unsigned reports = control_test ? 1 : EVENT_REPORTS;
++    const unsigned reports = control_test ? 1 : days_per_worker;
+     for (unsigned i = 0; i < reports; i++) {
+-        test_eq(event_report_day(&client, batch, EVENT_DISTINCT_DAYS ? i : 0, peak), PRPC_OK);
++        test_eq(event_report_day(&client, batch, EVENT_DISTINCT_DAYS ? first_day + i : 0, peak), PRPC_OK);
+     }
+     uint64_t report_cycles = cycles() - report_start;
+     call_count += reports * 64 / batch;
+@@ -275,9 +277,9 @@
+         return sel4test_get_result();
+     }
+ #endif
+-    printf("EVENT_REPORT pos=%u mode=%u batch=%u records=%u calls=%u software=%" PRIu64
++    printf("EVENT_REPORT pos=%u mode=%u batch=%u first_day=%u records=%u calls=%u software=%" PRIu64
+            " hardware=%" PRIu64 " run=%" PRIu64 " lifetime=%" PRIu64 "\n",
+-           fixture, mode, batch, reports * 64, reports * 64 / batch, software_calls, hardware_calls,
++           fixture, mode, batch, first_day, reports * 64, reports * 64 / batch, software_calls, hardware_calls,
+            report_cycles, finished-begin);
+     return sel4test_get_result();
+ #else
+@@ -301,7 +303,14 @@
+     unsigned n = sizeof(offsets) / sizeof(offsets[0]);
+     unsigned condition = (offsets[pos] + (uint32_t)quote_order) % n;
+ #ifdef PRPC_JSON_OFFLINE_BATCHES
+-    return application(env, pos, condition / 2, condition % 2 ? 2 : 1);
++    days_per_worker = condition % 2 ? EVENT_REPORTS : 1;
++    for (first_day = 0; first_day < EVENT_REPORTS; first_day += days_per_worker) {
++        int result = application(env, pos, condition / 2, 2);
++        if (result != SUCCESS) {
++            return result;
++        }
++    }
++    return sel4test_get_result();
+ #else
+     return application(env, pos, condition / 2, condition % 2 ? QUOTE_BATCH : 1);
+ #endif
