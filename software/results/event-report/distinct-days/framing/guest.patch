@@ -1,0 +1,30 @@
+--- a/src/tests/sel4_rpc_adapter_test.c
++++ b/src/tests/sel4_rpc_adapter_test.c
+@@ -192,12 +192,13 @@
+     uint64_t initialized=cycles();
+     uint64_t call_count=2; /* INIT and CLOSE surround the entire sequence. */
+ #ifdef PRPC_JSON_QUOTE
+-    unsigned batch = requests;
++    unsigned batch = 2;
++    enum event_framing framing = requests == 2 ? EVENT_LENGTHS : EVENT_NEWLINES;
+     unsigned peak[24];
+     uint64_t report_start = cycles();
+     const unsigned reports = control_test ? 1 : EVENT_REPORTS;
+     for (unsigned i = 0; i < reports; i++) {
+-        test_eq(event_report_day(&client, batch, EVENT_DISTINCT_DAYS ? i : 0, peak), PRPC_OK);
++        test_eq(event_report_framed(&client, batch, EVENT_DISTINCT_DAYS ? i : 0, peak, framing), PRPC_OK);
+     }
+     uint64_t report_cycles = cycles() - report_start;
+     call_count += reports * 64 / batch;
+@@ -275,9 +276,9 @@
+         return sel4test_get_result();
+     }
+ #endif
+-    printf("EVENT_REPORT pos=%u mode=%u batch=%u records=%u calls=%u software=%" PRIu64
++    printf("EVENT_REPORT pos=%u mode=%u framing=%u records=%u calls=%u software=%" PRIu64
+            " hardware=%" PRIu64 " run=%" PRIu64 " lifetime=%" PRIu64 "\n",
+-           fixture, mode, batch, reports * 64, reports * 64 / batch, software_calls, hardware_calls,
++           fixture, mode, (unsigned)framing, reports * 64, reports * 64 / batch, software_calls, hardware_calls,
+            report_cycles, finished-begin);
+     return sel4test_get_result();
+ #else
