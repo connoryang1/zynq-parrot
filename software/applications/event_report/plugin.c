@@ -39,14 +39,20 @@ static int invoke(prpc_context *ctx, uint32_t method, const uint64_t words[4],
                   prpc_buffer *buf, size_t count, uint64_t result[4])
 {
     (void)ctx;
-    (void)words;
-    if (method != 1 || count != 2 || buf[0].flags != PRPC_IN ||
+    if ((method != EVENT_NEWLINES && method != EVENT_LENGTHS) || count != 2 || buf[0].flags != PRPC_IN ||
         buf[1].flags != PRPC_OUT || !buf[0].size || buf[0].size > 1536) return PRPC_INVALID;
     const char *s = buf[0].data;
     size_t begin = 0, n = 0;
-    for (size_t i = 0; i < buf[0].size; i++) {
-        if (s[i] != '\n') continue;
+    while (begin < buf[0].size) {
         if (n >= 2 || n >= buf[1].size / sizeof(event_value)) return PRPC_INVALID;
+        size_t i = begin;
+        if (method == EVENT_LENGTHS) {
+            if (!words[n] || words[n] > buf[0].size - begin) return PRPC_INVALID;
+            i += (size_t)words[n] - 1;
+        } else {
+            while (i < buf[0].size && s[i] != '\n') i++;
+        }
+        if (i == buf[0].size || s[i] != '\n') return PRPC_INVALID;
         jsmn_parser parser;
         jsmntok_t tokens[96];
         jsmn_init(&parser);

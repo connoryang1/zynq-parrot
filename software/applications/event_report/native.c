@@ -22,7 +22,9 @@ static uint64_t now(void)
 
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[4], "1") && strcmp(argv[4], "2"))) return 2;
+    if (argc != 5 && argc != 6) return 2;
+    if (argc == 6 && strcmp(argv[5], "lengths")) return 2;
+    if (strcmp(argv[4], "1") && strcmp(argv[4], "2")) return 2;
     unsigned batch = (unsigned)(argv[4][0] - '0');
     prpc_client client;
     prpc_process *process = NULL;
@@ -45,7 +47,7 @@ int main(int argc, char **argv)
     } else return 2;
     uint64_t opened = now();
     unsigned peak[24];
-    assert(!event_report(&client, batch, peak));
+    assert(!event_report_framed(&client, batch, 0, peak, argc == 6 ? EVENT_LENGTHS : EVENT_NEWLINES));
     uint64_t processed = now();
     if (process) assert(!prpc_process_close(process));
     else {
