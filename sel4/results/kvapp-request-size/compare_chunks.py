@@ -10,7 +10,8 @@ whole = ("batched-ipc", "batched-ipc-b")
 chunk = ("chunk4-ipc-a", "chunk4-ipc-b")
 writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(["guest", "keys", "whole_cycles", "chunk4_cycles", "checked_cycles",
-                 "chunk4_over_whole", "faster_ipc_over_checked"])
+                 "chunk4_over_whole", "faster_ipc_over_checked", "generic_cycles",
+                 "chunk4_over_generic"])
 for name in sys.argv[1:]:
     path = Path(name)
     data = read_boot(path, additional_paths=(whole[1], *chunk))
@@ -22,4 +23,5 @@ for name in sys.argv[1:]:
         w = mean(cycles(p) for p in whole)
         c = mean(cycles(p) for p in chunk)
         h = cycles("checked-words")
-        writer.writerow([path.name, label, w, c, h, f"{c / w:.5f}", f"{min(w, c) / h:.5f}"])
+        writer.writerow([path.name, label, w, c, h, f"{c / w:.5f}", f"{min(w, c) / h:.5f}",
+                         cycles("hardware"), f"{c / cycles('hardware'):.5f}"])

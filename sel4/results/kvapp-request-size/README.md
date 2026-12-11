@@ -25,6 +25,10 @@ For requests of five through eight keys, splitting the request reduced total IPC
 
 Use the smaller **1.095×** median for the full mix when comparing with the fastest tested software batching strategy. The earlier **1.19×** describes a whole-request IPC baseline. The three new boots used identical NBF 01970877928629b075787d0f0fa4fab158f894cbaa9b74227ef10e494898d33c on the same r3 board. [Per-boot paired totals](chunks.csv) are reproduced by `python3 compare_chunks.py kv-chunk?.log`.
 
+### Effect of the public call interface
+
+On the same three guest boots, **generic protected RPC reached parity with four-key IPC** (IPC/RPC ratios 0.991×, 0.997× and 0.995×). The 1.095× median gain used the checked word API. Both protected clients performed one lookup per call. The generic client passed request/reply objects through the general service interface, while the word client used the register-message API and its matching service adapter. These timings compare both complete paths, including their software wrappers and handlers. The experiment does not isolate the cost of any one wrapper instruction. The `generic_cycles` and `chunk4_over_generic` columns in [chunks.csv](chunks.csv) retain the paired measurements.
+
 ## How long the service binding must stay live
 
 The same three guests timed renewal of a warm B+tree service binding at the start of a request. The client unbound and rebound the existing endpoint. Worker, address spaces and tree stayed live. Each interval was measured twice per boot, once in each sweep direction. For each run the numerator is the mean of its boot's two four-key IPC passes and the denominator is the complete checked-RPC request time, including renewals.
