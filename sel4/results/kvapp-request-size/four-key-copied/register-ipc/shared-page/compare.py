@@ -9,6 +9,7 @@ from summarize import read_boot, TOTAL
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--matched-page", action="store_true")
+parser.add_argument("--per-size", action="store_true", help="report each request size separately")
 parser.add_argument("logs", nargs="+")
 args = parser.parse_args()
 if args.matched_page:
@@ -26,6 +27,8 @@ columns = ["boot", "keys", "shared_page_ipc_cycles", second + "_cycles",
            "protected_cycles", "shared_page_ipc_over_protected"]
 if args.matched_page:
     columns.append("hybrid_ipc_over_protected")
+if args.per_size:
+    columns.extend(["requests", "ordinary_minus_protected_cycles_per_request"])
 writer.writerow(columns)
 for name in args.logs:
     path = Path(name)
@@ -36,10 +39,15 @@ for name in args.logs:
             "Test suite passed." not in transcript or "Test suite failed." in transcript):
         raise ValueError(f"invalid pass order, output or suite verdict in {path}")
     data = read_boot(path, (*paths[1:], late), first_ipc=paths[0])
-    for label, sizes in (("all", range(1, 9)), ("1-4", range(1, 5)), ("5-8", range(5, 9))):
+    groups = [(str(k), [k]) for k in range(1, 9)] if args.per_size else [
+        ("all", range(1, 9)), ("1-4", range(1, 5)), ("5-8", range(5, 9))]
+    for label, sizes in groups:
         mailbox, ordinary, protected = (sum(data[p][size] for p in pair for size in sizes)
                                        for pair in zip(paths[:3], reversed(paths[3:])))
         row = [path.stem, label, mailbox, ordinary, protected, round(mailbox / protected, 5)]
         if args.matched_page:
             row.append(round(ordinary / protected, 5))
+        if args.per_size:
+            # read_boot verifies eight requests per size in each of two passes.
+            row.extend([16, (ordinary - protected) / 16])
         writer.writerow(row)
