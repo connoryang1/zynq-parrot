@@ -10,13 +10,22 @@ sys.path.insert(0, str(here.parent))
 from queued import batches_ns, service_times
 from latency import percentiles
 
+timing_components = sys.argv[1:] == ["--components"]
+if sys.argv[1:] and not timing_components:
+    raise SystemExit("usage: compare.py [--components]")
+
 source = (here / "schedule.h").read_text().split("= {", 1)[1]
 schedules = [list(map(int, re.findall(r"\d+", block))) for block in re.findall(r"\{([^{}]*)\}", source)]
 assert len(schedules) == 3 and all(len(s) == 256 and s[0] == 0 and s == sorted(s) for s in schedules)
 costs = service_times(here.parents[1])
 out = csv.writer(sys.stdout, lineterminator="\n")
-out.writerow(("boot", "day", "mode", "packets", "sixteen_packet_percent", "model_median_ms",
-              "fpga_median_ms", "model_p99_ms", "fpga_p99_ms"))
+if timing_components:
+    out.writerow(("boot", "day", "packets_per_mode", "ipc_mean_wait_us", "rpc_mean_wait_us",
+                  "ipc_mean_in_batch_us", "rpc_mean_in_batch_us", "mean_wait_saved_us",
+                  "mean_in_batch_saved_us", "mean_total_saved_us"))
+else:
+    out.writerow(("boot", "day", "mode", "packets", "sixteen_packet_percent", "model_median_ms",
+                  "fpga_median_ms", "model_p99_ms", "fpga_p99_ms"))
 for boot in range(1, 4):
     with gzip.open(here / f"pace{boot}.log.gz", "rt") as infile:
         transcript, mark, status = infile.read().partition("RUNNER_EXIT=")
@@ -32,6 +41,8 @@ for boot in range(1, 4):
     for day, due in enumerate(schedules):
         modes = ("ipc", "fixed", "fixed", "ipc")
         elapsed = {m: [] for m in modes}
+        wait_ns = dict.fromkeys(modes, 0)
+        batch_ns = dict.fromkeys(modes, 0)
         wide = dict.fromkeys(modes, 0)
         for slot, mode in enumerate(modes):
             row = rows[4 * day + slot]
@@ -47,11 +58,24 @@ for boot in range(1, 4):
                                if first + w <= 256 and due[first + w - 1] <= start)
                 assert width == expected
                 elapsed[mode].extend((end - t) * 80 for t in due[first:first + width])
+                wait_ns[mode] += sum((start - t) * 80 for t in due[first:first + width])
+                batch_ns[mode] += width * (end - start) * 80
                 if width == 16:
                     wide[mode] += width
                 first += width
                 last_end = end
             assert first == 256
+        if timing_components:
+            count = 512
+            for mode in ("ipc", "fixed"):
+                assert len(elapsed[mode]) == count
+                assert wait_ns[mode] + batch_ns[mode] == sum(elapsed[mode])
+            wait_saved = wait_ns["ipc"] - wait_ns["fixed"]
+            batch_saved = batch_ns["ipc"] - batch_ns["fixed"]
+            amounts = (wait_ns["ipc"], wait_ns["fixed"], batch_ns["ipc"], batch_ns["fixed"],
+                       wait_saved, batch_saved, wait_saved + batch_saved)
+            out.writerow((boot, day + 1, count, *(f"{v / count / 1000:.3f}" for v in amounts)))
+            continue
         for mode, values in elapsed.items():
             modeled = [end - t for _, end, arrivals in batches_ns([t * 80 for t in due], costs[mode])
                        for t in arrivals]

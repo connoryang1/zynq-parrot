@@ -17,3 +17,17 @@ The seL4 guest polls the BlackParrot cycle counter until the next packet is due,
 Each schedule runs in ordinary, protected, protected, ordinary order. Each boot contributes 512 observed packet latencies per schedule and transport. The reported percentiles use nearest rank and pool those two passes within a boot. The model uses the identical 256 offsets and the independent service-time measurements from the earlier burst guest. Both retain packets that finish after the final arrival. These measurements use a memory interface, omit NIC/driver and wire delay, and select a busy destination from a short sample. They exercise a real lwIP handler and real crossings on the FPGA.
 
 Generate the timing header using `python3 schedule.py mawi-jan*.prefix`, or use [the retained cycle offsets](schedule.h). Start with the [width-sweep guest](../../README.md), apply [the pacing changes](guest.patch), and place schedule.h beside sel4_rpc_network_test.c as udp_paced_schedule.h. Build and package with the width-sweep settings. The patched server's ordinary request limit exceeds the maximum possible ordinary calls in the guest. After checking its final reply, the caller suspends and destroys the server. Run `python3 compare.py` to verify all guest verdicts, batch widths, eligibility at dispatch, and packet coverage, and reproduce the paired measurement table.
+
+## Where did the packets save time?
+
+For each packet, the interval from its scheduled arrival to its batch's dispatch measures waiting. The interval from dispatch to verified completion measures the time the packet spends in that batch. The sum is exactly the packet's observed response time. The guest dispatches the largest eligible batch immediately. Changes in batch width, caller processing, stack work and transport all affect these intervals.
+
+| Replay schedule | Mean waiting time saved (ms) | Mean time in the batch saved (ms) | Share of mean response improvement from waiting |
+|---|---:|---:|---:|
+| 1 | 0.356 | 0.364 | 49% |
+| 2 | 0.419 | 0.247 | 63% |
+| 3 | 1.628 | 0.133 | 92% |
+
+Each boot contributes 512 packets per transport and schedule. The table reports the median of three within-boot differences or shares. The third schedule accumulated the largest backlog. Most of the latency improvement there reached later packets through a shorter wait for service. The shares describe mean response time. Percentiles of waiting and batch duration need not add to a response-time percentile. Physical receive and transmit paths remain outside every interval.
+
+Run `python3 compare.py --components` to regenerate the [per-boot component measurements](components.csv). The checker reconciles component totals with the arrival-to-reply measurements for each transport before producing the table.
