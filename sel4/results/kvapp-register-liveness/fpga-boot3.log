@@ -1,0 +1,422 @@
+CONTROL_PROGRAM_SHA256=2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30
+RUNNER_STARTED_PID=2346 LOG=/home/xilinx/bp-logs/kv-save-3-20261211T015527Z-66000.log STATUS=/home/xilinx/bp-logs/kv-save-3-20261211T015527Z-66000.status
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 600000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=1, bitbang=0, dram_init=0, dram_base=378535936
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbef3b6c0 40000004 16 1
+INFO:    Creating host: 0xbef3b6c0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3d08000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3d08000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1527387
+DEBUG-PS: ps.cpp: 1-1527596
+DEBUG-PS: ps.cpp: 2-1527777
+DEBUG-PS: ps.cpp: 3-1527953
+DEBUG-PS: ps.cpp: 4-1528132
+DEBUG-PS: ps.cpp: 5-1528300
+DEBUG-PS: ps.cpp: 6-1528473
+DEBUG-PS: ps.cpp: 7-1528645
+DEBUG-PS: ps.cpp: 8-1528820
+DEBUG-PS: ps.cpp: 9-1528989
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 114855
+DEBUG-PS: ps.cpp: finished loading 114855 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+
+...
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[80340000..80417fff]
+Looking for DTB in CPIO archive...found at 803598e8.
+Loaded DTB from 803598e8.
+   paddr=[80219000..80219fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80218fff]
+  vaddr=[ffffffff80200000..ffffffff80218fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 8021a000
+  paddr=[8021a000..8031ffff]
+  vaddr=[10000..115fff]
+  virt_entry=14e2e
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080219000)
+  [ffffffc080219000..ffffffc08021945b)
+  [ffffffc08021a000..ffffffc080320000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... 
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4IPCRPC0002
+Running test SEL4IPCRPC0002 (Backend-neutral protected RPC over ordinary seL4 IPC)
+[0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [bp_rpc_bind/456 T0xffffffc083fc7c00 "" @214f0]: BlackParrot RPC bind: caller and server address spaces are not distinct>>[0m
+SEL4_RPC_KVAPP path=in-process requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=189784
+SEL4_RPC_DISTRIBUTION path=kvapp/in-process samples=64 min=661 median=2912 p95=5790 max=7182
+SEL4_RPC_KVAPP path=batched-ipc requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=395025
+SEL4_RPC_DISTRIBUTION path=kvapp/batched-ipc samples=64 min=2361 median=7151 p95=10235 max=11673
+SEL4_RPC_KVAPP path=software requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=795893
+SEL4_RPC_DISTRIBUTION path=kvapp/software samples=64 min=2774 median=12760 p95=22733 max=23378
+SEL4_RPC_REGION_GUARD physical-mismatch=denied write-escalation=denied runtime-state=denied
+SEL4_RPC_BIND accepted
+SEL4_RPC_SWEEP_PROGRESS workload=0 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=1 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=2 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=3 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=4 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=5 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=6 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=7 path=early-meta
+SEL4_RPC_KVAPP path=hardware requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=366735
+SEL4_RPC_DISTRIBUTION path=kvapp/hardware samples=64 min=1267 median=5898 p95=10766 max=12170
+SEL4_RPC_SWEEP_SKIPPED path=hardware-raw-client reason=probe-disabled
+SEL4_RPC_DISTRIBUTION path=sweep/null/in-process samples=64 min=33 median=33 p95=33 max=33
+SEL4_RPC_DISTRIBUTION path=sweep/null/software samples=64 min=1788 median=1795 p95=1849 max=3995
+SEL4_RPC_DISTRIBUTION path=sweep/null/hardware samples=64 min=559 median=559 p95=559 max=2905
+SEL4_RPC_DISTRIBUTION path=sweep/null/hardware-raw-early-meta samples=64 min=283 median=284 p95=284 max=284
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=null failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/in-process samples=64 min=78 median=78 p95=121 max=186
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/software samples=64 min=1906 median=2110 p95=4171 max=5022
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/hardware samples=64 min=635 median=761 p95=831 max=3956
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/hardware-raw-early-meta samples=64 min=344 median=402 p95=471 max=2825
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=kv-get failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/in-process samples=64 min=187 median=187 p95=187 max=187
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/software samples=64 min=1969 median=1977 p95=4151 max=4178
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/hardware samples=64 min=732 median=732 p95=736 max=3881
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/hardware-raw-early-meta samples=64 min=441 median=441 p95=442 max=2738
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute16 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/in-process samples=64 min=571 median=571 p95=571 max=2721
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/software samples=64 min=2353 median=2361 p95=4546 max=5280
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/hardware samples=64 min=1116 median=1116 p95=1120 max=3419
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/hardware-raw-early-meta samples=64 min=825 median=825 p95=826 max=3801
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute64 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/in-process samples=64 min=2107 median=2107 p95=4256 max=4921
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/software samples=64 min=3893 median=3901 p95=6086 max=6834
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/hardware samples=64 min=2652 median=2652 p95=2656 max=2656
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/hardware-raw-early-meta samples=64 min=2361 median=2361 p95=4636 max=5333
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute256 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/in-process samples=64 min=8251 median=8251 p95=10406 max=11065
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/software samples=64 min=10043 median=10065 p95=12236 max=12957
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/hardware samples=64 min=8796 median=8800 p95=11773 max=11788
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/hardware-raw-early-meta samples=64 min=8505 median=8506 p95=10783 max=11467
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute1024 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/in-process samples=64 min=32827 median=34969 p95=35634 max=35642
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/software samples=64 min=34641 median=36798 p95=37532 max=37548
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/hardware samples=64 min=35660 median=35660 p95=36349 max=36349
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/hardware-raw-early-meta samples=64 min=35356 median=35356 p95=36045 max=36045
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute4096 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/in-process samples=64 min=120 median=149 p95=187 max=3720
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/software samples=64 min=2174 median=2243 p95=4486 max=5211
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/hardware samples=64 min=786 median=847 p95=900 max=958
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/hardware-raw-early-meta samples=64 min=403 median=512 p95=621 max=3924
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=btree-get failed=0
+SEL4_RPC_SWEEP_PROGRESS path=lean bound
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=0
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=1
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=2
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=3
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=4
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=5
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=6
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=7
+SEL4_RPC_DISTRIBUTION path=sweep/null/lean-final samples=64 min=106 median=112 p95=113 max=113
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=null failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/lean-final samples=64 min=171 median=286 p95=342 max=405
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=kv-get failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/lean-final samples=64 min=271 median=277 p95=278 max=2617
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute16 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/lean-final samples=64 min=655 median=661 p95=676 max=3680
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute64 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/lean-final samples=64 min=2191 median=2198 p95=4473 max=5171
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute256 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/lean-final samples=64 min=8341 median=8342 p95=10619 max=11316
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute1024 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/lean-final samples=64 min=35193 median=35193 p95=35882 max=35882
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute4096 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/lean-final samples=64 min=321 median=408 p95=493 max=3606
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=btree-get failed=0
+SEL4_RPC_KVAPP path=lean-final requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=227892
+SEL4_RPC_DISTRIBUTION path=kvapp/lean-final samples=64 min=818 median=3556 p95=6261 max=9414
+SEL4_RPC_FIRST_SAMPLE path=sweep/null/checked-words cycles=1613
+SEL4_RPC_DISTRIBUTION path=sweep/null/checked-words samples=64 min=440 median=440 p95=440 max=440
+SEL4_RPC_FIRST_SAMPLE path=sweep/kv-get/checked-words cycles=839
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/checked-words samples=64 min=509 median=609 p95=683 max=3028
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute16/checked-words cycles=739
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/checked-words samples=64 min=590 median=590 p95=590 max=2885
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute64/checked-words cycles=1062
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/checked-words samples=64 min=974 median=974 p95=974 max=3951
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute256/checked-words cycles=2555
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/checked-words samples=64 min=2510 median=2510 p95=2510 max=4787
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute1024/checked-words cycles=10994
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/checked-words samples=64 min=8654 median=8654 p95=10931 max=10931
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute4096/checked-words cycles=36261
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/checked-words samples=64 min=35507 median=35507 p95=36192 max=36192
+SEL4_RPC_FIRST_SAMPLE path=sweep/btree-get/checked-words cycles=1084
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/checked-words samples=64 min=682 median=791 p95=873 max=3284
+SEL4_RPC_KVAPP path=checked-words requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=337019
+SEL4_RPC_DISTRIBUTION path=kvapp/checked-words samples=64 min=1169 median=5360 p95=9788 max=10941
+SEL4_RPC_KV_SAVE run=0 registers=0 cycles=330878 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=1 registers=8 cycles=333808 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=2 registers=8 cycles=337351 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=3 registers=0 cycles=327965 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=4 registers=8 cycles=332505 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=5 registers=0 cycles=326976 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=6 registers=0 cycles=327920 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=7 registers=8 cycles=333027 checksum=0xc847fc939ad9c437
+SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified tcb-control=verified cap-delete=verified rebind=verified
+SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified
+SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified rebind=verified
+SEL4_RPC_LIBRARY_TLS initialized=73 replies=74,75
+SEL4_RPC_CALLER_BADGE value=24090 software=verified hardware=verified
+SEL4_RPC_WORKLOAD name=libc-bounded-search bytes=1024
+SEL4_RPC_ADAPTER path=in-process calls=256 total_cycles=799706 cycles_per_call=3123
+SEL4_RPC_ADAPTER path=hardware calls=256 total_cycles=965407 cycles_per_call=3771
+SEL4_RPC_ADAPTER path=software calls=256 total_cycles=1310166 cycles_per_call=5117
+SEL4_RPC_ADAPTER path=notification calls=256 total_cycles=2524121 cycles_per_call=9859
+SEL4_RPC_ADAPTER path=software-fallback calls=8 total_cycles=48794 cycles_per_call=6099
+SEL4_RPC_DISTRIBUTION path=in-process samples=64 min=2912 median=2912 p95=5075 max=5084
+SEL4_RPC_DISTRIBUTION path=hardware samples=64 min=3503 median=3503 p95=5804 max=6532
+SEL4_RPC_DISTRIBUTION path=software samples=64 min=4767 median=4774 p95=6992 max=7710
+SEL4_RPC_DISTRIBUTION path=notification samples=64 min=9299 median=9313 p95=11545 max=12306
+SEL4_RPC_TIMEBASE counter=blackparrot-global-cycle-csr-0xcc0 scope=core-wide
+SEL4_RPC_COMPONENTS path=in-process samples=64 pre_median=28 service_median=2877 post_median=7
+SEL4_RPC_COMPONENTS path=hardware samples=64 pre_median=417 service_median=2878 post_median=208
+SEL4_RPC_COMPONENTS path=software samples=64 pre_median=983 service_median=2886 post_median=905
+SEL4_RPC_COMPONENTS path=notification samples=64 pre_median=3292 service_median=2891 post_median=3128
+SEL4_RPC_NOTIFICATION_BASELINE mailbox=shared-rw data-region=server-ro request-signal=notification reply-signal=notification
+SEL4_RPC_CACHE_STATE kind=l1d-cold lower-cache=warm method=blackparrot-flush-all samples=64
+SEL4_RPC_DISTRIBUTION path=l1d-cold/in-process samples=64 min=3857 median=3857 p95=7553 max=18675
+SEL4_RPC_DISTRIBUTION path=l1d-cold/hardware samples=64 min=4818 median=4818 p95=8785 max=12652
+SEL4_RPC_DISTRIBUTION path=l1d-cold/software samples=64 min=8176 median=8245 p95=12559 max=13057
+SEL4_RPC_DISTRIBUTION path=l1d-cold/notification samples=64 min=13462 median=14112 p95=17886 max=18342
+SEL4_RPC_CACHE_STATE kind=data-hierarchy-cold l1d=cold l2=cold l1i=warm dram-row=uncontrolled method=4x-l2-evict samples=64
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/in-process samples=64 min=4339 median=4349 p95=8365 max=9498
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/hardware samples=64 min=5468 median=5476 p95=9781 max=10910
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/software samples=64 min=8560 median=8877 p95=12165 max=12985
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/notification samples=64 min=13169 median=13777 p95=17106 max=17731
+Test SEL4IPCRPC0002 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              771 (             303)
+INFO:    ps.cpp: minstret (instructions retired):       61,078,070 (         3a3fa36)
+INFO:    ps.cpp: minstret delta:                        61,077,299 (         3a3f733)
+INFO:    ps.cpp: MTIME start:                            5,878,840 (          59b438)
+INFO:    ps.cpp: MTIME stop:                            49,157,977 (         2ee1759)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          43,279,137 (         2946321)
+INFO:    ps.cpp: IPC        :                             0.176405
+INFO:    ps.cpp: minstret (instructions retired):       61,078,151 (         3a3fa87)
+INFO:    ps.cpp: wall clock time                :    8,655,877,161 (       203ee3429) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,986,202.85 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3d08000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+RUNNER_EXIT=0
+SEL4_RPC_SWEEP_PROGRESS workload=4 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=5 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=6 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=7 path=early-meta
+SEL4_RPC_KVAPP path=hardware requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=366735
+SEL4_RPC_DISTRIBUTION path=kvapp/hardware samples=64 min=1267 median=5898 p95=10766 max=12170
+SEL4_RPC_SWEEP_SKIPPED path=hardware-raw-client reason=probe-disabled
+SEL4_RPC_DISTRIBUTION path=sweep/null/in-process samples=64 min=33 median=33 p95=33 max=33
+SEL4_RPC_DISTRIBUTION path=sweep/null/software samples=64 min=1788 median=1795 p95=1849 max=3995
+SEL4_RPC_DISTRIBUTION path=sweep/null/hardware samples=64 min=559 median=559 p95=559 max=2905
+SEL4_RPC_DISTRIBUTION path=sweep/null/hardware-raw-early-meta samples=64 min=283 median=284 p95=284 max=284
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=null failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/in-process samples=64 min=78 median=78 p95=121 max=186
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/software samples=64 min=1906 median=2110 p95=4171 max=5022
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/hardware samples=64 min=635 median=761 p95=831 max=3956
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/hardware-raw-early-meta samples=64 min=344 median=402 p95=471 max=2825
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=kv-get failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/in-process samples=64 min=187 median=187 p95=187 max=187
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/software samples=64 min=1969 median=1977 p95=4151 max=4178
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/hardware samples=64 min=732 median=732 p95=736 max=3881
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/hardware-raw-early-meta samples=64 min=441 median=441 p95=442 max=2738
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute16 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/in-process samples=64 min=571 median=571 p95=571 max=2721
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/software samples=64 min=2353 median=2361 p95=4546 max=5280
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/hardware samples=64 min=1116 median=1116 p95=1120 max=3419
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/hardware-raw-early-meta samples=64 min=825 median=825 p95=826 max=3801
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute64 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/in-process samples=64 min=2107 median=2107 p95=4256 max=4921
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/software samples=64 min=3893 median=3901 p95=6086 max=6834
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/hardware samples=64 min=2652 median=2652 p95=2656 max=2656
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/hardware-raw-early-meta samples=64 min=2361 median=2361 p95=4636 max=5333
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute256 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/in-process samples=64 min=8251 median=8251 p95=10406 max=11065
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/software samples=64 min=10043 median=10065 p95=12236 max=12957
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/hardware samples=64 min=8796 median=8800 p95=11773 max=11788
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/hardware-raw-early-meta samples=64 min=8505 median=8506 p95=10783 max=11467
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute1024 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/in-process samples=64 min=32827 median=34969 p95=35634 max=35642
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/software samples=64 min=34641 median=36798 p95=37532 max=37548
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/hardware samples=64 min=35660 median=35660 p95=36349 max=36349
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/hardware-raw-early-meta samples=64 min=35356 median=35356 p95=36045 max=36045
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute4096 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/in-process samples=64 min=120 median=149 p95=187 max=3720
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/software samples=64 min=2174 median=2243 p95=4486 max=5211
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/hardware samples=64 min=786 median=847 p95=900 max=958
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/hardware-raw-early-meta samples=64 min=403 median=512 p95=621 max=3924
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=btree-get failed=0
+SEL4_RPC_SWEEP_PROGRESS path=lean bound
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=0
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=1
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=2
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=3
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=4
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=5
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=6
+SEL4_RPC_SWEEP_PROGRESS path=lean workload=7
+SEL4_RPC_DISTRIBUTION path=sweep/null/lean-final samples=64 min=106 median=112 p95=113 max=113
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=null failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/lean-final samples=64 min=171 median=286 p95=342 max=405
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=kv-get failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/lean-final samples=64 min=271 median=277 p95=278 max=2617
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute16 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/lean-final samples=64 min=655 median=661 p95=676 max=3680
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute64 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/lean-final samples=64 min=2191 median=2198 p95=4473 max=5171
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute256 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/lean-final samples=64 min=8341 median=8342 p95=10619 max=11316
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute1024 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/lean-final samples=64 min=35193 median=35193 p95=35882 max=35882
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=compute4096 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/lean-final samples=64 min=321 median=408 p95=493 max=3606
+SEL4_RPC_SWEEP_FAILURES path=lean-final workload=btree-get failed=0
+SEL4_RPC_KVAPP path=lean-final requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=227892
+SEL4_RPC_DISTRIBUTION path=kvapp/lean-final samples=64 min=818 median=3556 p95=6261 max=9414
+SEL4_RPC_FIRST_SAMPLE path=sweep/null/checked-words cycles=1613
+SEL4_RPC_DISTRIBUTION path=sweep/null/checked-words samples=64 min=440 median=440 p95=440 max=440
+SEL4_RPC_FIRST_SAMPLE path=sweep/kv-get/checked-words cycles=839
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/checked-words samples=64 min=509 median=609 p95=683 max=3028
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute16/checked-words cycles=739
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/checked-words samples=64 min=590 median=590 p95=590 max=2885
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute64/checked-words cycles=1062
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/checked-words samples=64 min=974 median=974 p95=974 max=3951
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute256/checked-words cycles=2555
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/checked-words samples=64 min=2510 median=2510 p95=2510 max=4787
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute1024/checked-words cycles=10994
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/checked-words samples=64 min=8654 median=8654 p95=10931 max=10931
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute4096/checked-words cycles=36261
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/checked-words samples=64 min=35507 median=35507 p95=36192 max=36192
+SEL4_RPC_FIRST_SAMPLE path=sweep/btree-get/checked-words cycles=1084
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/checked-words samples=64 min=682 median=791 p95=873 max=3284
+SEL4_RPC_KVAPP path=checked-words requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=337019
+SEL4_RPC_DISTRIBUTION path=kvapp/checked-words samples=64 min=1169 median=5360 p95=9788 max=10941
+SEL4_RPC_KV_SAVE run=0 registers=0 cycles=330878 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=1 registers=8 cycles=333808 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=2 registers=8 cycles=337351 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=3 registers=0 cycles=327965 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=4 registers=8 cycles=332505 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=5 registers=0 cycles=326976 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=6 registers=0 cycles=327920 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_SAVE run=7 registers=8 cycles=333027 checksum=0xc847fc939ad9c437
+SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified tcb-control=verified cap-delete=verified rebind=verified
+SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified
+SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified rebind=verified
+SEL4_RPC_LIBRARY_TLS initialized=73 replies=74,75
+SEL4_RPC_CALLER_BADGE value=24090 software=verified hardware=verified
+SEL4_RPC_WORKLOAD name=libc-bounded-search bytes=1024
+SEL4_RPC_ADAPTER path=in-process calls=256 total_cycles=799706 cycles_per_call=3123
+SEL4_RPC_ADAPTER path=hardware calls=256 total_cycles=965407 cycles_per_call=3771
+SEL4_RPC_ADAPTER path=software calls=256 total_cycles=1310166 cycles_per_call=5117
+SEL4_RPC_ADAPTER path=notification calls=256 total_cycles=2524121 cycles_per_call=9859
+SEL4_RPC_ADAPTER path=software-fallback calls=8 total_cycles=48794 cycles_per_call=6099
+SEL4_RPC_DISTRIBUTION path=in-process samples=64 min=2912 median=2912 p95=5075 max=5084
+SEL4_RPC_DISTRIBUTION path=hardware samples=64 min=3503 median=3503 p95=5804 max=6532
+SEL4_RPC_DISTRIBUTION path=software samples=64 min=4767 median=4774 p95=6992 max=7710
+SEL4_RPC_DISTRIBUTION path=notification samples=64 min=9299 median=9313 p95=11545 max=12306
+SEL4_RPC_TIMEBASE counter=blackparrot-global-cycle-csr-0xcc0 scope=core-wide
+SEL4_RPC_COMPONENTS path=in-process samples=64 pre_median=28 service_median=2877 post_median=7
+SEL4_RPC_COMPONENTS path=hardware samples=64 pre_median=417 service_median=2878 post_median=208
+SEL4_RPC_COMPONENTS path=software samples=64 pre_median=983 service_median=2886 post_median=905
+SEL4_RPC_COMPONENTS path=notification samples=64 pre_median=3292 service_median=2891 post_median=3128
+SEL4_RPC_NOTIFICATION_BASELINE mailbox=shared-rw data-region=server-ro request-signal=notification reply-signal=notification
+SEL4_RPC_CACHE_STATE kind=l1d-cold lower-cache=warm method=blackparrot-flush-all samples=64
+SEL4_RPC_DISTRIBUTION path=l1d-cold/in-process samples=64 min=3857 median=3857 p95=7553 max=18675
+SEL4_RPC_DISTRIBUTION path=l1d-cold/hardware samples=64 min=4818 median=4818 p95=8785 max=12652
+SEL4_RPC_DISTRIBUTION path=l1d-cold/software samples=64 min=8176 median=8245 p95=12559 max=13057
+SEL4_RPC_DISTRIBUTION path=l1d-cold/notification samples=64 min=13462 median=14112 p95=17886 max=18342
+SEL4_RPC_CACHE_STATE kind=data-hierarchy-cold l1d=cold l2=cold l1i=warm dram-row=uncontrolled method=4x-l2-evict samples=64
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/in-process samples=64 min=4339 median=4349 p95=8365 max=9498
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/hardware samples=64 min=5468 median=5476 p95=9781 max=10910
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/software samples=64 min=8560 median=8877 p95=12165 max=12985
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/notification samples=64 min=13169 median=13777 p95=17106 max=17731
+Test SEL4IPCRPC0002 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              771 (             303)
+INFO:    ps.cpp: minstret (instructions retired):       61,078,070 (         3a3fa36)
+INFO:    ps.cpp: minstret delta:                        61,077,299 (         3a3f733)
+INFO:    ps.cpp: MTIME start:                            5,878,840 (          59b438)
+INFO:    ps.cpp: MTIME stop:                            49,157,977 (         2ee1759)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          43,279,137 (         2946321)
+INFO:    ps.cpp: IPC        :                             0.176405
+INFO:    ps.cpp: minstret (instructions retired):       61,078,151 (         3a3fa87)
+INFO:    ps.cpp: wall clock time                :    8,655,877,161 (       203ee3429) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,986,202.85 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3d08000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-12-11 01:55:39+0000
