@@ -1,0 +1,58 @@
+--- a/src/tests/sel4_rpc_adapter_test.c
++++ b/src/tests/sel4_rpc_adapter_test.c
+@@ -94,6 +94,7 @@
+ #endif
+     software_calls=hardware_calls=0;
+     const uint64_t begin=cycles();
++    uint64_t configured=begin, worker_ready=begin;
+     sel4utils_process_t worker={0};vka_object_t control={0},endpoint={0};
+     cspacepath_t caller_endpoint={0};
+     void *shared=NULL,*remote_shared=NULL,*shadow=NULL;
+@@ -119,6 +120,7 @@
+         config=process_config_fault_endpoint(config,(vka_object_t){.cptr=env->endpoint});
+ #endif
+         test_eq(sel4utils_configure_process_custom(&worker,&env->vka,&env->vspace,config),0);
++        configured=cycles();
+         shared=vspace_new_pages(&env->vspace,seL4_AllRights,pages,seL4_PageBits);test_assert(shared);
+         remote_shared=vspace_share_mem(&env->vspace,&worker.vspace,shared,pages,seL4_PageBits,seL4_AllRights,true);
+         test_assert(remote_shared);
+@@ -157,6 +159,7 @@
+         test_eq(seL4_MessageInfo_get_length(ready),3);
+         uint64_t entry=seL4_GetMR(0),gp=seL4_GetMR(1),tp=seL4_GetMR(2);
+         seL4_Yield(); /* let ready sender become the endpoint's blocked receiver */
++        worker_ready=cycles();
+ #ifdef CONFIG_PLAT_BLACKPARROT
+         if(mode==2){
+             shadow=vspace_new_pages(&worker.vspace,seL4_AllRights,SHADOW_PAGES,seL4_PageBits);test_assert(shadow);
+@@ -244,6 +247,7 @@
+     else prpc_dispatch(&local,&lifecycle);
+     test_eq(lifecycle.status,0);test_eq(lifecycle.service_status,0);
+     uint64_t finalized=cycles();
++    uint64_t releasing=finalized, destroyed=finalized;
+     if(mode){
+ #ifdef CONFIG_PLAT_BLACKPARROT
+         if(mode==2)test_eq(protected_rpc_blackparrot_unbind((protected_rpc_endpoint_t){caller_endpoint.capPtr}),PROTECTED_RPC_OK);
+@@ -254,7 +258,9 @@
+         vspace_unmap_pages(&worker.vspace,remote_shared,pages,seL4_PageBits,VSPACE_FREE);
+         if(shadow)for(unsigned n=0;n<SHADOW_PAGES;n++)
+             vspace_unmap_pages(&worker.vspace,(char *)shadow+n*4096,1,seL4_PageBits,VSPACE_FREE);
++        releasing=cycles();
+         worker.fault_endpoint.cptr=0;sel4utils_destroy_process(&worker,&env->vka);
++        destroyed=cycles();
+         /* Free individually: the pinned bulk-unmap implementation consults
+          * the first page's allocation cookie on every iteration. */
+         for(unsigned n=0;n<pages;n++)
+@@ -279,6 +285,13 @@
+            " hardware=%" PRIu64 " run=%" PRIu64 " lifetime=%" PRIu64 "\n",
+            fixture, mode, batch, reports * 64, reports * 64 / batch, software_calls, hardware_calls,
+            report_cycles, finished-begin);
++    printf("EVENT_PHASE pos=%u configure=%" PRIu64 " start=%" PRIu64
++           " route=%" PRIu64 " init=%" PRIu64 " processing=%" PRIu64
++           " close=%" PRIu64 " release=%" PRIu64 " destroy=%" PRIu64
++           " caller_cleanup=%" PRIu64 "\n",
++           fixture, configured-begin, worker_ready-configured, prepared-worker_ready,
++           initialized-prepared, processed-initialized, finalized-processed,
++           releasing-finalized, destroyed-releasing, finished-destroyed);
+     return sel4test_get_result();
+ #else
+     stats->setup=prepared-begin;stats->init=initialized-prepared;stats->run=processed-initialized;

@@ -16,3 +16,5 @@ Six guest boots rotated direct calls, ordinary IPC and protected RPC at one and 
 [Data and workload](../../../applications/event_report/README.md) · [Repeated-day comparison](../eight-reports/README.md) · [All measured cycles](fpga.csv) · [Summary by batch size](summary.txt) · [Guest identities](images.json) · [Board session](session.txt)
 
 Reproduce the summary with `python3 software/applications/event_report/check_fpga.py --reports 8 software/results/event-report/distinct-days/day?.log.gz` from the repository root.
+
+[Startup and teardown measurements](stages/README.md) separate process configuration, call-path setup and cleanup in a six-boot follow-up.
