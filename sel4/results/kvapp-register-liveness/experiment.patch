@@ -1,0 +1,79 @@
+diff --git a/sel4/sel4test/sel4_rpc_adapter_test.c b/sel4/sel4test/sel4_rpc_adapter_test.c
+index 03839922e..424e10e25 100644
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -570,23 +570,21 @@ static int kvapp_lease_lookup(void *ctx, unsigned count, const uint64_t *keys,
+ static int kvapp_lease_sweep(protected_rpc_endpoint_t endpoint,
+                              const protected_rpc_blackparrot_binding_t *binding)
+ {
+-    static const unsigned intervals[] = {0, 64, 32, 16, 8, 4, 1};
+-    const unsigned cases = sizeof(intervals) / sizeof(intervals[0]);
+-    for (unsigned pass = 0; pass < 2; pass++) {
+-        for (unsigned i = 0; i < cases; i++) {
+-            unsigned interval = intervals[pass ? cases - 1 - i : i];
+-            kvapp_lease_t lease = {.endpoint = endpoint, .binding = binding, .interval = interval};
+-            sel4_rpc_kvapp_result_t result;
+-            sel4_rpc_kvapp_run(NULL, kvapp_lease_lookup, &lease, kvapp_clock, kvapp_samples, &result);
+-            unsigned expected = interval ? SEL4_RPC_KVAPP_MEASURED / interval : 0;
+-            if (result.failures || result.checksum != kvapp_direct_checksum ||
+-                result.lookups != SEL4_RPC_KVAPP_LOOKUPS || lease.request != SEL4_RPC_KVAPP_REQUESTS ||
+-                lease.rebinds != expected) return 0;
+-            printf("SEL4_RPC_KV_LEASE pass=%u interval=%u rebinds=%u cycles=%" PRIu64
+-                   " checksum=0x%" PRIx64 "\n", pass, interval, lease.rebinds,
+-                   result.total_cycles, result.checksum);
+-        }
+-    }
++    extern unsigned kvapp_save_registers;
++    static const unsigned save_order[] = {0, 1, 1, 0, 1, 0, 0, 1};
++    for (unsigned run = 0; run < sizeof(save_order) / sizeof(save_order[0]); run++) {
++        kvapp_save_registers = save_order[run];
++        kvapp_lease_t lease = {.endpoint = endpoint, .binding = binding};
++        sel4_rpc_kvapp_result_t result;
++        sel4_rpc_kvapp_run(NULL, kvapp_lease_lookup, &lease, kvapp_clock, kvapp_samples, &result);
++        if (result.failures || result.checksum != kvapp_direct_checksum ||
++            result.lookups != SEL4_RPC_KVAPP_LOOKUPS || lease.request != SEL4_RPC_KVAPP_REQUESTS ||
++            lease.rebinds) return 0;
++        printf("SEL4_RPC_KV_SAVE run=%u registers=%u cycles=%" PRIu64
++               " checksum=0x%" PRIx64 "\n", run, 8 * save_order[run],
++               result.total_cycles, result.checksum);
++    }
++    kvapp_save_registers = 0;
+     return 1;
+ }
+ 
+diff --git a/sel4/src/protected_rpc_hardware_blackparrot.c b/sel4/src/protected_rpc_hardware_blackparrot.c
+index 66a0d59b9..020e1638c 100644
+--- a/sel4/src/protected_rpc_hardware_blackparrot.c
++++ b/sel4/src/protected_rpc_hardware_blackparrot.c
+@@ -236,6 +236,7 @@ uint64_t protected_rpc_blackparrot_raw_call(uint64_t words[BP_RPC_MAX_WORDS],
+ }
+ 
+ #if !defined(PROTECTED_RPC_BLACKPARROT_TEST_HOOK) && defined(__riscv)
++unsigned kvapp_save_registers;
+ uint64_t protected_rpc_blackparrot_call_fast(
+     uint64_t words[BP_RPC_MAX_WORDS], uint64_t length, uint64_t *reply_meta)
+ {
+@@ -247,11 +248,20 @@ uint64_t protected_rpc_blackparrot_call_fast(
+     register uint64_t a1 __asm__("a1") = words[1];
+     register uint64_t a2 __asm__("a2") = words[2];
+     register uint64_t a3 __asm__("a3") = words[3];
++    register unsigned save __asm__("t0") = kvapp_save_registers;
+     __asm__ volatile(
+-        "nop\nnop\nnop\nnop\n"
+-        "csrrw a4, 0x808, a4"
++        "addi sp, sp, -64\n"
++        "beqz t0, 1f\n"
++        "sd s0, 0(sp)\nsd s1, 8(sp)\nsd s2, 16(sp)\nsd s3, 24(sp)\n"
++        "sd s4, 32(sp)\nsd s5, 40(sp)\nsd s6, 48(sp)\nsd a6, 56(sp)\n"
++        "1: nop\nnop\nnop\nnop\n"
++        "csrrw a4, 0x808, a4\n"
++        "beqz t0, 2f\n"
++        "ld s0, 0(sp)\nld s1, 8(sp)\nld s2, 16(sp)\nld s3, 24(sp)\n"
++        "ld s4, 32(sp)\nld s5, 40(sp)\nld s6, 48(sp)\nld a6, 56(sp)\n"
++        "2: addi sp, sp, 64"
+         : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3), "+r"(a4), "+r"(a5)
+-        :
++        : "r"(save)
+         : "memory");
+     words[0] = a0;
+     words[1] = a1;

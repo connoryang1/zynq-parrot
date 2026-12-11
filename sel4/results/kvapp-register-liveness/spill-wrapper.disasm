@@ -1,0 +1,44 @@
+00000000000212ee <protected_rpc_blackparrot_call_fast>:
+   212ee:	882a                	mv	a6,a0
+   212f0:	00065337          	lui	t1,0x65
+   212f4:	0ff5f793          	zext.b	a5,a1
+   212f8:	88b2                	mv	a7,a2
+   212fa:	00023703          	ld	a4,0(tp) # 0 <bound_token>
+   212fe:	6108                	ld	a0,0(a0)
+   21300:	00883583          	ld	a1,8(a6)
+   21304:	01083603          	ld	a2,16(a6)
+   21308:	01883683          	ld	a3,24(a6)
+   2130c:	16032283          	lw	t0,352(t1) # 65160 <kvapp_save_registers>
+   21310:	7139                	addi	sp,sp,-64
+   21312:	00028a63          	beqz	t0,21326 <protected_rpc_blackparrot_call_fast+0x38>
+   21316:	e022                	sd	s0,0(sp)
+   21318:	e426                	sd	s1,8(sp)
+   2131a:	e84a                	sd	s2,16(sp)
+   2131c:	ec4e                	sd	s3,24(sp)
+   2131e:	f052                	sd	s4,32(sp)
+   21320:	f456                	sd	s5,40(sp)
+   21322:	f85a                	sd	s6,48(sp)
+   21324:	fc42                	sd	a6,56(sp)
+   21326:	0001                	nop
+   21328:	0001                	nop
+   2132a:	0001                	nop
+   2132c:	0001                	nop
+   2132e:	80871773          	csrrw	a4,0x808,a4
+   21332:	00028a63          	beqz	t0,21346 <protected_rpc_blackparrot_call_fast+0x58>
+   21336:	6402                	ld	s0,0(sp)
+   21338:	64a2                	ld	s1,8(sp)
+   2133a:	6942                	ld	s2,16(sp)
+   2133c:	69e2                	ld	s3,24(sp)
+   2133e:	7a02                	ld	s4,32(sp)
+   21340:	7aa2                	ld	s5,40(sp)
+   21342:	7b42                	ld	s6,48(sp)
+   21344:	7862                	ld	a6,56(sp)
+   21346:	6121                	addi	sp,sp,64
+   21348:	00a83023          	sd	a0,0(a6)
+   2134c:	00b83423          	sd	a1,8(a6)
+   21350:	00c83823          	sd	a2,16(a6)
+   21354:	00d83c23          	sd	a3,24(a6)
+   21358:	00f8b023          	sd	a5,0(a7)
+   2135c:	853a                	mv	a0,a4
+   2135e:	8082                	ret
+
