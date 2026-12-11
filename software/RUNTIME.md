@@ -83,6 +83,8 @@ The target interval includes the common API, every call in the operation, packin
 
 Physical measurements use the accepted integer-only two-physical/four-logical-context PYNQ-Z2 route: top `a0d6756c`, RTL `2d744151`, bitstream `b78b54c3`, reviewed runner `2dd9c411`. Exact full hashes are retained in the evidence manifest. There is no seL4 software in these tests. Native and FPGA measurements are separate experiments; different processors/environments preclude a hardware-versus-process speedup claim.
 
+Comparing three paths within each bare-metal FPGA trial shows that the in-domain runtime already incurred 53.5–79.7% of the extra cycles of a protected library operation over a direct handler call. This range covers all 63 workload/trial pairs. [Runtime overhead accounting](results/alignment/runtime-premium/README.md)
+
 Native checks cover the same 21 operations through handler, direct runtime and isolated process. Three trials each use 128 per-operation samples and an adaptive batch lasting at least 20 ms with no clock calls inside the batch, caller/worker pinned to one allowed CPU. The host clock floor is about 9 microseconds, so small-call percentiles cannot resolve runtime overhead; no timer value is subtracted. Reported native comparisons use the median/range of three batch averages. For example, final 3 KiB JSON costs 12,780 ns through direct runtime versus 98,660 ns through the process; the complete four-call digest costs 8,637 versus 305,374 ns. Shared-host contention/frequency/cache state remain uncontrolled. Native init includes spawn/dlopen; direct init excludes dlopen.
 
 ## Reproduction and evidence
