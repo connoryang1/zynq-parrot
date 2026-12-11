@@ -1,0 +1,70 @@
+--- a/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_adapter_test.c
++++ b/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_adapter_test.c
+@@ -2305,7 +2305,7 @@
+             if (!shard_lookup(&shards[j], 0, keys+i, values+i, 1)) return -1;
+     }
+     const unsigned visits[][8] = {{2,16,4,12,16,2,12,4}, {1,1,1,31,31,1,1,1}};
+-    enum { ALL_IPC, ALL_PROTECTED, KNOWN_LENGTH, ONLINE };
++    enum { SCAN_QUEUE = 256, STORED_LENGTH, POLICIES };
+     for (unsigned pass = 0; pass < 2; pass++) {
+         for (unsigned step = 0; step < 2; step++) {
+             unsigned shape = pass ? 1 - step : step;
+@@ -2318,9 +2318,10 @@
+                 }
+             }
+             if (count != 68) return -1;
+-            for (unsigned pos = 0; pos < 4; pos++) {
+-                unsigned mode = pass ? 3 - pos : pos;
+-                unsigned previous = 2, streak = 0, bindings = 0, protected_calls = 0;
++            for (unsigned pos = 0; pos < POLICIES; pos++) {
++                unsigned order = pass ? POLICIES - 1 - pos : pos;
++                unsigned mode = (71 * order + 19) % POLICIES;
++                unsigned previous = 2, visit = 0, bindings = 0, protected_calls = 0;
+                 int bound = 0;
+                 uint64_t begin = read_cycles();
+                 for (unsigned i = 0; i < count; i++) {
+@@ -2330,17 +2331,26 @@
+                             return -1;
+                         previous = id;
+                         bound = 0;
+-                        streak = 0;
++                        int use_hardware;
++                        if (mode == SCAN_QUEUE) {
++                            unsigned length = 1;
++                            while (length < 8 && i + length < count &&
++                                   destination[i + length] == id) length++;
++                            use_hardware = length == 8;
++                        } else if (mode == STORED_LENGTH) {
++                            use_hardware = remaining[i] >= 8;
++                        } else {
++                            use_hardware = (mode >> visit) & 1u;
++                        }
++                        visit++;
++                        if (use_hardware) {
++                            if (protected_rpc_blackparrot_bind(shards[id].rpc, &shards[id].binding) != PROTECTED_RPC_OK)
++                                return -1;
++                            bound = 1;
++                            bindings++;
++                        }
+                     }
+-                    streak++;
+                     lookup_shard_t *worker = &shards[id];
+-                    if (!bound && (mode == ALL_PROTECTED || (mode == ONLINE && streak == 8) ||
+-                        (mode == KNOWN_LENGTH && streak == 1 && remaining[i] >= 8))) {
+-                        if (protected_rpc_blackparrot_bind(worker->rpc, &worker->binding) != PROTECTED_RPC_OK)
+-                            return -1;
+-                        bound = 1;
+-                        bindings++;
+-                    }
+                     unsigned offset = (4 * i) % 64;
+                     if (!shard_lookup(worker, bound, keys + offset, values + offset, 4))
+                         return -1;
+@@ -2349,7 +2359,7 @@
+                 if (bound && protected_rpc_blackparrot_unbind(shards[previous].rpc) != PROTECTED_RPC_OK)
+                     return -1;
+                 uint64_t elapsed = read_cycles() - begin;
+-                printf("SHARD_ONLINE pass=%u shape=%u mode=%u calls=%u protected=%u bindings=%u cycles=%" PRIu64 "\n",
++                printf("SHARD_QUEUE pass=%u shape=%u mode=%u calls=%u protected=%u bindings=%u cycles=%" PRIu64 "\n",
+                        pass, shape, mode, count, protected_calls, bindings, elapsed);
+             }
+         }

@@ -1,0 +1,7 @@
+# Choosing a binding from queued destinations
+
+The earlier experiment gave the short-call dispatcher a precomputed visit length. Here it receives an already populated array of destinations and reads ahead until it finds eight consecutive calls to the same worker, reaches a different worker or runs out of work. All reads used for this decision fall inside the timed interval. The queue is local to one dispatcher and all requests are already available.
+
+For each of the two existing eight-visit schedules, measure every one of the 256 choices of which visits use protected RPC. A visit uses one transport from start to finish and relinquishes its binding at the next destination. Also run the eight-call threshold using stored lengths and using the queue scan. The test returns to ordinary IPC between protected visits. Each phase checks the results of 272 key lookups. Each boot runs every phase twice in opposite orders.
+
+Before timing, choose the fastest fixed assignment by the sum of its two passes on the first boot. Evaluate that assignment on boots two and three without reselection. Compare the queue scan with ordinary IPC, the stored-length threshold and the assignment selected on boot one. The selected assignment knows the entire schedule in advance. It provides an empirical benchmark for this visit-level choice. The comparison excludes time spent accumulating requests and communicating with queue producers.
