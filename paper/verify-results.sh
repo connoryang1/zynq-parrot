@@ -67,6 +67,12 @@ checkout "$work/library" 77ad7562d88d2f74e44c6ebae8405c3ef3359b63 <<'PATHS'
 PATHS
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+queue_model="$root/sel4/results/two-service-btree/register-batches/reuse-model"
+ready="$queue_model/mixed/online/lookahead"
+trace="$queue_model/trace"
+python3 "$ready/compare.py" "$ready"/boot?.log.gz | cmp - "$ready/cycles.csv"
+python3 "$trace/compare.py" --lookahead "$trace"/lookahead/boot?.log.gz | cmp - "$trace/lookahead/cycles.csv"
+echo 'Verified queued-destination decisions on constructed and cache-replay schedules (6 boots).'
 counts="$root/sel4/results/kvapp-register-liveness/kernel-fastpath/counters"
 python3 "$counts/summarize.py" "$counts"/count?.log | cmp - "$counts/counts.csv"
 echo 'Verified Call and ReplyRecv fastpath counters for each index phase (2 boots).'

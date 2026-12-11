@@ -4,7 +4,7 @@
 
 ## Reproduce the paper results from the FPGA records
 
-Run `bash paper/verify-results.sh` from a repository checkout. The [verification script](verify-results.sh) uses Bash, Git, Python 3, a native C compiler and standard Unix tools. It reads the index fastpath counters, log-report timings and live-network records from the checkout and fetches the other pinned records from GitHub. It uses temporary sparse checkouts and removes them on exit. No FPGA, RISC-V toolchain or Python packages are needed to analyze the records.
+Run `bash paper/verify-results.sh` from a repository checkout. The [verification script](verify-results.sh) uses Bash, Git, Python 3, a native C compiler and standard Unix tools. It reads the queue-scan results, index fastpath counters, log-report timings and live-network records from the checkout and fetches the other pinned records from GitHub. It uses temporary sparse checkouts and removes them on exit. No FPGA, RISC-V toolchain or Python packages are needed to analyze the records.
 
 | Experiment | Result the reader can check | Guest boots |
 |---|---|---:|
@@ -20,6 +20,8 @@ Run `bash paper/verify-results.sh` from a repository checkout. The [verification
 | seL4 B+tree | An already-bound service saved 22.5% against the register/shared-page IPC comparator | 3 |
 | Trace-paced lwIP | p99 response time fell by 5.2%, 15.9% and 3.6% on three in-memory arrival schedules | 3 |
 | Known queue length | Binding when at least eight calls were ready saved 14.5% and 27.3% on two constructed schedules | 3 |
+| Scanning a ready queue | The eight-call rule selected the fastest visit assignment on both constructed schedules, with every assignment timed on the FPGA | 3 |
+| Scanning the cache replay | Looking ahead used 1.50% fewer cycles than ordinary IPC, while waiting for the eighth request used 4.65% more | 3 |
 | Cache-trace placement | Keeping the busier of two workers bound increased total cycles by 2.7% across three replay windows | 3 |
 | Placement using recent traffic | Binding the previously busy worker cost 10.2% more cycles over the first three selected windows | 3 |
 

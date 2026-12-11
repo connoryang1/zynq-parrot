@@ -1,3 +1,11 @@
 # Scanning ready requests in the cache replay
 
 Use the original first, middle and last cluster 52 windows and primary two-worker hash assignment. Compare ordinary IPC, binding on the eighth consecutive call, and scanning up to seven further queued destinations at the start of each visit. A scan that finds eight matching calls binds immediately. Include scanning, binding, release and every verified lookup in the timed interval. All requests in the window are resident before timing. Sum the three windows within each boot and pass before comparing cycle counts. No window is selected for its measured performance.
+
+## FPGA results
+
+Over the same 768 requests, the queue scan and the eighth-call rule each bound 12 times. The scan served 115 requests through hardware, while waiting until the eighth call served 31. Compared with ordinary IPC, scanning used **1.50% fewer cycles** (0.78–2.00% fewer over six boot/pass pairs). Waiting for the eighth call used **4.65% more** (4.33–4.91%). Scanning also finished ahead of ordinary IPC separately in all 18 window/pass measurements. Each policy processed one key per call and checked the returned value. [Per-window records](cycles.csv)
+
+The 84 additional protected calls were the first seven calls of the same 12 qualifying visits. Across the full million-request sample, the three hash assignments place 7.56–10.81% of requests in visits of at least eight, versus 2.20–3.34% from the eighth call onward. Those full-trace counts assume a dispatcher can see the required successors when it makes the decision. Only the three 256-request windows were timed. [Full-trace counts and placement assumptions](../README.md)
+
+Apply guest.patch to the parent trace guest and use its original trace_requests.h. The NBF SHA-256 is `8709dc8dfb8b4e0ee94a7add28584aed60ff0dee16ce699169de70b6af072c28` on the R3 bitstream. Run `python3 ../compare.py --lookahead boot?.log.gz` in this directory to regenerate cycles.csv. The checker derives route and binding counts from the header and requires matched guest and runner verdicts. [Protocol recorded before timing](https://github.com/connoryang1/zynq-parrot/blob/b8010e404/sel4/results/two-service-btree/register-batches/reuse-model/trace/lookahead/README.md)
