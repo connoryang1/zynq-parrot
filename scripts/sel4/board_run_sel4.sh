@@ -8,6 +8,9 @@
 # board phase: power cycle, readiness wait, staging, overlay load and runs.
 # Each NBF transcript lands in <out-dir>/<nbf-basename>.log. A failed run
 # triggers power-cycle + overlay reload before the next NBF.
+# Set SKIP_FAILED_REPLICAS=1 to omit later byte-identical NBFs after a guest
+# verdict of failure. Timeouts without a guest verdict still run all replicas.
+# RUN_TIMEOUT_MS bounds each foreground control-program on the board.
 set -u
 out=$1 pkg=$2 bitsha=$3; shift 3
 mkdir -p "$out"; out=$(realpath "$out")
@@ -36,8 +39,17 @@ echo "BOARD_SESSION start=$(date -u +%FT%TZ) pkg=$(sha256sum "$pkg" | cut -c1-16
 recover || { echo "BOARD_FAIL recover"; exit 1; }
 stage_and_load "$@" || { echo "BOARD_FAIL stage/load"; exit 1; }
 rc_all=0
+declare -A failed_images=()
 for nbf in "$@"; do
     name=$(basename "$nbf" .nbf)
+    if [[ ${SKIP_FAILED_REPLICAS:-0} == 1 ]]; then
+        digest=$(sha256sum -- "$nbf") || exit 1
+        digest=${digest%% *}
+        if [[ -n ${failed_images[$digest]:-} ]]; then
+            echo "SKIP $name identical to failed guest ${failed_images[$digest]}" | tee -a "$out/board.log"
+            continue
+        fi
+    fi
     PYNQ_CONTROL_PROGRAM_FOREGROUND=1 \
     PYNQ_CONTROL_PROGRAM_TIMEOUT_MS=${RUN_TIMEOUT_MS:-600000} \
         "$S/run_pynq_serial.sh" "$HOST" "$nbf" > "$out/$name.log" 2>&1
@@ -57,6 +69,10 @@ for nbf in "$@"; do
     echo "RUN $name rc=$rc markers=$pass" | tee -a "$out/board.log"
     if [[ $rc -ne 0 ]]; then
         rc_all=1
+        if [[ ${SKIP_FAILED_REPLICAS:-0} == 1 ]] &&
+           grep -Eq 'Test suite failed|CORE(\[0\])? FAIL' "$out/$name.log"; then
+            failed_images[$digest]=$name
+        fi
         recover && stage_and_load "$@" || { echo "BOARD_FAIL reload"; exit 1; }
     fi
 done
