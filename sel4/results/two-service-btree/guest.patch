@@ -1,0 +1,191 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -2221,12 +2221,130 @@
+ }
+ #endif
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++typedef struct {
++    sel4utils_process_t process;
++    vka_object_t endpoint, ready;
++    cspacepath_t badged;
++    void *stack;
++    protected_rpc_blackparrot_binding_t binding;
++    protected_rpc_endpoint_t rpc;
++    uint64_t tag;
++} lookup_shard_t;
++
++static int start_shard(env_t env, lookup_shard_t *s, uint64_t tag)
++{
++    s->tag = tag;
++    if (vka_alloc_endpoint(&env->vka, &s->endpoint) ||
++        vka_alloc_endpoint(&env->vka, &s->ready)) return 0;
++    sel4utils_process_config_t config = process_config_default_simple(
++        &env->simple, ADAPTER_BP_SERVER_IMAGE, OUR_PRIO);
++    config = process_config_asid_pool(config, env->asid_pool);
++    config = process_config_create_cnode(config, 10);
++    config = process_config_fault_endpoint(config, (vka_object_t){.cptr = env->endpoint});
++    if (sel4utils_configure_process_custom(&s->process,&env->vka,&env->vspace,config)) return 0;
++    s->stack = vspace_new_pages(&s->process.vspace, seL4_AllRights, 1, seL4_PageBits);
++    if (!s->stack) return 0;
++    cspacepath_t ep, control;
++    vka_cspace_make_path(&env->vka, s->endpoint.cptr, &ep);
++    vka_cspace_make_path(&env->vka, s->ready.cptr, &control);
++    seL4_CPtr remote_ep = sel4utils_copy_path_to_process(&s->process, ep);
++    seL4_CPtr remote_ready = sel4utils_copy_path_to_process(&s->process, control);
++    if (remote_ep == (seL4_CPtr)-1 || remote_ready == (seL4_CPtr)-1 ||
++        vka_cspace_alloc_path(&env->vka, &s->badged) ||
++        vka_cnode_mint(&s->badged,&ep,seL4_AllRights,SEL4_RPC_SEARCH_CALLER_BADGE)) return 0;
++    s->rpc.opaque = s->badged.capPtr;
++    char storage[3][WORD_STRING_SIZE], *args[3];
++    sel4utils_create_word_args(storage, args, 3, remote_ep, remote_ready, (seL4_Word)tag);
++    if (sel4utils_spawn_process_v(&s->process, &env->vka, &env->vspace, 3, args, 1)) return 0;
++    seL4_Word badge;
++    seL4_MessageInfo_t ready = seL4_Recv(s->ready.cptr, &badge);
++    if (seL4_MessageInfo_get_length(ready) != 3) return 0;
++    s->binding = (protected_rpc_blackparrot_binding_t){
++        .server_tcb = s->process.thread.tcb.cptr, .server_entry = seL4_GetMR(0),
++        .server_gp = seL4_GetMR(1), .server_tp = seL4_GetMR(2),
++        .server_sp = (uintptr_t)s->stack + BIT(seL4_PageBits), .request_words = 1, .reply_words = 1};
++    seL4_Yield();
++    return 1;
++}
++
++static int shard_lookup(lookup_shard_t *s, int hardware, uint64_t key, uint64_t expected)
++{
++    if (hardware) {
++        protected_rpc_message_t message = {.length = 1, .words = {key}};
++        protected_rpc_word_result_t result = protected_rpc_call_words(s->rpc, &message);
++        return result.disposition == PROTECTED_RPC_ATTEMPT_COMPLETED &&
++               result.status == PROTECTED_RPC_OK && message.length == 1 &&
++               message.words[0] == (expected ^ s->tag);
++    }
++    seL4_Word word = key;
++    seL4_MessageInfo_t result = seL4_CallWithMRs(s->rpc.opaque, seL4_MessageInfo_new(0,0,0,1),
++                                                 &word, NULL, NULL, NULL);
++    return seL4_MessageInfo_get_label(result) == 0 && seL4_MessageInfo_get_length(result) == 1 &&
++           word == (expected ^ s->tag);
++}
++
++static int test_service_switch(env_t env)
++{
++    static lookup_shard_t shards[2];
++    uint64_t keys[64], values[64];
++    for (unsigned j = 0; j < 2; j++)
++        if (!start_shard(env, &shards[j], 71 + j)) return -1;
++    for (unsigned i = 0; i < 64; i++) {
++        keys[i] = sel4_rpc_kv_key(i*37);
++        protected_rpc_message_t value = {0};
++        if (sel4_rpc_kv_get(SEL4_RPC_OP_BTREE_GET, keys[i], &value) != PROTECTED_RPC_OK) return -1;
++        values[i] = value.words[1];
++        for (unsigned j = 0; j < 2; j++)
++            if (!shard_lookup(&shards[j], 0, keys[i], values[i])) return -1;
++    }
++    const unsigned intervals[] = {1, 4, 8, 16, 32};
++    for (unsigned pass = 0; pass < 2; pass++) {
++        for (unsigned k = 0; k < 5; k++) {
++            unsigned interval = intervals[pass ? 4-k : k];
++            for (unsigned pos = 0; pos < 4; pos++) {
++                unsigned mode = pass ? 3-pos : pos;
++                unsigned hw = mode & 1, alternate = mode >> 1;
++                unsigned s = 0, calls[2] = {0}, bindings = 0;
++                uint64_t begin = read_cycles();
++                for (unsigned i = 0; i < 64; i++) {
++                    if (i % interval == 0) {
++                        if (hw && i && protected_rpc_blackparrot_unbind(shards[s].rpc) != PROTECTED_RPC_OK)
++                            return -1;
++                        s = alternate ? (i/interval) % 2 : 0;
++                        if (hw) {
++                            if (protected_rpc_blackparrot_bind(shards[s].rpc, &shards[s].binding) != PROTECTED_RPC_OK)
++                                return -1;
++                            bindings++;
++                        }
++                    }
++                    if (!shard_lookup(&shards[s], hw, keys[i], values[i])) return -1;
++                    calls[s]++;
++                }
++                if (hw && protected_rpc_blackparrot_unbind(shards[s].rpc) != PROTECTED_RPC_OK) return -1;
++                uint64_t elapsed = read_cycles() - begin;
++                printf("SHARD_LOOKUP pass=%u interval=%u mode=%u calls0=%u calls1=%u bindings=%u cycles=%" PRIu64 "\n",
++                       pass, interval, mode, calls[0], calls[1], bindings, elapsed);
++            }
++        }
++    }
++    for (unsigned j = 0; j < 2; j++) {
++        lookup_shard_t *s = &shards[j];
++        destroy_rpc_server(env, &s->process, s->stack, NULL, NULL, &s->ready);
++        vka_cnode_delete(&s->badged);
++        vka_cspace_free(&env->vka, s->badged.capPtr);
++        vka_free_object(&env->vka, &s->endpoint);
++    }
++    return 0;
++}
++#endif
++
+ static int test_sel4_rpc_adapter(env_t env)
+ {
+ #if defined(CONFIG_PLAT_BLACKPARROT)
+     /* The cycle-accurate model runs the focused hardware/fallback gate; QEMU
+      * retains the larger shared-buffer software regression below. */
+-    test_eq(test_blackparrot_hardware_binding(env), 0);
++    test_eq(test_service_switch(env), 0);
+     return sel4test_get_result();
+ #elif defined(SEL4TEST_RPC_ONLY)
+     return test_dedicated_search_server_software(env);
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -175,8 +175,54 @@
+ }
+ #endif
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++static uint64_t shard_tag;
++
++static protected_rpc_status_t shard_get(uint64_t badge, uint64_t key, uint64_t *value)
++{
++    if (badge != SEL4_RPC_SEARCH_CALLER_BADGE) return PROTECTED_RPC_DENIED;
++    protected_rpc_message_t reply = {0};
++    protected_rpc_status_t status = sel4_rpc_kv_get(SEL4_RPC_OP_BTREE_GET, key, &reply);
++    if (status == PROTECTED_RPC_OK) *value = reply.words[1] ^ shard_tag;
++    return status;
++}
++
++static protected_rpc_status_t shard_words(void *cookie, uint64_t badge,
++                                          protected_rpc_message_t *message)
++{
++    (void)cookie;
++    if (message->length != 1) return PROTECTED_RPC_INVALID_ARGUMENT;
++    return shard_get(badge, message->words[0], &message->words[0]);
++}
++
++static int serve_shard(seL4_CPtr endpoint, seL4_CPtr ready, uint64_t tag)
++{
++    static protected_rpc_word_service_t service = {.handler = shard_words};
++    static protected_rpc_blackparrot_lean_server_t entry;
++    protected_rpc_blackparrot_server_runtime_t runtime;
++    shard_tag = tag;
++    if (protected_rpc_blackparrot_server_prepare_words(&service, &entry, &runtime)
++        != PROTECTED_RPC_OK) return -1;
++    seL4_SetMR(0, runtime.server_entry);
++    seL4_SetMR(1, runtime.server_gp);
++    seL4_SetMR(2, runtime.server_tp);
++    seL4_Send(ready, seL4_MessageInfo_new(0, 0, 0, 3));
++    seL4_Word badge, key;
++    seL4_MessageInfo_t message = seL4_RecvWithMRs(endpoint, &badge, &key, NULL, NULL, NULL);
++    for (;;) {
++        int ok = seL4_MessageInfo_get_length(message) == 1 &&
++                 shard_get(badge, key, &key) == PROTECTED_RPC_OK;
++        message = seL4_ReplyRecvWithMRs(endpoint, seL4_MessageInfo_new(ok ? 0 : 1, 0, 0, 1),
++                                        &badge, &key, NULL, NULL, NULL);
++    }
++}
++#endif
++
+ int main(int argc, char **argv)
+ {
++#ifdef CONFIG_PLAT_BLACKPARROT
++    if (argc == 3) return serve_shard(strtoull(argv[0], NULL, 0), strtoull(argv[1], NULL, 0), strtoull(argv[2], NULL, 0));
++#endif
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
+     if (argc == 4
+         && strtoull(argv[3], NULL, 0) == SEL4_RPC_SECOND_CLIENT_MAGIC) {
