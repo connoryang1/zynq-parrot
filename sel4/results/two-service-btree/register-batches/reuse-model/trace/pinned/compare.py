@@ -1,10 +1,15 @@
 """Verify that every request to the chosen worker used its protected binding."""
+import argparse
 import csv
 from pathlib import Path
 import re
 import sys
 
-header = (Path(__file__).resolve().parent.parent / "trace_requests.h").read_text()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--header", type=Path, default=Path(__file__).resolve().parent.parent / "trace_requests.h")
+parser.add_argument("logs", nargs="+", type=Path)
+args = parser.parse_args()
+header = args.header.read_text()
 windows = [[int(n) for n in re.findall(r"\d+", body)]
            for body in re.findall(r"\{([^{}]+)\}", header.split("=", 1)[1])]
 if len(windows) != 3 or any(len(w) != 256 or max(w) >= 128 for w in windows):
@@ -12,8 +17,7 @@ if len(windows) != 3 or any(len(w) != 256 or max(w) >= 128 for w in windows):
 out = csv.writer(sys.stdout, lineterminator="\n")
 out.writerow(("boot","pass","window","calls_worker0","calls_worker1","ordinary_cycles",
               "pin0_cycles","pin1_cycles"))
-for filename in sys.argv[1:]:
-    path = Path(filename)
+for path in args.logs:
     log, _, status = path.read_text().partition("RUNNER_EXIT=")
     if not (status.startswith("0\n") and "Test suite passed." in log and "Test suite failed." not in log
             and "CORE PASS" in log and "BSG PASS" in log):
