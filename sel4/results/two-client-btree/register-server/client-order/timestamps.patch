@@ -1,0 +1,56 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -1829,6 +1829,7 @@
+             test_eq(peer_count, KV_PAIR_REQUESTS);
+             (void)seL4_Recv(c2control.cptr, NULL);
+             if (hw) test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
++            kv_pair_print_order(phase, 0);
+             printf("KV_TWO_CLIENT phase=%u hardware=%u owner=%u peer=%u cycles=%" PRIu64 "\n",
+                    phase, (unsigned)hw, owner_count, peer_count, elapsed);
+         }
+--- a/sel4/sel4test/sel4_rpc_search_service.c
++++ b/sel4/sel4test/sel4_rpc_search_service.c
+@@ -387,10 +387,23 @@
+ 
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
+ #include <sel4/sel4.h>
++#include <stdio.h>
++#include <inttypes.h>
++
++static uint64_t pair_start[KV_PAIR_REQUESTS];
++
++void kv_pair_print_order(unsigned phase, unsigned client)
++{
++    for (unsigned i = 0; i < KV_PAIR_REQUESTS; i++)
++        printf("KV_ORDER phase=%u client=%u index=%u start=%" PRIu64 "\n",
++               phase, client, i, pair_start[i]);
++}
++
+ unsigned kv_pair_run(protected_rpc_endpoint_t ep, unsigned phase, unsigned client)
+ {
+     unsigned verified = 0;
+     for (unsigned i = 0; i < KV_PAIR_REQUESTS; i++) {
++        pair_start[i] = search_read_cycles();
+         uint64_t key = sel4_rpc_kv_key(i * 37 + client * 101);
+         uint64_t expected = key ^ UINT64_C(0xa5a5a5a5a5a5a5a5);
+         if (phase == 1 || phase == 2) {
+--- a/sel4/sel4test/sel4_rpc_search_service.h
++++ b/sel4/sel4test/sel4_rpc_search_service.h
+@@ -32,6 +32,7 @@
+ #define KV_PAIR_REQUESTS 32u
+ #define KV_PAIR_PHASES 4u
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
++void kv_pair_print_order(unsigned phase, unsigned client);
+ unsigned kv_pair_run(protected_rpc_endpoint_t ep, unsigned phase, unsigned client);
+ #endif
+ #define SEL4_RPC_SECOND_CLIENT_MAGIC UINT64_C(0xc11e47)
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -170,6 +170,7 @@
+             (void)seL4_Recv(done, NULL);
+             unsigned passed = ready ? kv_pair_run(ep, phase, 1) : 0;
+             seL4_Send(done, seL4_MessageInfo_new(passed, 0, 0, 0));
++            kv_pair_print_order(phase, 1);
+             if (hw) (void)protected_rpc_blackparrot_unbind(ep);
+             seL4_Send(done, seL4_MessageInfo_new(0, 0, 0, 0));
+         }

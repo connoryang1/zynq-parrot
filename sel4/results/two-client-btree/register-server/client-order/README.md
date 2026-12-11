@@ -1,0 +1,9 @@
+# Did the two clients take turns?
+
+On one FPGA core, successive lookups came from different client processes 366 times out of 378 with protected RPC (96.8%) and 367 out of 378 with ordinary seL4 IPC (97.1%). All 768 checked replies passed across three boots. The longest sequence from one client was two lookups with protected RPC and three with IPC. This establishes that the two clients repeatedly took turns under both transports in this workload.
+
+Each client records the core-wide cycle counter before preparing each request. Its 32 timestamps stay private until both lookup loops complete. Sorting the two timestamp streams gives 63 adjacent pairs per phase. Four phases run per boot in IPC, RPC, RPC, IPC order. These counts measure changes in the client starting a lookup. They do not count intermediate server activations, kernel entries or every scheduler switch. [Per-phase counts](order.csv) · [Board session](board.log)
+
+The original guest measured 10.6% higher median aggregate throughput without tracing. In this diagnostic the instrumented throughput ratios were 1.087, 0.959 and 0.868. Each lookup adds a counter read and memory store. In addition, the peer can start printing after completion rendezvous and before the owner reads its end timestamp, and logging between phases can affect subsequent timing. The diagnostic confirms frequent alternation. It does not independently reproduce the throughput result. [Original timing](../README.md)
+
+Apply timestamps.patch after the parent register-server.patch and its prerequisites. Use the parent configuration. All three boots used guest NBF SHA-256 c60644603837a3ed8aba75f5505a06ae36ec5252cbccb2a3f17e3ef7289df877. Run `python3 order.py order{1,2,3}.log` to reproduce order.csv with Bash. The analyzer checks each boot verdict, reply counts and timestamp order.

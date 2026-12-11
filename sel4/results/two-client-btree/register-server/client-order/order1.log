@@ -1,0 +1,736 @@
+CONTROL_PROGRAM_SHA256=2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30
+RUNNER_STARTED_PID=2389 LOG=/home/xilinx/bp-logs/order1-20261211T071018Z-237519.log STATUS=/home/xilinx/bp-logs/order1-20261211T071018Z-237519.status
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 90000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=0, bitbang=0, dram_init=0, dram_base=0
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbeca46c0 40000004 16 1
+INFO:    Creating host: 0xbeca46c0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3cd0000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3cd0000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1535707
+DEBUG-PS: ps.cpp: 1-1535936
+DEBUG-PS: ps.cpp: 2-1536123
+DEBUG-PS: ps.cpp: 3-1536297
+DEBUG-PS: ps.cpp: 4-1536467
+DEBUG-PS: ps.cpp: 5-1536634
+DEBUG-PS: ps.cpp: 6-1536812
+DEBUG-PS: ps.cpp: 7-1536983
+DEBUG-PS: ps.cpp: 8-1537152
+DEBUG-PS: ps.cpp: 9-1537321
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 116654
+DEBUG-PS: ps.cpp: finished loading 116654 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[80340000..8041bfff]
+Looking for DTB in CPIO archive...found at 80359d68.
+Loaded DTB from 80359d68.
+   paddr=[80219000..80219fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80218fff]
+  vaddr=[ffffffff80200000..ffffffff80218fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 8021a000
+  paddr=[8021a000..8031ffff]
+  vaddr=[10000..115fff]
+  virt_entry=14e2e
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080219000)
+  [ffffffc080219000..ffffffc08021945b)
+  [ffffffc08021a000..ffffffc080320000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... 
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4IPCRPC0002
+Running test SEL4IPCRPC0002 (Backend-neutral protected RPC over ordinary seL4 IPC)
+[0m[1m<<[0m[32mseL4(CPU 0)[0m[1m [bp_rpc_bind/456 T0xffffffc083fc7c00 "" @23816]: BlackParrot RPC bind: caller and server address spaces are not distinct>>[0m
+SEL4_RPC_KVAPP path=in-process requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=191934
+SEL4_RPC_KV_SIZE path=in-process keys=1 requests=8 cycles=6656
+SEL4_RPC_KV_SIZE path=in-process keys=2 requests=8 cycles=10419
+SEL4_RPC_KV_SIZE path=in-process keys=3 requests=8 cycles=14958
+SEL4_RPC_KV_SIZE path=in-process keys=4 requests=8 cycles=19658
+SEL4_RPC_KV_SIZE path=in-process keys=5 requests=8 cycles=26730
+SEL4_RPC_KV_SIZE path=in-process keys=6 requests=8 cycles=31879
+SEL4_RPC_KV_SIZE path=in-process keys=7 requests=8 cycles=38275
+SEL4_RPC_KV_SIZE path=in-process keys=8 requests=8 cycles=43359
+SEL4_RPC_DISTRIBUTION path=kvapp/in-process samples=64 min=660 median=2874 p95=5743 max=8982
+SEL4_RPC_KVAPP path=batched-ipc requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=401437
+SEL4_RPC_KV_SIZE path=batched-ipc keys=1 requests=8 cycles=20540
+SEL4_RPC_KV_SIZE path=batched-ipc keys=2 requests=8 cycles=25933
+SEL4_RPC_KV_SIZE path=batched-ipc keys=3 requests=8 cycles=32264
+SEL4_RPC_KV_SIZE path=batched-ipc keys=4 requests=8 cycles=38700
+SEL4_RPC_KV_SIZE path=batched-ipc keys=5 requests=8 cycles=62889
+SEL4_RPC_KV_SIZE path=batched-ipc keys=6 requests=8 cycles=66963
+SEL4_RPC_KV_SIZE path=batched-ipc keys=7 requests=8 cycles=74198
+SEL4_RPC_KV_SIZE path=batched-ipc keys=8 requests=8 cycles=79950
+SEL4_RPC_DISTRIBUTION path=kvapp/batched-ipc samples=64 min=2477 median=7145 p95=10927 max=11931
+SEL4_RPC_KVAPP path=chunk4-ipc-a requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=374854
+SEL4_RPC_KV_SIZE path=chunk4-ipc-a keys=1 requests=8 cycles=19819
+SEL4_RPC_KV_SIZE path=chunk4-ipc-a keys=2 requests=8 cycles=27672
+SEL4_RPC_KV_SIZE path=chunk4-ipc-a keys=3 requests=8 cycles=32144
+SEL4_RPC_KV_SIZE path=chunk4-ipc-a keys=4 requests=8 cycles=37313
+SEL4_RPC_KV_SIZE path=chunk4-ipc-a keys=5 requests=8 cycles=54460
+SEL4_RPC_KV_SIZE path=chunk4-ipc-a keys=6 requests=8 cycles=64925
+SEL4_RPC_KV_SIZE path=chunk4-ipc-a keys=7 requests=8 cycles=65459
+SEL4_RPC_KV_SIZE path=chunk4-ipc-a keys=8 requests=8 cycles=73062
+SEL4_RPC_DISTRIBUTION path=kvapp/chunk4-ipc-a samples=64 min=2387 median=6429 p95=10185 max=10792
+SEL4_RPC_KVAPP path=chunk4-ipc-b requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=374438
+SEL4_RPC_KV_SIZE path=chunk4-ipc-b keys=1 requests=8 cycles=22018
+SEL4_RPC_KV_SIZE path=chunk4-ipc-b keys=2 requests=8 cycles=28255
+SEL4_RPC_KV_SIZE path=chunk4-ipc-b keys=3 requests=8 cycles=32003
+SEL4_RPC_KV_SIZE path=chunk4-ipc-b keys=4 requests=8 cycles=37249
+SEL4_RPC_KV_SIZE path=chunk4-ipc-b keys=5 requests=8 cycles=54495
+SEL4_RPC_KV_SIZE path=chunk4-ipc-b keys=6 requests=8 cycles=61039
+SEL4_RPC_KV_SIZE path=chunk4-ipc-b keys=7 requests=8 cycles=68277
+SEL4_RPC_KV_SIZE path=chunk4-ipc-b keys=8 requests=8 cycles=71102
+SEL4_RPC_DISTRIBUTION path=kvapp/chunk4-ipc-b samples=64 min=2359 median=6356 p95=9793 max=10901
+SEL4_RPC_KVAPP path=batched-ipc-b requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=404702
+SEL4_RPC_KV_SIZE path=batched-ipc-b keys=1 requests=8 cycles=22262
+SEL4_RPC_KV_SIZE path=batched-ipc-b keys=2 requests=8 cycles=25983
+SEL4_RPC_KV_SIZE path=batched-ipc-b keys=3 requests=8 cycles=32500
+SEL4_RPC_KV_SIZE path=batched-ipc-b keys=4 requests=8 cycles=40945
+SEL4_RPC_KV_SIZE path=batched-ipc-b keys=5 requests=8 cycles=60554
+SEL4_RPC_KV_SIZE path=batched-ipc-b keys=6 requests=8 cycles=69863
+SEL4_RPC_KV_SIZE path=batched-ipc-b keys=7 requests=8 cycles=73213
+SEL4_RPC_KV_SIZE path=batched-ipc-b keys=8 requests=8 cycles=79382
+SEL4_RPC_DISTRIBUTION path=kvapp/batched-ipc-b samples=64 min=2352 median=7123 p95=10801 max=11902
+SEL4_RPC_KVAPP path=software requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=771811
+SEL4_RPC_KV_SIZE path=software keys=1 requests=8 cycles=24001
+SEL4_RPC_KV_SIZE path=software keys=2 requests=8 cycles=41230
+SEL4_RPC_KV_SIZE path=software keys=3 requests=8 cycles=62441
+SEL4_RPC_KV_SIZE path=software keys=4 requests=8 cycles=84858
+SEL4_RPC_KV_SIZE path=software keys=5 requests=8 cycles=104432
+SEL4_RPC_KV_SIZE path=software keys=6 requests=8 cycles=129277
+SEL4_RPC_KV_SIZE path=software keys=7 requests=8 cycles=152442
+SEL4_RPC_KV_SIZE path=software keys=8 requests=8 cycles=173130
+SEL4_RPC_DISTRIBUTION path=kvapp/software samples=64 min=2623 median=12360 p95=22405 max=22775
+SEL4_RPC_REGION_GUARD physical-mismatch=denied write-escalation=denied runtime-state=denied
+SEL4_RPC_BIND accepted
+SEL4_RPC_SWEEP_PROGRESS workload=0 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=1 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=2 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=3 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=4 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=5 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=6 path=early-meta
+SEL4_RPC_SWEEP_PROGRESS workload=7 path=early-meta
+SEL4_RPC_KVAPP path=hardware requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=374354
+SEL4_RPC_KV_SIZE path=hardware keys=1 requests=8 cycles=11805
+SEL4_RPC_KV_SIZE path=hardware keys=2 requests=8 cycles=22570
+SEL4_RPC_KV_SIZE path=hardware keys=3 requests=8 cycles=31289
+SEL4_RPC_KV_SIZE path=hardware keys=4 requests=8 cycles=42241
+SEL4_RPC_KV_SIZE path=hardware keys=5 requests=8 cycles=50543
+SEL4_RPC_KV_SIZE path=hardware keys=6 requests=8 cycles=63154
+SEL4_RPC_KV_SIZE path=hardware keys=7 requests=8 cycles=69662
+SEL4_RPC_KV_SIZE path=hardware keys=8 requests=8 cycles=83090
+SEL4_RPC_DISTRIBUTION path=kvapp/hardware samples=64 min=1297 median=5950 p95=9824 max=12654
+SEL4_RPC_SWEEP_SKIPPED path=hardware-raw-client reason=probe-disabled
+SEL4_RPC_DISTRIBUTION path=sweep/null/in-process samples=64 min=33 median=33 p95=33 max=64
+SEL4_RPC_DISTRIBUTION path=sweep/null/software samples=64 min=1827 median=1832 p95=1869 max=4695
+SEL4_RPC_DISTRIBUTION path=sweep/null/hardware samples=64 min=563 median=563 p95=563 max=2884
+SEL4_RPC_DISTRIBUTION path=sweep/null/hardware-raw-early-meta samples=64 min=285 median=289 p95=290 max=2627
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=null failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/in-process samples=64 min=75 median=75 p95=118 max=183
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/software samples=64 min=1911 median=2041 p95=2182 max=4276
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/hardware samples=64 min=637 median=752 p95=835 max=4165
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/hardware-raw-early-meta samples=64 min=339 median=426 p95=488 max=539
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=kv-get failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/in-process samples=64 min=184 median=184 p95=184 max=3918
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/software samples=64 min=2010 median=2016 p95=2030 max=4199
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/hardware samples=64 min=737 median=737 p95=737 max=3036
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/hardware-raw-early-meta samples=64 min=443 median=448 p95=448 max=448
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute16 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/in-process samples=64 min=568 median=568 p95=568 max=2750
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/software samples=64 min=2397 median=2405 p95=4574 max=5242
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/hardware samples=64 min=1121 median=1121 p95=1121 max=1121
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/hardware-raw-early-meta samples=64 min=827 median=832 p95=832 max=3162
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute64 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/in-process samples=64 min=2104 median=2104 p95=4289 max=4891
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/software samples=64 min=3929 median=3940 p95=6106 max=6747
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/hardware samples=64 min=2657 median=2657 p95=4956 max=5608
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/hardware-raw-early-meta samples=64 min=2363 median=2368 p95=4675 max=5311
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute256 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/in-process samples=64 min=8248 median=8248 p95=10438 max=11036
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/software samples=64 min=10078 median=10093 p95=12265 max=12899
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/hardware samples=64 min=8801 median=8801 p95=11100 max=11742
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/hardware-raw-early-meta samples=64 min=8507 median=8512 p95=10827 max=11445
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute1024 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/in-process samples=64 min=32828 median=34978 p95=35579 max=35587
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/software samples=64 min=34668 median=36841 p95=37506 max=37530
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/hardware samples=64 min=35676 median=35676 p95=36318 max=36318
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/hardware-raw-early-meta samples=64 min=35389 median=35391 p95=36021 max=36021
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=compute4096 failed=0
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/in-process samples=64 min=117 median=146 p95=173 max=205
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/software samples=64 min=2068 median=2145 p95=2269 max=5053
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/hardware samples=64 min=779 median=849 p95=934 max=3536
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/hardware-raw-early-meta samples=64 min=469 median=564 p95=642 max=3810
+SEL4_RPC_SWEEP_FAILURES path=hardware-raw-early-meta workload=btree-get failed=0
+SEL4_RPC_FIRST_SAMPLE path=sweep/null/checked-words cycles=1749
+SEL4_RPC_DISTRIBUTION path=sweep/null/checked-words samples=64 min=429 median=429 p95=429 max=429
+SEL4_RPC_FIRST_SAMPLE path=sweep/kv-get/checked-words cycles=987
+SEL4_RPC_DISTRIBUTION path=sweep/kv-get/checked-words samples=64 min=496 median=622 p95=687 max=3108
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute16/checked-words cycles=900
+SEL4_RPC_DISTRIBUTION path=sweep/compute16/checked-words samples=64 min=583 median=583 p95=583 max=2942
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute64/checked-words cycles=1064
+SEL4_RPC_DISTRIBUTION path=sweep/compute64/checked-words samples=64 min=967 median=967 p95=967 max=3907
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute256/checked-words cycles=2560
+SEL4_RPC_DISTRIBUTION path=sweep/compute256/checked-words samples=64 min=2503 median=2503 p95=2503 max=4831
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute1024/checked-words cycles=11047
+SEL4_RPC_DISTRIBUTION path=sweep/compute1024/checked-words samples=64 min=8647 median=8647 p95=10975 max=10975
+SEL4_RPC_FIRST_SAMPLE path=sweep/compute4096/checked-words cycles=36241
+SEL4_RPC_DISTRIBUTION path=sweep/compute4096/checked-words samples=64 min=35533 median=35535 p95=36137 max=36137
+SEL4_RPC_FIRST_SAMPLE path=sweep/btree-get/checked-words cycles=1134
+SEL4_RPC_DISTRIBUTION path=sweep/btree-get/checked-words samples=64 min=661 median=718 p95=805 max=3174
+SEL4_RPC_KVAPP path=checked-words requests=64 lookups=324 failures=0 checksum=0xc847fc939ad9c437 match=1 measured_total_cycles=328508
+SEL4_RPC_KV_SIZE path=checked-words keys=1 requests=8 cycles=10086
+SEL4_RPC_KV_SIZE path=checked-words keys=2 requests=8 cycles=17791
+SEL4_RPC_KV_SIZE path=checked-words keys=3 requests=8 cycles=25384
+SEL4_RPC_KV_SIZE path=checked-words keys=4 requests=8 cycles=37468
+SEL4_RPC_KV_SIZE path=checked-words keys=5 requests=8 cycles=42097
+SEL4_RPC_KV_SIZE path=checked-words keys=6 requests=8 cycles=51158
+SEL4_RPC_KV_SIZE path=checked-words keys=7 requests=8 cycles=76634
+SEL4_RPC_KV_SIZE path=checked-words keys=8 requests=8 cycles=67890
+SEL4_RPC_DISTRIBUTION path=kvapp/checked-words samples=64 min=1147 median=5171 p95=9799 max=10736
+SEL4_RPC_KV_LEASE pass=0 interval=0 rebinds=0 cycles=321985 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=0 interval=64 rebinds=1 cycles=340019 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=0 interval=32 rebinds=2 cycles=346457 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=0 interval=16 rebinds=4 cycles=367969 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=0 interval=8 rebinds=8 cycles=405471 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=0 interval=4 rebinds=16 cycles=479941 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=0 interval=1 rebinds=64 cycles=925157 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=1 interval=1 rebinds=64 cycles=927447 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=1 interval=4 rebinds=16 cycles=480268 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=1 interval=8 rebinds=8 cycles=404742 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=1 interval=16 rebinds=4 cycles=366160 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=1 interval=32 rebinds=2 cycles=344545 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=1 interval=64 rebinds=1 cycles=334908 checksum=0xc847fc939ad9c437
+SEL4_RPC_KV_LEASE pass=1 interval=0 rebinds=0 cycles=320670 checksum=0xc847fc939ad9c437
+SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified tcb-control=verified cap-delete=verified rebind=verified
+SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+KV_ORDER phase=0 client=1 index=0 start=119915804
+KV_ORDER phase=0 client=1 index=1 start=119924047
+KV_ORDER phase=0 client=1 index=2 start=119934402
+KV_ORDER phase=0 client=1 index=3 start=119942137
+KV_ORDER phase=0 client=1 index=4 start=119949756
+KV_ORDER phase=0 client=1 index=5 start=119957384
+KV_ORDER phase=0 client=1 index=6 start=119965019
+KV_ORDER phase=0 client=1 index=7 start=119974847
+KV_ORDER phase=0 client=1 index=8 start=119982443
+KV_ORDER phase=0 client=1 index=9 start=119990199
+KV_ORDER phase=0 client=1 index=10 start=119997919
+KV_ORDER phase=0 client=1 index=11 start=120005711
+KV_ORDER phase=0 client=1 index=12 start=120015660
+KV_ORDER phase=0 client=1 index=13 start=120023368
+KV_ORDER phase=0 client=1 index=14 start=120031140
+KV_ORDER phase=0 client=1 index=15 start=120038910
+KV_ORDER phase=0 client=1 index=16 start=120046678
+KV_ORDER phase=0 client=1 index=17 start=120056674
+KV_ORDER phase=0 client=1 index=18 start=120064462
+KV_ORDER phase=0 client=1 index=19 start=120072245
+KV_ORDER phase=0 client=1 index=20 start=120080039
+KV_ORDER phase=0 client=1 index=21 start=120087816
+KV_ORDER phase=0 client=1 index=22 start=120106425
+KV_ORDER phase=0 client=1 index=23 start=120114157
+KV_ORDER phase=0 client=1 index=24 start=120121805
+KV_ORDER phase=0 client=1 index=25 start=120136669
+KV_ORDER phase=0 client=1 index=26 start=120144439
+KV_ORDER phase=0 client=1 index=27 start=120152132
+KV_ORDER phase=0 client=1 index=28 start=120159818
+KV_ORDER phase=0 client=1 index=29 start=120167485
+KV_ORDER phase=0 client=1 index=30 start=120175342
+KV_ORDER phase=0 client=1 index=31 start=120178736
+KV_ORDER phase=0 client=0 index=0 start=119908522
+KV_ORDER phase=0 client=0 index=1 start=119920081
+KV_ORDER phase=0 client=0 index=2 start=119930437
+KV_ORDER phase=0 client=0 index=3 start=119938266
+KV_ORDER phase=0 client=0 index=4 start=119945981
+KV_ORDER phase=0 client=0 index=5 start=119953533
+KV_ORDER phase=0 client=0 index=6 start=119961157
+KV_ORDER phase=0 client=0 index=7 start=119971018
+KV_ORDER phase=0 client=0 index=8 start=119978628
+KV_ORDER phase=0 client=0 index=9 start=119986341
+KV_ORDER phase=0 client=0 index=10 start=119994066
+KV_ORDER phase=0 client=0 index=11 start=120001858
+KV_ORDER phase=0 client=0 index=12 start=120011825
+KV_ORDER phase=0 client=0 index=13 start=120019519
+KV_ORDER phase=0 client=0 index=14 start=120027277
+KV_ORDER phase=0 client=0 index=15 start=120035042
+KV_ORDER phase=0 client=0 index=16 start=120042816
+KV_ORDER phase=0 client=0 index=17 start=120052784
+KV_ORDER phase=0 client=0 index=18 start=120060591
+KV_ORDER phase=0 client=0 index=19 start=120068373
+KV_ORDER phase=0 client=0 index=20 start=120076138
+KV_ORDER phase=0 client=0 index=21 start=120083951
+KV_ORDER phase=0 client=0 index=22 start=120091795
+KV_ORDER phase=0 client=0 index=23 start=120102442
+KV_ORDER phase=0 client=0 index=24 start=120110335
+KV_ORDER phase=0 client=0 index=25 start=120117955
+KV_ORDER phase=0 client=0 index=26 start=120125687
+KV_ORDER phase=0 client=0 index=27 start=120132769
+KV_ORDER phase=0 client=0 index=28 start=120140617
+KV_ORDER phase=0 client=0 index=29 start=120148306
+KV_ORDER phase=0 client=0 index=30 start=120155999
+KV_ORDER phase=0 client=0 index=31 start=120163666
+KV_TWO_CLIENT phase=0 hardware=0 owner=32 peer=32 cycles=474208
+KV_ORDER phase=1 client=1 index=0 start=123419440
+KV_ORDER phase=1 client=1 index=1 start=123427343
+KV_ORDER phase=1 client=1 index=2 start=123434230
+KV_ORDER phase=1 client=1 index=3 start=123441032
+KV_ORDER phase=1 client=1 index=4 start=123447903
+KV_ORDER phase=1 client=1 index=5 start=123457245
+KV_ORDER phase=1 client=1 index=6 start=123464265
+KV_ORDER phase=1 client=1 index=7 start=123471293
+KV_ORDER phase=1 client=1 index=8 start=123478160
+KV_ORDER phase=1 client=1 index=9 start=123485193
+KV_ORDER phase=1 client=1 index=10 start=123491949
+KV_ORDER phase=1 client=1 index=11 start=123501235
+KV_ORDER phase=1 client=1 index=12 start=123508064
+KV_ORDER phase=1 client=1 index=13 start=123514900
+KV_ORDER phase=1 client=1 index=14 start=123521708
+KV_ORDER phase=1 client=1 index=15 start=123528637
+KV_ORDER phase=1 client=1 index=16 start=123537988
+KV_ORDER phase=1 client=1 index=17 start=123544939
+KV_ORDER phase=1 client=1 index=18 start=123551781
+KV_ORDER phase=1 client=1 index=19 start=123558624
+KV_ORDER phase=1 client=1 index=20 start=123565411
+KV_ORDER phase=1 client=1 index=21 start=123572230
+KV_ORDER phase=1 client=1 index=22 start=123580735
+KV_ORDER phase=1 client=1 index=23 start=123586663
+KV_ORDER phase=1 client=1 index=24 start=123593513
+KV_ORDER phase=1 client=1 index=25 start=123600406
+KV_ORDER phase=1 client=1 index=26 start=123607365
+KV_ORDER phase=1 client=1 index=27 start=123614183
+KV_ORDER phase=1 client=1 index=28 start=123623415
+KV_ORDER phase=1 client=1 index=29 start=123630331
+KV_ORDER phase=1 client=1 index=30 start=123637240
+KV_ORDER phase=1 client=1 index=31 start=123644042
+KV_ORDER phase=1 client=0 index=0 start=123406357
+KV_ORDER phase=1 client=0 index=1 start=123415564
+KV_ORDER phase=1 client=0 index=2 start=123423708
+KV_ORDER phase=1 client=0 index=3 start=123430793
+KV_ORDER phase=1 client=0 index=4 start=123437596
+KV_ORDER phase=1 client=0 index=5 start=123444423
+KV_ORDER phase=1 client=0 index=6 start=123451264
+KV_ORDER phase=1 client=0 index=7 start=123460670
+KV_ORDER phase=1 client=0 index=8 start=123467703
+KV_ORDER phase=1 client=0 index=9 start=123474668
+KV_ORDER phase=1 client=0 index=10 start=123481656
+KV_ORDER phase=1 client=0 index=11 start=123488562
+KV_ORDER phase=1 client=0 index=12 start=123497885
+KV_ORDER phase=1 client=0 index=13 start=123504668
+KV_ORDER phase=1 client=0 index=14 start=123511511
+KV_ORDER phase=1 client=0 index=15 start=123518339
+KV_ORDER phase=1 client=0 index=16 start=123525206
+KV_ORDER phase=1 client=0 index=17 start=123532043
+KV_ORDER phase=1 client=0 index=18 start=123541493
+KV_ORDER phase=1 client=0 index=19 start=123548403
+KV_ORDER phase=1 client=0 index=20 start=123555205
+KV_ORDER phase=1 client=0 index=21 start=123562009
+KV_ORDER phase=1 client=0 index=22 start=123568828
+KV_ORDER phase=1 client=0 index=23 start=123575577
+KV_ORDER phase=1 client=0 index=24 start=123590117
+KV_ORDER phase=1 client=0 index=25 start=123596938
+KV_ORDER phase=1 client=0 index=26 start=123603912
+KV_ORDER phase=1 client=0 index=27 start=123610740
+KV_ORDER phase=1 client=0 index=28 start=123619965
+KV_ORDER phase=1 client=0 index=29 start=123626853
+KV_ORDER phase=1 client=0 index=30 start=123633784
+KV_ORDER phase=1 client=0 index=31 start=123640667
+KV_TWO_CLIENT phase=1 hardware=1 owner=32 peer=32 cycles=341224
+KV_ORDER phase=2 client=1 index=0 start=127097505
+KV_ORDER phase=2 client=1 index=1 start=127107756
+KV_ORDER phase=2 client=1 index=2 start=127114720
+KV_ORDER phase=2 client=1 index=3 start=127121566
+KV_ORDER phase=2 client=1 index=4 start=127128431
+KV_ORDER phase=2 client=1 index=5 start=127135306
+KV_ORDER phase=2 client=1 index=6 start=127144648
+KV_ORDER phase=2 client=1 index=7 start=127151606
+KV_ORDER phase=2 client=1 index=8 start=127158577
+KV_ORDER phase=2 client=1 index=9 start=127165554
+KV_ORDER phase=2 client=1 index=10 start=127172399
+KV_ORDER phase=2 client=1 index=11 start=127179187
+KV_ORDER phase=2 client=1 index=12 start=127188400
+KV_ORDER phase=2 client=1 index=13 start=127195215
+KV_ORDER phase=2 client=1 index=14 start=127202087
+KV_ORDER phase=2 client=1 index=15 start=127208843
+KV_ORDER phase=2 client=1 index=16 start=127215662
+KV_ORDER phase=2 client=1 index=17 start=127222496
+KV_ORDER phase=2 client=1 index=18 start=127231803
+KV_ORDER phase=2 client=1 index=19 start=127238618
+KV_ORDER phase=2 client=1 index=20 start=127245453
+KV_ORDER phase=2 client=1 index=21 start=127252242
+KV_ORDER phase=2 client=1 index=22 start=127259018
+KV_ORDER phase=2 client=1 index=23 start=127265873
+KV_ORDER phase=2 client=1 index=24 start=127275163
+KV_ORDER phase=2 client=1 index=25 start=127282064
+KV_ORDER phase=2 client=1 index=26 start=127288938
+KV_ORDER phase=2 client=1 index=27 start=127295761
+KV_ORDER phase=2 client=1 index=28 start=127302610
+KV_ORDER phase=2 client=1 index=29 start=127316925
+KV_ORDER phase=2 client=1 index=30 start=127323744
+KV_ORDER phase=2 client=1 index=31 start=127329824
+KV_ORDER phase=2 client=0 index=0 start=127093005
+KV_ORDER phase=2 client=0 index=1 start=127104059
+KV_ORDER phase=2 client=0 index=2 start=127111141
+KV_ORDER phase=2 client=0 index=3 start=127118105
+KV_ORDER phase=2 client=0 index=4 start=127124970
+KV_ORDER phase=2 client=0 index=5 start=127131809
+KV_ORDER phase=2 client=0 index=6 start=127138676
+KV_ORDER phase=2 client=0 index=7 start=127148077
+KV_ORDER phase=2 client=0 index=8 start=127154968
+KV_ORDER phase=2 client=0 index=9 start=127162089
+KV_ORDER phase=2 client=0 index=10 start=127168942
+KV_ORDER phase=2 client=0 index=11 start=127175810
+KV_ORDER phase=2 client=0 index=12 start=127182594
+KV_ORDER phase=2 client=0 index=13 start=127191785
+KV_ORDER phase=2 client=0 index=14 start=127198664
+KV_ORDER phase=2 client=0 index=15 start=127205448
+KV_ORDER phase=2 client=0 index=16 start=127212226
+KV_ORDER phase=2 client=0 index=17 start=127219064
+KV_ORDER phase=2 client=0 index=18 start=127228322
+KV_ORDER phase=2 client=0 index=19 start=127235208
+KV_ORDER phase=2 client=0 index=20 start=127242023
+KV_ORDER phase=2 client=0 index=21 start=127248813
+KV_ORDER phase=2 client=0 index=22 start=127255605
+KV_ORDER phase=2 client=0 index=23 start=127262375
+KV_ORDER phase=2 client=0 index=24 start=127271737
+KV_ORDER phase=2 client=0 index=25 start=127278616
+KV_ORDER phase=2 client=0 index=26 start=127285460
+KV_ORDER phase=2 client=0 index=27 start=127292336
+KV_ORDER phase=2 client=0 index=28 start=127299155
+KV_ORDER phase=2 client=0 index=29 start=127306035
+KV_ORDER phase=2 client=0 index=30 start=127313497
+KV_ORDER phase=2 client=0 index=31 start=127320358
+KV_TWO_CLIENT phase=2 hardware=1 owner=32 peer=32 cycles=427785
+KV_ORDER phase=3 client=1 index=0 start=130768248
+KV_ORDER phase=3 client=1 index=1 start=130776231
+KV_ORDER phase=3 client=1 index=2 start=130783952
+KV_ORDER phase=3 client=1 index=3 start=130793631
+KV_ORDER phase=3 client=1 index=4 start=130801071
+KV_ORDER phase=3 client=1 index=5 start=130808466
+KV_ORDER phase=3 client=1 index=6 start=130815923
+KV_ORDER phase=3 client=1 index=7 start=130823400
+KV_ORDER phase=3 client=1 index=8 start=130830913
+KV_ORDER phase=3 client=1 index=9 start=130840698
+KV_ORDER phase=3 client=1 index=10 start=130848268
+KV_ORDER phase=3 client=1 index=11 start=130855735
+KV_ORDER phase=3 client=1 index=12 start=130863205
+KV_ORDER phase=3 client=1 index=13 start=130870706
+KV_ORDER phase=3 client=1 index=14 start=130880489
+KV_ORDER phase=3 client=1 index=15 start=130887953
+KV_ORDER phase=3 client=1 index=16 start=130895510
+KV_ORDER phase=3 client=1 index=17 start=130903114
+KV_ORDER phase=3 client=1 index=18 start=130910665
+KV_ORDER phase=3 client=1 index=19 start=130920349
+KV_ORDER phase=3 client=1 index=20 start=130927864
+KV_ORDER phase=3 client=1 index=21 start=130935354
+KV_ORDER phase=3 client=1 index=22 start=130942850
+KV_ORDER phase=3 client=1 index=23 start=130950407
+KV_ORDER phase=3 client=1 index=24 start=130960187
+KV_ORDER phase=3 client=1 index=25 start=130967789
+KV_ORDER phase=3 client=1 index=26 start=130975494
+KV_ORDER phase=3 client=1 index=27 start=130982976
+KV_ORDER phase=3 client=1 index=28 start=130990569
+KV_ORDER phase=3 client=1 index=29 start=131000303
+KV_ORDER phase=3 client=1 index=30 start=131007822
+KV_ORDER phase=3 client=1 index=31 start=131015361
+KV_ORDER phase=3 client=0 index=0 start=130762393
+KV_ORDER phase=3 client=0 index=1 start=130772352
+KV_ORDER phase=3 client=0 index=2 start=130780096
+KV_ORDER phase=3 client=0 index=3 start=130787656
+KV_ORDER phase=3 client=0 index=4 start=130797374
+KV_ORDER phase=3 client=0 index=5 start=130804757
+KV_ORDER phase=3 client=0 index=6 start=130812151
+KV_ORDER phase=3 client=0 index=7 start=130819688
+KV_ORDER phase=3 client=0 index=8 start=130827070
+KV_ORDER phase=3 client=0 index=9 start=130836970
+KV_ORDER phase=3 client=0 index=10 start=130844473
+KV_ORDER phase=3 client=0 index=11 start=130852031
+KV_ORDER phase=3 client=0 index=12 start=130859498
+KV_ORDER phase=3 client=0 index=13 start=130866961
+KV_ORDER phase=3 client=0 index=14 start=130876716
+KV_ORDER phase=3 client=0 index=15 start=130884235
+KV_ORDER phase=3 client=0 index=16 start=130891717
+KV_ORDER phase=3 client=0 index=17 start=130899359
+KV_ORDER phase=3 client=0 index=18 start=130906867
+KV_ORDER phase=3 client=0 index=19 start=130916621
+KV_ORDER phase=3 client=0 index=20 start=130924096
+KV_ORDER phase=3 client=0 index=21 start=130931600
+KV_ORDER phase=3 client=0 index=22 start=130939099
+KV_ORDER phase=3 client=0 index=23 start=130946587
+KV_ORDER phase=3 client=0 index=24 start=130954225
+KV_ORDER phase=3 client=0 index=25 start=130964010
+KV_ORDER phase=3 client=0 index=26 start=130971616
+KV_ORDER phase=3 client=0 index=27 start=130979262
+KV_ORDER phase=3 client=0 index=28 start=130986747
+KV_ORDER phase=3 client=0 index=29 start=130994364
+KV_ORDER phase=3 client=0 index=30 start=131004085
+KV_ORDER phase=3 client=0 index=31 start=131011641
+KV_TWO_CLIENT phase=3 hardware=0 owner=32 peer=32 cycles=362011
+SEL4_RPC_SHARED_VSPACE clients=2 calls_each=32 owner-after-detach=42
+SEL4_RPC_ENDPOINT_JOIN owner-opt-in=1 endpoint-rights=send+grant-reply server-tcb-transferred=0 calls=32
+SEL4_RPC_DISTRIBUTION path=multi-client/call-plus-yield samples=32 min=6254 median=6259 p95=9688 max=19532
+SEL4_RPC_MULTI_CLIENT clients=2 calls_each=32 second_badge=777 retarget=verified
+SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified rebind=verified
+SEL4_RPC_LIBRARY_TLS initialized=73 replies=74,75
+SEL4_RPC_CALLER_BADGE value=24090 software=verified hardware=verified
+SEL4_RPC_WORKLOAD name=libc-bounded-search bytes=1024
+SEL4_RPC_ADAPTER path=in-process calls=256 total_cycles=795439 cycles_per_call=3107
+SEL4_RPC_ADAPTER path=hardware calls=256 total_cycles=968510 cycles_per_call=3783
+SEL4_RPC_ADAPTER path=software calls=256 total_cycles=1321789 cycles_per_call=5163
+SEL4_RPC_ADAPTER path=notification calls=256 total_cycles=2512165 cycles_per_call=9813
+SEL4_RPC_ADAPTER path=software-fallback calls=8 total_cycles=50306 cycles_per_call=6288
+SEL4_RPC_DISTRIBUTION path=in-process samples=64 min=2907 median=2912 p95=5070 max=5685
+SEL4_RPC_DISTRIBUTION path=hardware samples=64 min=3529 median=3529 p95=5845 max=6505
+SEL4_RPC_DISTRIBUTION path=software samples=64 min=4818 median=4818 p95=7020 max=7662
+SEL4_RPC_DISTRIBUTION path=notification samples=64 min=9058 median=9276 p95=11489 max=12108
+SEL4_RPC_TIMEBASE counter=blackparrot-global-cycle-csr-0xcc0 scope=core-wide
+SEL4_RPC_COMPONENTS path=in-process samples=64 pre_median=28 service_median=2877 post_median=7
+SEL4_RPC_COMPONENTS path=hardware samples=64 pre_median=414 service_median=2894 post_median=221
+SEL4_RPC_COMPONENTS path=software samples=64 pre_median=1025 service_median=2898 post_median=895
+SEL4_RPC_COMPONENTS path=notification samples=64 pre_median=3256 service_median=2902 post_median=3114
+SEL4_RPC_NOTIFICATION_BASELINE mailbox=shared-rw data-region=server-ro request-signal=notification reply-signal=notification
+SEL4_RPC_CACHE_STATE kind=l1d-cold lower-cache=warm method=blackparrot-flush-all samples=64
+SEL4_RPC_DISTRIBUTION path=l1d-cold/in-process samples=64 min=3868 median=3868 p95=7510 max=19636
+SEL4_RPC_DISTRIBUTION path=l1d-cold/hardware samples=64 min=4813 median=4907 p95=9435 max=10390
+SEL4_RPC_DISTRIBUTION path=l1d-cold/software samples=64 min=7909 median=7963 p95=11970 max=12740
+SEL4_RPC_DISTRIBUTION path=l1d-cold/notification samples=64 min=13074 median=13834 p95=17111 max=18445
+SEL4_RPC_CACHE_STATE kind=data-hierarchy-cold l1d=cold l2=cold l1i=warm dram-row=uncontrolled method=4x-l2-evict samples=64
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/in-process samples=64 min=4378 median=4389 p95=8411 max=9474
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/hardware samples=64 min=5484 median=5495 p95=6053 max=10989
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/software samples=64 min=8415 median=8741 p95=12729 max=12790
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/notification samples=64 min=13068 median=13569 p95=16857 max=30417
+Test SEL4IPCRPC0002 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              747 (             2eb)
+INFO:    ps.cpp: minstret (instructions retired):       75,146,083 (         47aa363)
+INFO:    ps.cpp: minstret delta:                        75,145,336 (         47aa078)
+INFO:    ps.cpp: MTIME start:                            5,954,330 (          5adb1a)
+INFO:    ps.cpp: MTIME stop:                            58,096,138 (         3767a0a)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          52,141,808 (         31b9ef0)
+INFO:    ps.cpp: IPC        :                             0.180147
+INFO:    ps.cpp: minstret (instructions retired):       75,146,168 (         47aa3b8)
+INFO:    ps.cpp: wall clock time                :   10,428,437,667 (       26d9554a3) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,982,493.95 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3cd0000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+RUNNER_EXIT=0
+KV_ORDER phase=2 client=0 index=0 start=127093005
+KV_ORDER phase=2 client=0 index=1 start=127104059
+KV_ORDER phase=2 client=0 index=2 start=127111141
+KV_ORDER phase=2 client=0 index=3 start=127118105
+KV_ORDER phase=2 client=0 index=4 start=127124970
+KV_ORDER phase=2 client=0 index=5 start=127131809
+KV_ORDER phase=2 client=0 index=6 start=127138676
+KV_ORDER phase=2 client=0 index=7 start=127148077
+KV_ORDER phase=2 client=0 index=8 start=127154968
+KV_ORDER phase=2 client=0 index=9 start=127162089
+KV_ORDER phase=2 client=0 index=10 start=127168942
+KV_ORDER phase=2 client=0 index=11 start=127175810
+KV_ORDER phase=2 client=0 index=12 start=127182594
+KV_ORDER phase=2 client=0 index=13 start=127191785
+KV_ORDER phase=2 client=0 index=14 start=127198664
+KV_ORDER phase=2 client=0 index=15 start=127205448
+KV_ORDER phase=2 client=0 index=16 start=127212226
+KV_ORDER phase=2 client=0 index=17 start=127219064
+KV_ORDER phase=2 client=0 index=18 start=127228322
+KV_ORDER phase=2 client=0 index=19 start=127235208
+KV_ORDER phase=2 client=0 index=20 start=127242023
+KV_ORDER phase=2 client=0 index=21 start=127248813
+KV_ORDER phase=2 client=0 index=22 start=127255605
+KV_ORDER phase=2 client=0 index=23 start=127262375
+KV_ORDER phase=2 client=0 index=24 start=127271737
+KV_ORDER phase=2 client=0 index=25 start=127278616
+KV_ORDER phase=2 client=0 index=26 start=127285460
+KV_ORDER phase=2 client=0 index=27 start=127292336
+KV_ORDER phase=2 client=0 index=28 start=127299155
+KV_ORDER phase=2 client=0 index=29 start=127306035
+KV_ORDER phase=2 client=0 index=30 start=127313497
+KV_ORDER phase=2 client=0 index=31 start=127320358
+KV_TWO_CLIENT phase=2 hardware=1 owner=32 peer=32 cycles=427785
+KV_ORDER phase=3 client=1 index=0 start=130768248
+KV_ORDER phase=3 client=1 index=1 start=130776231
+KV_ORDER phase=3 client=1 index=2 start=130783952
+KV_ORDER phase=3 client=1 index=3 start=130793631
+KV_ORDER phase=3 client=1 index=4 start=130801071
+KV_ORDER phase=3 client=1 index=5 start=130808466
+KV_ORDER phase=3 client=1 index=6 start=130815923
+KV_ORDER phase=3 client=1 index=7 start=130823400
+KV_ORDER phase=3 client=1 index=8 start=130830913
+KV_ORDER phase=3 client=1 index=9 start=130840698
+KV_ORDER phase=3 client=1 index=10 start=130848268
+KV_ORDER phase=3 client=1 index=11 start=130855735
+KV_ORDER phase=3 client=1 index=12 start=130863205
+KV_ORDER phase=3 client=1 index=13 start=130870706
+KV_ORDER phase=3 client=1 index=14 start=130880489
+KV_ORDER phase=3 client=1 index=15 start=130887953
+KV_ORDER phase=3 client=1 index=16 start=130895510
+KV_ORDER phase=3 client=1 index=17 start=130903114
+KV_ORDER phase=3 client=1 index=18 start=130910665
+KV_ORDER phase=3 client=1 index=19 start=130920349
+KV_ORDER phase=3 client=1 index=20 start=130927864
+KV_ORDER phase=3 client=1 index=21 start=130935354
+KV_ORDER phase=3 client=1 index=22 start=130942850
+KV_ORDER phase=3 client=1 index=23 start=130950407
+KV_ORDER phase=3 client=1 index=24 start=130960187
+KV_ORDER phase=3 client=1 index=25 start=130967789
+KV_ORDER phase=3 client=1 index=26 start=130975494
+KV_ORDER phase=3 client=1 index=27 start=130982976
+KV_ORDER phase=3 client=1 index=28 start=130990569
+KV_ORDER phase=3 client=1 index=29 start=131000303
+KV_ORDER phase=3 client=1 index=30 start=131007822
+KV_ORDER phase=3 client=1 index=31 start=131015361
+KV_ORDER phase=3 client=0 index=0 start=130762393
+KV_ORDER phase=3 client=0 index=1 start=130772352
+KV_ORDER phase=3 client=0 index=2 start=130780096
+KV_ORDER phase=3 client=0 index=3 start=130787656
+KV_ORDER phase=3 client=0 index=4 start=130797374
+KV_ORDER phase=3 client=0 index=5 start=130804757
+KV_ORDER phase=3 client=0 index=6 start=130812151
+KV_ORDER phase=3 client=0 index=7 start=130819688
+KV_ORDER phase=3 client=0 index=8 start=130827070
+KV_ORDER phase=3 client=0 index=9 start=130836970
+KV_ORDER phase=3 client=0 index=10 start=130844473
+KV_ORDER phase=3 client=0 index=11 start=130852031
+KV_ORDER phase=3 client=0 index=12 start=130859498
+KV_ORDER phase=3 client=0 index=13 start=130866961
+KV_ORDER phase=3 client=0 index=14 start=130876716
+KV_ORDER phase=3 client=0 index=15 start=130884235
+KV_ORDER phase=3 client=0 index=16 start=130891717
+KV_ORDER phase=3 client=0 index=17 start=130899359
+KV_ORDER phase=3 client=0 index=18 start=130906867
+KV_ORDER phase=3 client=0 index=19 start=130916621
+KV_ORDER phase=3 client=0 index=20 start=130924096
+KV_ORDER phase=3 client=0 index=21 start=130931600
+KV_ORDER phase=3 client=0 index=22 start=130939099
+KV_ORDER phase=3 client=0 index=23 start=130946587
+KV_ORDER phase=3 client=0 index=24 start=130954225
+KV_ORDER phase=3 client=0 index=25 start=130964010
+KV_ORDER phase=3 client=0 index=26 start=130971616
+KV_ORDER phase=3 client=0 index=27 start=130979262
+KV_ORDER phase=3 client=0 index=28 start=130986747
+KV_ORDER phase=3 client=0 index=29 start=130994364
+KV_ORDER phase=3 client=0 index=30 start=131004085
+KV_ORDER phase=3 client=0 index=31 start=131011641
+KV_TWO_CLIENT phase=3 hardware=0 owner=32 peer=32 cycles=362011
+SEL4_RPC_SHARED_VSPACE clients=2 calls_each=32 owner-after-detach=42
+SEL4_RPC_ENDPOINT_JOIN owner-opt-in=1 endpoint-rights=send+grant-reply server-tcb-transferred=0 calls=32
+SEL4_RPC_DISTRIBUTION path=multi-client/call-plus-yield samples=32 min=6254 median=6259 p95=9688 max=19532
+SEL4_RPC_MULTI_CLIENT clients=2 calls_each=32 second_badge=777 retarget=verified
+SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified rebind=verified
+SEL4_RPC_LIBRARY_TLS initialized=73 replies=74,75
+SEL4_RPC_CALLER_BADGE value=24090 software=verified hardware=verified
+SEL4_RPC_WORKLOAD name=libc-bounded-search bytes=1024
+SEL4_RPC_ADAPTER path=in-process calls=256 total_cycles=795439 cycles_per_call=3107
+SEL4_RPC_ADAPTER path=hardware calls=256 total_cycles=968510 cycles_per_call=3783
+SEL4_RPC_ADAPTER path=software calls=256 total_cycles=1321789 cycles_per_call=5163
+SEL4_RPC_ADAPTER path=notification calls=256 total_cycles=2512165 cycles_per_call=9813
+SEL4_RPC_ADAPTER path=software-fallback calls=8 total_cycles=50306 cycles_per_call=6288
+SEL4_RPC_DISTRIBUTION path=in-process samples=64 min=2907 median=2912 p95=5070 max=5685
+SEL4_RPC_DISTRIBUTION path=hardware samples=64 min=3529 median=3529 p95=5845 max=6505
+SEL4_RPC_DISTRIBUTION path=software samples=64 min=4818 median=4818 p95=7020 max=7662
+SEL4_RPC_DISTRIBUTION path=notification samples=64 min=9058 median=9276 p95=11489 max=12108
+SEL4_RPC_TIMEBASE counter=blackparrot-global-cycle-csr-0xcc0 scope=core-wide
+SEL4_RPC_COMPONENTS path=in-process samples=64 pre_median=28 service_median=2877 post_median=7
+SEL4_RPC_COMPONENTS path=hardware samples=64 pre_median=414 service_median=2894 post_median=221
+SEL4_RPC_COMPONENTS path=software samples=64 pre_median=1025 service_median=2898 post_median=895
+SEL4_RPC_COMPONENTS path=notification samples=64 pre_median=3256 service_median=2902 post_median=3114
+SEL4_RPC_NOTIFICATION_BASELINE mailbox=shared-rw data-region=server-ro request-signal=notification reply-signal=notification
+SEL4_RPC_CACHE_STATE kind=l1d-cold lower-cache=warm method=blackparrot-flush-all samples=64
+SEL4_RPC_DISTRIBUTION path=l1d-cold/in-process samples=64 min=3868 median=3868 p95=7510 max=19636
+SEL4_RPC_DISTRIBUTION path=l1d-cold/hardware samples=64 min=4813 median=4907 p95=9435 max=10390
+SEL4_RPC_DISTRIBUTION path=l1d-cold/software samples=64 min=7909 median=7963 p95=11970 max=12740
+SEL4_RPC_DISTRIBUTION path=l1d-cold/notification samples=64 min=13074 median=13834 p95=17111 max=18445
+SEL4_RPC_CACHE_STATE kind=data-hierarchy-cold l1d=cold l2=cold l1i=warm dram-row=uncontrolled method=4x-l2-evict samples=64
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/in-process samples=64 min=4378 median=4389 p95=8411 max=9474
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/hardware samples=64 min=5484 median=5495 p95=6053 max=10989
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/software samples=64 min=8415 median=8741 p95=12729 max=12790
+SEL4_RPC_DISTRIBUTION path=data-hierarchy-cold/notification samples=64 min=13068 median=13569 p95=16857 max=30417
+Test SEL4IPCRPC0002 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              747 (             2eb)
+INFO:    ps.cpp: minstret (instructions retired):       75,146,083 (         47aa363)
+INFO:    ps.cpp: minstret delta:                        75,145,336 (         47aa078)
+INFO:    ps.cpp: MTIME start:                            5,954,330 (          5adb1a)
+INFO:    ps.cpp: MTIME stop:                            58,096,138 (         3767a0a)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          52,141,808 (         31b9ef0)
+INFO:    ps.cpp: IPC        :                             0.180147
+INFO:    ps.cpp: minstret (instructions retired):       75,146,168 (         47aa3b8)
+INFO:    ps.cpp: wall clock time                :   10,428,437,667 (       26d9554a3) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,982,493.95 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3cd0000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-12-11 07:10:32+0000
