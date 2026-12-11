@@ -35,6 +35,19 @@ def summarize(logs):
                     "batch_speedup_with_binding": ipc["total_cycles"] / hardware_cycles,
                     "batch_reduction_percent_with_binding": 100 * (1 - hardware_cycles / ipc["total_cycles"]),
                 })
+        accounting = {}
+        for mode in ("ipc", "fixed"):
+            slots = [slot for group in groups for slot in group["slots"] if slot["mode"] == mode]
+            sums = {name: sum(slot["recurring_cycle_sums"][name] for slot in slots)
+                    for name in slots[0]["recurring_cycle_sums"]}
+            count = sum(slot["recurring_sample_count"] for slot in slots)
+            boundary = sums["pre"] + sums["post"]
+            accounting[mode] = {
+                "operations": count, "cycle_sums": sums,
+                "mean_boundary_cycles": boundary / count,
+                "boundary_percent_of_operation_cycles": 100 * boundary / sums["total"],
+                "mean_operation_cycles": sums["total"] / count,
+            }
         batch_ratios = [b["batch_speedup_with_binding"] for b in batches]
         payloads.append({
             "payload_bytes": size,
@@ -45,6 +58,7 @@ def summarize(logs):
             "batch_speedup_with_binding_median": statistics.median(batch_ratios),
             "batch_speedup_with_binding_range": [min(batch_ratios), max(batch_ratios)],
             "batches_with_binding": batches,
+            "recurring_cycle_accounting": accounting,
             "first_samples_by_trial": [{mode: g["mode_summaries"][mode]["bootstrap_samples_cycles"]
                                         for mode in ("ipc", "fixed")} for g in groups],
         })

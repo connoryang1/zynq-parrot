@@ -107,3 +107,15 @@ program, runner, sources and the released session. The retained-thread
 standalone pilot also completes all 36 real-stack operations; its 0.033–0.322%
 paired recurring reductions are low-sample simulation diagnostics, not an
 additional physical speedup. V3 FPGA network comparison remains pending.
+
+### Where the recurring cycles go
+
+The caller timestamps entry into its RPC wrapper and return from it. The server timestamps the start and end of service work. The two intervals between caller and server timestamps cover the outward and return handoffs, including wrapper code. Summing the recorded intervals before dividing gives an additive breakdown of elapsed cycles. Each row covers 192 recurring operations per transport across the three boots.
+
+| UDP payload | Ordinary IPC handoff cycles (% of operation) | Protected handoff cycles (% of operation) | Whole-operation cycles saved | Cycles saved in handoffs |
+| --- | ---: | ---: | ---: | ---: |
+| 64 bytes | 2,730 (30.9%) | 792 (12.4%) | 2,446 | 1,938 |
+| 512 bytes | 2,759 (9.6%) | 827 (3.2%) | 2,394 | 1,932 |
+| 1,400 bytes | 2,793 (4.1%) | 1,902 (2.9%) | 2,445 | 891 |
+
+These are arithmetic means including long-latency observations. Ordinary IPC handoffs took roughly the same cycles at each payload size, while the mean complete operation grew from 8,847 to 67,616 cycles. The measured handoff intervals account for 79% and 81% of the elapsed-cycle difference at 64 and 512 bytes. At 1,400 bytes they account for 36%. The outward transfer still saved 991 cycles on average, but the protected return interval cost 100 more. Other differences appeared in stack work, packet construction and reply checks. These timestamps locate where the differences appeared without identifying their microarchitectural cause. [Cycle sums by payload and transport](../results/sel4-network-fixed-fpga-summary.json)

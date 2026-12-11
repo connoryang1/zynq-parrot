@@ -189,6 +189,7 @@ def timing_summary(samples):
             "all_operations_median_cycles": statistics.median(s["total"] for s in samples),
             "recurring_sample_count": len(recurring),
             "recurring_median_cycles": statistics.median(s["total"] for s in recurring),
+            "recurring_cycle_sums": {c: sum(s[c] for s in recurring) for c in COMPONENTS},
             "recurring_component_median_cycles": {
                 c: statistics.median(s[c] for s in recurring) for c in COMPONENTS[1:]}}
 
