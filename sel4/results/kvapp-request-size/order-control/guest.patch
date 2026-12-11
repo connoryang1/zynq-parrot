@@ -1,0 +1,69 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -886,6 +886,22 @@
+     test_assert(hardware_gp != 0);
+     test_assert(hardware_state != 0);
+     test_assert(hardware_thread_entry != 0);
++    const protected_rpc_blackparrot_binding_t binding = {
++        .server_tcb = server.thread.tcb.cptr,
++        .server_entry = hardware_entry,
++        .server_sp = (uintptr_t)shadow_stack + BIT(seL4_PageBits),
++        .server_gp = hardware_gp,
++        .server_tp = hardware_state,
++        .request_words = 4,
++        .reply_words = 4,
++        .region = {
++            .region = {.opaque = ADAPTER_REGION_TOKEN},
++            .caller_base = (uintptr_t)shared_base,
++            .server_base = (uintptr_t)server_shared_base,
++            .size = BIT(seL4_PageBits),
++            .access = PROTECTED_RPC_ACCESS_READ,
++        },
++    };
+     /* The server first waits on the request notification. After the matched
+      * notification calls below it enters the ordinary endpoint receive loop. */
+ 
+@@ -1111,6 +1127,19 @@
+     for (unsigned pass = 0; pass < SEL4_RPC_KVAPP_BATCH_PASSES; pass++) {
+         batch.max_keys = sel4_rpc_kvapp_batch_limit(pass);
+         test_assert(kvapp_measure(batch_names[pass], NULL, &batch));
++        /* Place two protected passes between the matching four-key IPC passes. */
++        if (pass == 1) {
++            seL4_Yield();
++            protected_rpc_blackparrot_binding_t word_binding = binding;
++            word_binding.server_entry = lean_entry;
++            word_binding.server_tp = word_state;
++            test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &word_binding),
++                    PROTECTED_RPC_OK);
++            protected_rpc_endpoint_t client = rpc_endpoint;
++            test_assert(kvapp_measure("ordered-checked-a", kvapp_checked, &client));
++            test_assert(kvapp_measure("ordered-checked-b", kvapp_checked, &client));
++            test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
++        }
+     }
+     const protected_rpc_call_options_t software = {
+         .route = PROTECTED_RPC_ROUTE_SOFTWARE,
+@@ -1200,22 +1229,7 @@
+     seL4_Yield();
+ #endif
+ 
+-    const protected_rpc_blackparrot_binding_t binding = {
+-        .server_tcb = server.thread.tcb.cptr,
+-        .server_entry = hardware_entry,
+-        .server_sp = (uintptr_t)shadow_stack + BIT(seL4_PageBits),
+-        .server_gp = hardware_gp,
+-        .server_tp = hardware_state,
+-        .request_words = 4,
+-        .reply_words = 4,
+-        .region = {
+-            .region = {.opaque = ADAPTER_REGION_TOKEN},
+-            .caller_base = (uintptr_t)shared_base,
+-            .server_base = (uintptr_t)server_shared_base,
+-            .size = BIT(seL4_PageBits),
+-            .access = PROTECTED_RPC_ACCESS_READ,
+-        },
+-    };
++
+ 
+     /* The region name alone grants nothing. The kernel must reject both a
+      * different physical page and a permission wider than the server map. */
