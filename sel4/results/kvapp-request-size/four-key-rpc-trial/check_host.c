@@ -42,7 +42,7 @@ int main(void)
     assert(result.failures == 0 && result.lookups == SEL4_RPC_KVAPP_LOOKUPS);
     assert(result.checksum == UINT64_C(0xc847fc939ad9c437));
     assert(calls[1] == 18 && calls[2] == 18 && calls[3] == 18 && calls[4] == 54);
-    printf("PASS native checked transport hook: calls by length %u/%u/%u/%u, "
+    printf("PASS checked transport hook: calls by length %u/%u/%u/%u, "
            "lookups=%" PRIu64 ", checksum=%#" PRIx64 "\n",
            calls[1], calls[2], calls[3], calls[4], result.lookups, result.checksum);
 }

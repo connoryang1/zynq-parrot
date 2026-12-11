@@ -11,3 +11,9 @@ On the first r3 FPGA boot the direct control, scalar checked client and both fou
 The exact archived client callback and B+tree batch handler passed the full 72-request stream through the checked C client, request/reply metadata encoding, and checked server dispatch. The test substitutes the existing native transport hook for the physical transfer and invokes the server in-process. All 324 key lookups matched the physical direct oracle. The run included 18 one-word, 18 two-word, 18 three-word and 54 four-word calls. AddressSanitizer and UndefinedBehaviorSanitizer reported no errors.
 
 Run `bash sel4/results/kvapp-request-size/four-key-rpc-trial/check_host.sh` from the checkout. This control verifies the message contract and batching logic under native compilation. The discrepancy remains open for the target binary, runtime and physical transfer. The native control supplies no performance result.
+
+## RV64 application control
+
+The same positive application control passed under QEMU user-mode RV64, compiled with the physical guest's GCC 15.2.0, RV64IMAFDC/Zicsr/Zifencei ISA, LP64D ABI and O3 optimization. Both host and RV64 runs completed all 108 simulated transfers with the same per-length counts and direct checksum. This checks the application's chunking, dispatch, reply handling and oracle on the target ISA. It does not run the physical seL4 binary: the control uses ordinary C dispatch through the test hook, one address space and the cross toolchain's C library. The hardware instruction, guest TLS binding and kernel integration remain outside this control.
+
+Run `bash check_host.sh rv64` from this directory with `RV64_CC` set to the bare-metal compiler and `QEMU_RISCV64` set to the user-mode emulator. The recorded run used qemu-riscv64-static 4.2.1 (Ubuntu package 1:4.2-3ubuntu6.30).
