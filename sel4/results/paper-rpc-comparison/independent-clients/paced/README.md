@@ -21,6 +21,12 @@ Protected RPC reduced p99 response time relative to ordinary IPC by **15.14%** a
 
 Table entries are medians of per-boot measurements, rounded after aggregation. The relative reductions pair both paths within each boot. All 73,728 replies passed the price and digest checks. The clock starts after worker setup. A batch completes when the caller finishes checking and formatting all of its replies. The measurement includes queueing behind earlier calls and excludes any network delivery.
 
+## Did each session see faster replies?
+
+All 32 sessions had lower median and 95th-percentile response times with protected RPC on each of the six boots at both rates. At the lower arrival rate, the smallest per-session p95 reduction on any boot was 6.1%. At the higher rate it was 22.1%.
+
+Match replies by session ID (request position modulo 32) before computing each session’s percentiles separately on each transport. Each session has 64 replies, so nearest-rank p95 uses the 61st fastest reply. The percentages compare the same session, rate and boot. These sessions share a caller and have equal arrival rates. The data establish how broadly the benefit was distributed within this workload. Run `python3 compare.py --sessions` to reproduce the [384 paired session observations](sessions.csv).
+
 ## Reproduction
 
 Apply [the guest changes](guest.patch) on top of the [independent-sessions guest](../README.md) and build and package with the same settings. The worker and kernel binaries match the parent experiment. The [manifest](images.json) records their hashes and the hashes of the six guest images. Run `python3 compare.py` to regenerate [the timing table](latency.csv) from the compressed FPGA transcripts. The checker validates boot order, route counts, completion order, reply totals, byte counts and final digest, then reconstructs each request's response time from its scheduled arrival and its batch completion. [Protocol committed before board timing](https://github.com/connoryang1/zynq-parrot/tree/09933d0f8/sel4/results/paper-rpc-comparison/independent-clients/paced)

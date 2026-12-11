@@ -1,4 +1,5 @@
 """Reconstruct scheduled arrival to verified completion for each quote."""
+import argparse
 import csv
 import gzip
 from pathlib import Path
@@ -7,7 +8,13 @@ from statistics import median
 
 order = (0, 1, 5, 2, 4, 3)
 out = csv.writer(sys.stdout, lineterminator="\n")
-out.writerow(("boot", "path", "gap_cycles", "calls", "requests_per_call", "p50_cycles", "p99_cycles"))
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--sessions", action="store_true", help="compare IPC and protected latency per session")
+per_session = parser.parse_args().sessions
+if per_session:
+    out.writerow(("boot", "gap_cycles", "session", "ipc_p50", "protected_p50", "ipc_p95", "protected_p95"))
+else:
+    out.writerow(("boot", "path", "gap_cycles", "calls", "requests_per_call", "p50_cycles", "p99_cycles"))
 observations = {}
 for boot in range(6):
     with gzip.open(Path(__file__).with_name(f"rotation{boot}.log.gz"), "rt") as stream:
@@ -15,6 +22,7 @@ for boot in range(6):
     assert marker and status.startswith("0\n")
     assert all(v in text for v in ("Test suite passed.", "CORE PASS", "BSG PASS"))
     assert "BSG FAIL" not in text
+    sessions = {}
     position = first = 0
     batches = []
     for line in text.splitlines():
@@ -43,14 +51,26 @@ for boot in range(6):
                 packet = len(elapsed)
                 elapsed.extend(end - i * gap for i in range(packet, packet + width))
             assert min(elapsed) > 0 and batches[-1][1] <= row["run"] <= row["body"]
+            if per_session and mode in (1, 2):
+                for lane in range(32):
+                    samples = sorted(elapsed[lane::32])
+                    assert len(samples) == 64
+                    sessions[mode, gap, lane] = (samples[31], samples[60])
             elapsed.sort()
-            out.writerow((boot, ("direct", "ipc", "protected")[mode], gap, len(batches),
+            if not per_session:
+                out.writerow((boot, ("direct", "ipc", "protected")[mode], gap, len(batches),
                           f"{2048/len(batches):.3f}", elapsed[1023], elapsed[2027]))
             observations[boot, mode, gap] = elapsed[2027]
             position += 1
             first = 0
             batches.clear()
     assert position == 6 and not batches
+    if per_session:
+        for gap in (12000, 4500):
+            for lane in range(32):
+                ipc = sessions[1, gap, lane]
+                rpc = sessions[2, gap, lane]
+                out.writerow((boot, gap, lane, ipc[0], rpc[0], ipc[1], rpc[1]))
 
 for gap in (12000, 4500):
     savings = [100 * (1 - observations[boot, 2, gap] / observations[boot, 1, gap])

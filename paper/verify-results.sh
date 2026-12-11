@@ -94,6 +94,7 @@ echo 'Verified recorded binding denial, fault, budget expiry and recovery contro
 sessions="$root/sel4/results/paper-rpc-comparison/independent-clients"
 python3 "$sessions/compare.py" "$sessions"/rotation?.log.gz | cmp - "$sessions/cycles.csv"
 python3 "$sessions/paced/compare.py" | cmp - "$sessions/paced/latency.csv"
+python3 "$sessions/paced/compare.py" --sessions | cmp - "$sessions/paced/sessions.csv"
 echo 'Verified paced JSON release-to-reply times and complete request coverage (6 boots).'
 echo 'Verified dependent JSON sessions using scalar and cross-session calls (6 boots).'
 buffers="$root/sel4/results/paper-rpc-comparison/log-report-buffers"
