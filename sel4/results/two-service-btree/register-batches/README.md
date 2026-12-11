@@ -16,3 +16,5 @@ Each point is the median of six paired ratios across two opposite orders on each
 This guest uses the public protected-call API for both batch sizes and ordinary seL4 register IPC for both software controls. Use comparisons within this image for the effect of batching. The [earlier single-key experiment](../README.md) used an in-place protected-call wrapper. An initial four-key guest using that wrapper failed a correctness check and was excluded. The underlying cause of that failed check remains unresolved. [Excluded trial and guest change](initial-run/README.md)
 
 Apply [the guest change](guest.patch) to the parent two-service experiment. Run `python3 summarize.py regshard?.log` here to regenerate the [paired cycles](comparison.csv). Run `python3 plot.py` with Matplotlib to regenerate the [vector figure](service-batching.pdf). [Board and guest hashes](board.log) · [Boot 1](regshard1.log) · [Boot 2](regshard2.log) · [Boot 3](regshard3.log)
+
+A [follow-up prediction and FPGA test](reuse-model/README.md) found that seven calls per binding was close to parity at both widths. At eight calls protected RPC won every paired comparison.

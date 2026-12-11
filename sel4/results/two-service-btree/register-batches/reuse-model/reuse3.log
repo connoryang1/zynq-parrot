@@ -1,0 +1,300 @@
+CONTROL_PROGRAM_SHA256=2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30
+RUNNER_STARTED_PID=2650 LOG=/home/xilinx/bp-logs/reuse3-20261211T055216Z-181607.log STATUS=/home/xilinx/bp-logs/reuse3-20261211T055216Z-181607.status
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 45000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=1, bitbang=0, dram_init=0, dram_base=378535936
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbedc06c0 40000004 16 1
+INFO:    Creating host: 0xbedc06c0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3ce9000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3ce9000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1532879
+DEBUG-PS: ps.cpp: 1-1533113
+DEBUG-PS: ps.cpp: 2-1533301
+DEBUG-PS: ps.cpp: 3-1533491
+DEBUG-PS: ps.cpp: 4-1533674
+DEBUG-PS: ps.cpp: 5-1533848
+DEBUG-PS: ps.cpp: 6-1534026
+DEBUG-PS: ps.cpp: 7-1534209
+DEBUG-PS: ps.cpp: 8-1534388
+DEBUG-PS: ps.cpp: 9-1534565
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 112557
+DEBUG-PS: ps.cpp: finished loading 112557 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+
+...
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[80330000..803f9fff]
+Looking for DTB in CPIO archive...found at 803498e8.
+Loaded DTB from 803498e8.
+   paddr=[80219000..80219fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80218fff]
+  vaddr=[ffffffff80200000..ffffffff80218fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 8021a000
+  paddr=[8021a000..8030ffff]
+  vaddr=[10000..105fff]
+  virt_entry=14e2e
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080219000)
+  [ffffffc080219000..ffffffc08021945b)
+  [ffffffc08021a000..ffffffc080310000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... 
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4IPCRPC0002
+Running test SEL4IPCRPC0002 (Backend-neutral protected RPC over ordinary seL4 IPC)
+SHARD_REUSE pass=0 reuse=6 mode=0 batch=1 calls0=24 calls1=24 bindings=0 cycles=100649
+SHARD_REUSE pass=0 reuse=6 mode=1 batch=1 calls0=24 calls1=24 bindings=8 cycles=117563
+SHARD_REUSE pass=0 reuse=6 mode=2 batch=4 calls0=24 calls1=24 bindings=0 cycles=136386
+SHARD_REUSE pass=0 reuse=6 mode=3 batch=4 calls0=24 calls1=24 bindings=8 cycles=147605
+SHARD_REUSE pass=0 reuse=7 mode=0 batch=1 calls0=28 calls1=28 bindings=0 cycles=119179
+SHARD_REUSE pass=0 reuse=7 mode=1 batch=1 calls0=28 calls1=28 bindings=8 cycles=116371
+SHARD_REUSE pass=0 reuse=7 mode=2 batch=4 calls0=28 calls1=28 bindings=0 cycles=154971
+SHARD_REUSE pass=0 reuse=7 mode=3 batch=4 calls0=28 calls1=28 bindings=8 cycles=154857
+SHARD_REUSE pass=0 reuse=8 mode=0 batch=1 calls0=32 calls1=32 bindings=0 cycles=134277
+SHARD_REUSE pass=0 reuse=8 mode=1 batch=1 calls0=32 calls1=32 bindings=8 cycles=126041
+SHARD_REUSE pass=0 reuse=8 mode=2 batch=4 calls0=32 calls1=32 bindings=0 cycles=171337
+SHARD_REUSE pass=0 reuse=8 mode=3 batch=4 calls0=32 calls1=32 bindings=8 cycles=161682
+SHARD_REUSE pass=0 reuse=9 mode=0 batch=1 calls0=36 calls1=36 bindings=0 cycles=149574
+SHARD_REUSE pass=0 reuse=9 mode=1 batch=1 calls0=36 calls1=36 bindings=8 cycles=134681
+SHARD_REUSE pass=0 reuse=9 mode=2 batch=4 calls0=36 calls1=36 bindings=0 cycles=194301
+SHARD_REUSE pass=0 reuse=9 mode=3 batch=4 calls0=36 calls1=36 bindings=8 cycles=178375
+SHARD_REUSE pass=1 reuse=9 mode=3 batch=4 calls0=36 calls1=36 bindings=8 cycles=177781
+SHARD_REUSE pass=1 reuse=9 mode=2 batch=4 calls0=36 calls1=36 bindings=0 cycles=194749
+SHARD_REUSE pass=1 reuse=9 mode=1 batch=1 calls0=36 calls1=36 bindings=8 cycles=136484
+SHARD_REUSE pass=1 reuse=9 mode=0 batch=1 calls0=36 calls1=36 bindings=0 cycles=147500
+SHARD_REUSE pass=1 reuse=8 mode=3 batch=4 calls0=32 calls1=32 bindings=8 cycles=163612
+SHARD_REUSE pass=1 reuse=8 mode=2 batch=4 calls0=32 calls1=32 bindings=0 cycles=172824
+SHARD_REUSE pass=1 reuse=8 mode=1 batch=1 calls0=32 calls1=32 bindings=8 cycles=126307
+SHARD_REUSE pass=1 reuse=8 mode=0 batch=1 calls0=32 calls1=32 bindings=0 cycles=131734
+SHARD_REUSE pass=1 reuse=7 mode=3 batch=4 calls0=28 calls1=28 bindings=8 cycles=153104
+SHARD_REUSE pass=1 reuse=7 mode=2 batch=4 calls0=28 calls1=28 bindings=0 cycles=154423
+SHARD_REUSE pass=1 reuse=7 mode=1 batch=1 calls0=28 calls1=28 bindings=8 cycles=116466
+SHARD_REUSE pass=1 reuse=7 mode=0 batch=1 calls0=28 calls1=28 bindings=0 cycles=117505
+SHARD_REUSE pass=1 reuse=6 mode=3 batch=4 calls0=24 calls1=24 bindings=8 cycles=144541
+SHARD_REUSE pass=1 reuse=6 mode=2 batch=4 calls0=24 calls1=24 bindings=0 cycles=138457
+SHARD_REUSE pass=1 reuse=6 mode=1 batch=1 calls0=24 calls1=24 bindings=8 cycles=109742
+SHARD_REUSE pass=1 reuse=6 mode=0 batch=1 calls0=24 calls1=24 bindings=0 cycles=101703
+Test SEL4IPCRPC0002 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              780 (             30c)
+INFO:    ps.cpp: minstret (instructions retired):       18,482,351 (         11a04af)
+INFO:    ps.cpp: minstret delta:                        18,481,571 (         11a01a3)
+INFO:    ps.cpp: MTIME start:                            5,832,613 (          58ffa5)
+INFO:    ps.cpp: MTIME stop:                            22,129,181 (         151aa1d)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          16,296,568 (          f8aa78)
+INFO:    ps.cpp: IPC        :                             0.141760
+INFO:    ps.cpp: minstret (instructions retired):       18,482,432 (         11a0500)
+INFO:    ps.cpp: wall clock time                :    3,259,288,447 (        c244cb7f) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,400,018,521.59 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3ce9000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+RUNNER_EXIT=0
+Script started on 2026-12-11 05:52:17+0000
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 45000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=1, bitbang=0, dram_init=0, dram_base=378535936
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbedc06c0 40000004 16 1
+INFO:    Creating host: 0xbedc06c0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3ce9000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3ce9000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1532879
+DEBUG-PS: ps.cpp: 1-1533113
+DEBUG-PS: ps.cpp: 2-1533301
+DEBUG-PS: ps.cpp: 3-1533491
+DEBUG-PS: ps.cpp: 4-1533674
+DEBUG-PS: ps.cpp: 5-1533848
+DEBUG-PS: ps.cpp: 6-1534026
+DEBUG-PS: ps.cpp: 7-1534209
+DEBUG-PS: ps.cpp: 8-1534388
+DEBUG-PS: ps.cpp: 9-1534565
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 112557
+DEBUG-PS: ps.cpp: finished loading 112557 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+
+...
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[80330000..803f9fff]
+Looking for DTB in CPIO archive...found at 803498e8.
+Loaded DTB from 803498e8.
+   paddr=[80219000..80219fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80218fff]
+  vaddr=[ffffffff80200000..ffffffff80218fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 8021a000
+  paddr=[8021a000..8030ffff]
+  vaddr=[10000..105fff]
+  virt_entry=14e2e
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080219000)
+  [ffffffc080219000..ffffffc08021945b)
+  [ffffffc08021a000..ffffffc080310000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... 
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4IPCRPC0002
+Running test SEL4IPCRPC0002 (Backend-neutral protected RPC over ordinary seL4 IPC)
+SHARD_REUSE pass=0 reuse=6 mode=0 batch=1 calls0=24 calls1=24 bindings=0 cycles=100649
+SHARD_REUSE pass=0 reuse=6 mode=1 batch=1 calls0=24 calls1=24 bindings=8 cycles=117563
+SHARD_REUSE pass=0 reuse=6 mode=2 batch=4 calls0=24 calls1=24 bindings=0 cycles=136386
+SHARD_REUSE pass=0 reuse=6 mode=3 batch=4 calls0=24 calls1=24 bindings=8 cycles=147605
+SHARD_REUSE pass=0 reuse=7 mode=0 batch=1 calls0=28 calls1=28 bindings=0 cycles=119179
+SHARD_REUSE pass=0 reuse=7 mode=1 batch=1 calls0=28 calls1=28 bindings=8 cycles=116371
+SHARD_REUSE pass=0 reuse=7 mode=2 batch=4 calls0=28 calls1=28 bindings=0 cycles=154971
+SHARD_REUSE pass=0 reuse=7 mode=3 batch=4 calls0=28 calls1=28 bindings=8 cycles=154857
+SHARD_REUSE pass=0 reuse=8 mode=0 batch=1 calls0=32 calls1=32 bindings=0 cycles=134277
+SHARD_REUSE pass=0 reuse=8 mode=1 batch=1 calls0=32 calls1=32 bindings=8 cycles=126041
+SHARD_REUSE pass=0 reuse=8 mode=2 batch=4 calls0=32 calls1=32 bindings=0 cycles=171337
+SHARD_REUSE pass=0 reuse=8 mode=3 batch=4 calls0=32 calls1=32 bindings=8 cycles=161682
+SHARD_REUSE pass=0 reuse=9 mode=0 batch=1 calls0=36 calls1=36 bindings=0 cycles=149574
+SHARD_REUSE pass=0 reuse=9 mode=1 batch=1 calls0=36 calls1=36 bindings=8 cycles=134681
+SHARD_REUSE pass=0 reuse=9 mode=2 batch=4 calls0=36 calls1=36 bindings=0 cycles=194301
+SHARD_REUSE pass=0 reuse=9 mode=3 batch=4 calls0=36 calls1=36 bindings=8 cycles=178375
+SHARD_REUSE pass=1 reuse=9 mode=3 batch=4 calls0=36 calls1=36 bindings=8 cycles=177781
+SHARD_REUSE pass=1 reuse=9 mode=2 batch=4 calls0=36 calls1=36 bindings=0 cycles=194749
+SHARD_REUSE pass=1 reuse=9 mode=1 batch=1 calls0=36 calls1=36 bindings=8 cycles=136484
+SHARD_REUSE pass=1 reuse=9 mode=0 batch=1 calls0=36 calls1=36 bindings=0 cycles=147500
+SHARD_REUSE pass=1 reuse=8 mode=3 batch=4 calls0=32 calls1=32 bindings=8 cycles=163612
+SHARD_REUSE pass=1 reuse=8 mode=2 batch=4 calls0=32 calls1=32 bindings=0 cycles=172824
+SHARD_REUSE pass=1 reuse=8 mode=1 batch=1 calls0=32 calls1=32 bindings=8 cycles=126307
+SHARD_REUSE pass=1 reuse=8 mode=0 batch=1 calls0=32 calls1=32 bindings=0 cycles=131734
+SHARD_REUSE pass=1 reuse=7 mode=3 batch=4 calls0=28 calls1=28 bindings=8 cycles=153104
+SHARD_REUSE pass=1 reuse=7 mode=2 batch=4 calls0=28 calls1=28 bindings=0 cycles=154423
+SHARD_REUSE pass=1 reuse=7 mode=1 batch=1 calls0=28 calls1=28 bindings=8 cycles=116466
+SHARD_REUSE pass=1 reuse=7 mode=0 batch=1 calls0=28 calls1=28 bindings=0 cycles=117505
+SHARD_REUSE pass=1 reuse=6 mode=3 batch=4 calls0=24 calls1=24 bindings=8 cycles=144541
+SHARD_REUSE pass=1 reuse=6 mode=2 batch=4 calls0=24 calls1=24 bindings=0 cycles=138457
+SHARD_REUSE pass=1 reuse=6 mode=1 batch=1 calls0=24 calls1=24 bindings=8 cycles=109742
+SHARD_REUSE pass=1 reuse=6 mode=0 batch=1 calls0=24 calls1=24 bindings=0 cycles=101703
+Test SEL4IPCRPC0002 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              780 (             30c)
+INFO:    ps.cpp: minstret (instructions retired):       18,482,351 (         11a04af)
+INFO:    ps.cpp: minstret delta:                        18,481,571 (         11a01a3)
+INFO:    ps.cpp: MTIME start:                            5,832,613 (          58ffa5)
+INFO:    ps.cpp: MTIME stop:                            22,129,181 (         151aa1d)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          16,296,568 (          f8aa78)
+INFO:    ps.cpp: IPC        :                             0.141760
+INFO:    ps.cpp: minstret (instructions retired):       18,482,432 (         11a0500)
+INFO:    ps.cpp: wall clock time                :    3,259,288,447 (        c244cb7f) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,400,018,521.59 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3ce9000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-12-11 05:52:22+0000

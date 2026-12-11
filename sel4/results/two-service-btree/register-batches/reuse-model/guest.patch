@@ -1,0 +1,40 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -2304,16 +2304,17 @@
+         for (unsigned j = 0; j < 2; j++)
+             if (!shard_lookup(&shards[j], 0, keys+i, values+i, 1)) return -1;
+     }
+-    const unsigned intervals[] = {4, 8, 16, 32};
++    const unsigned intervals[] = {6, 7, 8, 9};
+     for (unsigned pass = 0; pass < 2; pass++) {
+         for (unsigned k = 0; k < 4; k++) {
+-            unsigned interval = intervals[pass ? 3-k : k];
++            unsigned reuse = intervals[pass ? 3-k : k];
+             for (unsigned pos = 0; pos < 4; pos++) {
+                 unsigned mode = pass ? 3-pos : pos;
+                 unsigned hw = mode & 1, batch = mode < 2 ? 1 : 4;
++                unsigned interval = reuse * batch;
+                 unsigned s = 0, calls[2] = {0}, bindings = 0;
+                 uint64_t begin = read_cycles();
+-                for (unsigned i = 0; i < 64; i += batch) {
++                for (unsigned i = 0; i < 8 * interval; i += batch) {
+                     if (i % interval == 0) {
+                         if (hw && i && protected_rpc_blackparrot_unbind(shards[s].rpc) != PROTECTED_RPC_OK)
+                             return -1;
+@@ -2324,13 +2325,13 @@
+                             bindings++;
+                         }
+                     }
+-                    if (!shard_lookup(&shards[s], hw, keys+i, values+i, batch)) return -1;
++                    if (!shard_lookup(&shards[s], hw, keys+(i % 64), values+(i % 64), batch)) return -1;
+                     calls[s]++;
+                 }
+                 if (hw && protected_rpc_blackparrot_unbind(shards[s].rpc) != PROTECTED_RPC_OK) return -1;
+                 uint64_t elapsed = read_cycles() - begin;
+-                printf("SHARD_BATCH pass=%u interval=%u mode=%u batch=%u calls0=%u calls1=%u bindings=%u cycles=%" PRIu64 "\n",
+-                       pass, interval, mode, batch, calls[0], calls[1], bindings, elapsed);
++                printf("SHARD_REUSE pass=%u reuse=%u mode=%u batch=%u calls0=%u calls1=%u bindings=%u cycles=%" PRIu64 "\n",
++                       pass, reuse, mode, batch, calls[0], calls[1], bindings, elapsed);
+             }
+         }
+     }
