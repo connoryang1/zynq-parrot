@@ -33,3 +33,15 @@ for filename in sys.argv[1:]:
         protected = [cycles(p) for p in ordered]
         print(f"  bracketed_copied={protected} paired={ordinary[0]/protected[0]:.5f},"
               f"{ordinary[1]/protected[1]:.5f} combined={sum(ordinary)/sum(protected):.5f}")
+
+        for label, sizes in (("one transfer", range(1, 5)), ("two transfers", range(5, 9))):
+            ipc_cycles, rpc_cycles = (
+                sum(data[pass_name][size] for pass_name in passes for size in sizes)
+                for passes in (ipc, ordered))
+            requests = 2 * len(sizes) * 8  # two passes, eight timed requests per size
+            print(f"  {label}: IPC/RPC={ipc_cycles/rpc_cycles:.5f} "
+                  f"cycles_saved_per_request={(ipc_cycles-rpc_cycles)/requests:.1f}")
+        for size in range(1, 9):
+            ipc_cycles = sum(data[name][size] for name in ipc)
+            rpc_cycles = sum(data[name][size] for name in ordered)
+            print(f"  keys={size}: IPC/RPC={ipc_cycles/rpc_cycles:.5f}")

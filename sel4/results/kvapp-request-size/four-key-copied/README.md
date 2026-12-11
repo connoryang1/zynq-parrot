@@ -23,3 +23,9 @@ The four timing columns give total cycles per pass. The per-boot median speedup 
 ## How much can a handoff save without a tree lookup?
 
 The same three guest boots also sent one word (41) to a service that added one and returned 42. Each route ran through the generic RPC interface, checked the answer and measured 64 calls after warmup. The software route used ordinary seL4 IPC. Its per-boot median round trips cost 1,797, 1,796 and 1,797 cycles. The hardware route took 564 cycles on each boot. That gives a 3.18–3.19× round-trip speedup, saving roughly 1,233 cycles on a minimal service call. The measurement includes both wrappers, dispatch, the increment and the return. The B+tree workload has a different server adapter, handles four-word messages and does more application work per call. Subtracting these one-word medians from the B+tree totals would not isolate a raw switch cost.
+
+## Does the gain depend on large requests?
+
+The three order-controlled boots give eight timed requests at each size (one through eight keys) in each pass. Summing both passes per path at each size, protected RPC used fewer cycles in every one of the 24 size/boot comparisons. Ratios ranged from 1.24× to 1.68×.
+
+Requests for one to four keys took one transfer on either path. Protected RPC saved about 1,001 cycles per request on each boot. Requests for five to eight keys took two transfers and saved 2,232–2,354 cycles per request. This grouping explains why a faster handoff helps small requests as well as larger ones. The same keys and request order repeat on every boot, so these observations do not establish a latency distribution for production traffic. [Per-boot size totals and ratios](by-size.txt)
