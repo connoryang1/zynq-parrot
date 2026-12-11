@@ -542,6 +542,54 @@ static int kvapp_checked(void *ctx, uint64_t key, uint64_t *value)
     return 1;
 }
 
+typedef struct {
+    protected_rpc_endpoint_t endpoint;
+    const protected_rpc_blackparrot_binding_t *binding;
+    unsigned interval, request, rebinds;
+} kvapp_lease_t;
+
+static int kvapp_lease_lookup(void *ctx, unsigned count, const uint64_t *keys,
+                              uint64_t *values)
+{
+    kvapp_lease_t *lease = ctx;
+    unsigned request = lease->request++;
+    if (request >= SEL4_RPC_KVAPP_WARMUP && lease->interval &&
+        (request - SEL4_RPC_KVAPP_WARMUP) % lease->interval == 0) {
+        if (protected_rpc_blackparrot_unbind(lease->endpoint) != PROTECTED_RPC_OK ||
+            protected_rpc_blackparrot_bind(lease->endpoint, lease->binding) != PROTECTED_RPC_OK) {
+            return 0;
+        }
+        lease->rebinds++;
+    }
+    for (unsigned i = 0; i < count; i++) {
+        if (!kvapp_checked(&lease->endpoint, keys[i], &values[i])) return 0;
+    }
+    return 1;
+}
+
+static int kvapp_lease_sweep(protected_rpc_endpoint_t endpoint,
+                             const protected_rpc_blackparrot_binding_t *binding)
+{
+    static const unsigned intervals[] = {0, 64, 32, 16, 8, 4, 1};
+    const unsigned cases = sizeof(intervals) / sizeof(intervals[0]);
+    for (unsigned pass = 0; pass < 2; pass++) {
+        for (unsigned i = 0; i < cases; i++) {
+            unsigned interval = intervals[pass ? cases - 1 - i : i];
+            kvapp_lease_t lease = {.endpoint = endpoint, .binding = binding, .interval = interval};
+            sel4_rpc_kvapp_result_t result;
+            sel4_rpc_kvapp_run(NULL, kvapp_lease_lookup, &lease, kvapp_clock, kvapp_samples, &result);
+            unsigned expected = interval ? SEL4_RPC_KVAPP_MEASURED / interval : 0;
+            if (result.failures || result.checksum != kvapp_direct_checksum ||
+                result.lookups != SEL4_RPC_KVAPP_LOOKUPS || lease.request != SEL4_RPC_KVAPP_REQUESTS ||
+                lease.rebinds != expected) return 0;
+            printf("SEL4_RPC_KV_LEASE pass=%u interval=%u rebinds=%u cycles=%" PRIu64
+                   " checksum=0x%" PRIx64 "\n", pass, interval, lease.rebinds,
+                   result.total_cycles, result.checksum);
+        }
+    }
+    return 1;
+}
+
 #ifndef CONFIG_BLACKPARROT_RPC_RETARGET
 static int kvapp_lean(void *ctx, uint64_t key, uint64_t *value)
 {
@@ -1558,6 +1606,7 @@ static int test_blackparrot_hardware_binding(env_t env)
             protected_rpc_endpoint_t kvapp_endpoint = rpc_endpoint;
             test_assert(kvapp_measure("checked-words", kvapp_checked,
                                       &kvapp_endpoint));
+            test_assert(kvapp_lease_sweep(kvapp_endpoint, &lean_binding));
         }
         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
