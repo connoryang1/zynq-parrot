@@ -31,3 +31,15 @@ For each packet, the interval from its scheduled arrival to its batch's dispatch
 Each boot contributes 512 packets per transport and schedule. The table reports the median of three within-boot differences or shares. The third schedule accumulated the largest backlog. Most of the latency improvement there reached later packets through a shorter wait for service. The shares describe mean response time. Percentiles of waiting and batch duration need not add to a response-time percentile. Physical receive and transmit paths remain outside every interval.
 
 Run `python3 compare.py --components` to regenerate the [per-boot component measurements](components.csv). The checker reconciles component totals with the arrival-to-reply measurements for each transport before producing the table.
+
+## How sensitive is the p99 benefit to time outside the guest?
+
+The third schedule had the smallest percentage improvement and the largest absolute improvement. Its queued requests had long response times on both transports. To put the p99 reductions in end-to-end units, consider adding the same constant delay after every verified reply, with subsequent arrivals and service unchanged.
+
+| Arrival schedule | Measured p99 time saved | Measured reduction | With 1 ms added | With 5 ms added |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 0.584 ms | 5.17% | 4.75% | 3.58% |
+| 2 | 1.223 ms | 15.95% | 14.11% | 9.65% |
+| 3 | 1.968 ms | 3.58% | 3.52% | 3.28% |
+
+For a boot with IPC and protected p99 times of I and H, a constant D shifts both percentiles by D, so the reduction is (I − H)/(I + D). Each cell is the median of within-boot calculations. The last two columns use hypothetical delays. A driver that changes batching, arrival times or the service rate can also change the absolute difference. The [ARM Linux wire control](../../../wire-control/README.md) exercised a different network stack. Reproduce the [values](delay.csv) with [delay.py](delay.py) after regenerating results.csv from the FPGA transcripts.
