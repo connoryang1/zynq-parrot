@@ -1,0 +1,264 @@
+CONTROL_PROGRAM_SHA256=2dd9c411614af25025b0b3770fba133c35f3652ad0fa6bf51786a3754a217c30
+RUNNER_STARTED_PID=2752 LOG=/home/xilinx/bp-logs/burst3-20261211T062732Z-205931.log STATUS=/home/xilinx/bp-logs/burst3-20261211T062732Z-205931.status
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 90000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=1, bitbang=0, dram_init=0, dram_base=378535936
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbe91e6c0 40000004 16 1
+INFO:    Creating host: 0xbe91e6c0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3d5b000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3d5b000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1542002
+DEBUG-PS: ps.cpp: 1-1542209
+DEBUG-PS: ps.cpp: 2-1542394
+DEBUG-PS: ps.cpp: 3-1542568
+DEBUG-PS: ps.cpp: 4-1542748
+DEBUG-PS: ps.cpp: 5-1542925
+DEBUG-PS: ps.cpp: 6-1543102
+DEBUG-PS: ps.cpp: 7-1543284
+DEBUG-PS: ps.cpp: 8-1543462
+DEBUG-PS: ps.cpp: 9-1543638
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 111079
+DEBUG-PS: ps.cpp: finished loading 111079 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+
+...
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[80330000..80400fff]
+Looking for DTB in CPIO archive...found at 803498e8.
+Loaded DTB from 803498e8.
+   paddr=[80219000..80219fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80218fff]
+  vaddr=[ffffffff80200000..ffffffff80218fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 8021a000
+  paddr=[8021a000..8030ffff]
+  vaddr=[10000..105fff]
+  virt_entry=14df6
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080219000)
+  [ffffffc080219000..ffffffc08021945b)
+  [ffffffc08021a000..ffffffc080310000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... 
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4NETWORK0001
+Running test SEL4NETWORK0001 (Complete userspace lwIP UDP service operations)
+SEL4_NETWORK_BURST payload=64 width=1 slot=0 mode=ipc calls=32 bind_cycles=0 unbind_cycles=0 samples=14223:2279:1812:5222:1677:3233,7938:1484:1042:2398:1011:2003,7470:1454:962:2178:938:1938,7424:1450:958:2157:925:1934,10108:3956:1038:2225:951:1938,7435:1450:958:2151:942:1934,7403:1450:958:2119:942:1934,7407:1450:958:2123:942:1934,7403:1450:958:2119:942:1934,9778:3718:963:2217:942:1938,7427:1450:958:2143:942:1934,7407:1450:958:2123:942:1934,7403:1450:958:2119:942:1934,7407:1450:958:2123:942:1934,9806:1450:3225:2181:984:1966,7431:1450:958:2147:942:1934,7403:1450:958:2119:942:1934,7407:1450:958:2123:942:1934,7403:1450:958:2119:942:1934,9648:1450:958:4332:942:1966,7404:1450:958:2120:942:1934,7407:1450:958:2123:942:1934,7425:1450:980:2119:942:1934,7407:1450:958:2123:942:1934,9721:1450:958:4433:942:1938,7428:1450:958:2144:942:1934,7403:1450:958:2119:942:1934,7407:1450:958:2123:942:1934,7403:1450:958:2119:942:1934,10585:1450:958:2123:4114:1940,7531:1477:959:2219:942:1934,7410:1450:958:2126:942:1934
+SEL4_NETWORK_BURST payload=64 width=1 slot=1 mode=fixed calls=32 bind_cycles=11921 unbind_cycles=2863 samples=10353:1918:1352:4059:524:2500,6208:1450:385:2172:264:1937,6104:1446:381:2117:235:1925,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8643:1446:381:2117:2774:1925,6147:1446:381:2173:226:1921,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8498:1446:381:2117:226:4328,6134:1446:381:2156:226:1925,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8495:3811:381:2152:226:1925,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,9536:1446:381:2117:3667:1925,6126:1446:381:2152:226:1921,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8457:1446:381:2117:226:4287,6126:1446:381:2152:226:1921
+SEL4_NETWORK_BURST payload=64 width=1 slot=2 mode=fixed calls=32 bind_cycles=6963 unbind_cycles=2391 samples=11151:1890:631:3248:3127:2255,6139:1446:381:2141:234:1937,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8469:1446:381:2117:226:4299,6126:1446:381:2152:226:1921,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8484:3800:381:2152:226:1925,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,9644:1446:3844:2173:226:1955,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8478:1446:381:2117:2609:1925,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8418:1446:381:2117:226:4248
+SEL4_NETWORK_BURST payload=64 width=1 slot=3 mode=ipc calls=32 bind_cycles=0 unbind_cycles=0 samples=9591:1588:1752:2832:1298:2121,7615:1450:1020:2205:991:1949,9813:1450:3317:2140:973:1933,7413:1450:964:2130:936:1933,7394:1450:964:2123:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929,9805:1450:964:4490:968:1933,7393:1450:964:2122:928:1929,7394:1450:964:2123:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929,10543:1450:964:5213:983:1933,7398:1450:964:2127:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929,7390:1450:964:2119:928:1929,9748:1450:964:4437:968:1929,7436:1450:969:2160:928:1929,7397:1450:964:2126:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929,9705:1450:964:2119:3239:1933,7480:1450:969:2164:968:1929,7393:1450:964:2122:928:1929,7394:1450:964:2123:928:1929,7390:1450:964:2119:928:1929,10433:1450:964:2123:928:4968,7463:1450:984:2160:936:1933,7397:1450:964:2126:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929
+SEL4_NETWORK_BURST payload=64 width=4 slot=0 mode=ipc calls=8 bind_cycles=0 unbind_cycles=0 samples=24306:5854:1230:8305:1057:7860,25546:5652:1077:10189:1023:7605,23004:5652:1024:7812:931:7585,25362:7902:980:7906:947:7627,25199:5652:976:7812:926:9833,23029:5652:976:7874:942:7585,25186:5652:976:10033:936:7589,22961:5652:976:7816:932:7585
+SEL4_NETWORK_BURST payload=64 width=4 slot=1 mode=fixed calls=8 bind_cycles=7406 unbind_cycles=2574 samples=27039:6098:797:8829:386:10929,21673:5644:394:7818:252:7565,24051:5644:390:7814:226:9977,21643:5644:390:7818:226:7565,24964:5644:390:7814:3547:7569,21702:5644:390:7877:226:7565,23996:5644:390:7814:2579:7569,21643:5644:390:7818:226:7565
+SEL4_NETWORK_BURST payload=64 width=4 slot=2 mode=fixed calls=8 bind_cycles=6621 unbind_cycles=2337 samples=26307:5968:649:8722:314:10654,21749:5644:428:7853:247:7577,23983:5644:390:7814:226:9909,21643:5644:390:7818:226:7565,23959:5644:390:7814:2542:7569,21643:5644:390:7818:226:7565,23958:5644:390:7814:2541:7569,21643:5644:390:7818:226:7565
+SEL4_NETWORK_BURST payload=64 width=4 slot=3 mode=ipc calls=8 bind_cycles=0 unbind_cycles=0 samples=25066:5753:1768:8459:1280:7806,25478:5652:3333:7941:959:7593,25259:5652:983:7816:931:9877,23015:5652:983:7858:937:7585,25981:5652:979:10814:947:7589,22991:5652:980:7842:932:7585,25247:5652:3220:7860:926:7589,25986:5652:1018:7820:932:10564
+SEL4_NETWORK_BURST payload=64 width=16 slot=0 mode=ipc calls=2 bind_cycles=0 unbind_cycles=0 samples=91341:22750:1218:33792:983:32598,90234:25301:1077:30597:968:32291
+SEL4_NETWORK_BURST payload=64 width=16 slot=1 mode=fixed calls=2 bind_cycles=7241 unbind_cycles=2330 samples=90968:25338:864:31560:2797:30409,88537:24805:462:30605:2548:30117
+SEL4_NETWORK_BURST payload=64 width=16 slot=2 mode=fixed calls=2 bind_cycles=8695 unbind_cycles=2264 samples=89168:22769:747:31550:3691:30411,88547:24807:390:30624:2609:30117
+SEL4_NETWORK_BURST payload=64 width=16 slot=3 mode=ipc calls=2 bind_cycles=0 unbind_cycles=0 samples=93526:24644:1764:33427:1213:32478,95068:22416:1080:32805:6131:32636
+SEL4_NETWORK_COMPLETE stack=lwip-2.2.1 protocol=ipv4-udp-echo interface=memory payloads=64 widths=1,4,16 operations=384 checksums=verified payload=verified sequence=verified first=retained lifecycle=separate setup_cycles=2540705
+SEL4_NETWORK_CLEANUP cycles=1204432 process=destroyed
+Test SEL4NETWORK0001 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              747 (             2eb)
+INFO:    ps.cpp: minstret (instructions retired):       17,160,041 (         105d769)
+INFO:    ps.cpp: minstret delta:                        17,159,294 (         105d47e)
+INFO:    ps.cpp: MTIME start:                            5,786,893 (          584d0d)
+INFO:    ps.cpp: MTIME stop:                            19,673,866 (         12c330a)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          13,886,973 (          d3e5fd)
+INFO:    ps.cpp: IPC        :                             0.154455
+INFO:    ps.cpp: minstret (instructions retired):       17,160,127 (         105d7bf)
+INFO:    ps.cpp: wall clock time                :    2,777,420,100 (        a58c1144) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,977,965.16 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3d5b000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+RUNNER_EXIT=0
+Script started on 2026-12-11 06:27:34+0000
+// bsg_zynq_pl: be sure to run as root
+// bsg_zynq_pl: mmap returned 40000000 (offset 0) errno=0
+// bsg_zynq_pl: mmap returned 80000000 (offset 0) errno=0
+INFO:    ps.cpp: limiting target runtime to 90000 ms
+INFO:    ps.cpp: reading four base registers
+INFO:    ps.cpp: reset(lo)=1, bitbang=0, dram_init=0, dram_base=378535936
+INFO:    ps.cpp: attempting to write and read register 0x8
+INFO:    ps.cpp: successfully wrote and read registers in bsg_zynq_shell (verified ARM GP0 connection)
+INFO:    Creating Bitbang Driver: 0xbe91e6c0 40000004 16 1
+INFO:    Creating host: 0xbe91e6c0 40000018 40000014
+INFO:    Setting non-blocking terminal mode
+INFO:    Reset Tag Master
+INFO:    Resetting Tag Client 0
+INFO:    Resetting Tag Client 1
+INFO:    Setting Tag Client 0<-1
+INFO:    Setting Tag Client 1<-1
+INFO:    Setting Tag Client 0<-0
+INFO:    Idling for 50
+INFO:    ps.cpp: allocating owned DRAM buffer with size 48234496
+bsg_zynq_pl: allocate_dram() called with size 48234496 bytes --> virtual ptr=0xb3d5b000, physical ptr=0x16900000
+INFO:    ps.cpp: received 0xb3d5b000 (phys = 16900000)
+INFO:    ps.cpp: wrote and verified base register
+INFO:    ps.cpp: attempting to read mtime reg in BP CFG space, should increase monotonically  (testing ARM GP1 connections)
+DEBUG-PS: ps.cpp: 0-1542002
+DEBUG-PS: ps.cpp: 1-1542209
+DEBUG-PS: ps.cpp: 2-1542394
+DEBUG-PS: ps.cpp: 3-1542568
+DEBUG-PS: ps.cpp: 4-1542748
+DEBUG-PS: ps.cpp: 5-1542925
+DEBUG-PS: ps.cpp: 6-1543102
+DEBUG-PS: ps.cpp: 7-1543284
+DEBUG-PS: ps.cpp: 8-1543462
+DEBUG-PS: ps.cpp: 9-1543638
+INFO:    ps.cpp: attempting to read and write mtime reg in BP CFG space (testing ARM GP1 connections)
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: writing mtimecmp
+INFO:    ps.cpp: reading mtimecmp
+INFO:    ps.cpp: beginning config
+INFO:    ps.cpp: beginning nbf load
+DEBUG-PS: ps.cpp: nbf finish command, line 111079
+DEBUG-PS: ps.cpp: finished loading 111079 lines of nbf.
+INFO:    ps.cpp: finished nbf load
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: starting watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: start() called
+
+...
+ELF-loader started on (HART 0) (NODES 1)
+  paddr=[80330000..80400fff]
+Looking for DTB in CPIO archive...found at 803498e8.
+Loaded DTB from 803498e8.
+   paddr=[80219000..80219fff]
+ELF-loading image 'kernel' to 80200000
+  paddr=[80200000..80218fff]
+  vaddr=[ffffffff80200000..ffffffff80218fff]
+  virt_entry=ffffffff80200000
+ELF-loading image 'rootserver' to 8021a000
+  paddr=[8021a000..8030ffff]
+  vaddr=[10000..105fff]
+  virt_entry=14df6
+Enabling MMU and paging
+Jumping to kernel-image entry point...
+
+Init local IRQ
+no PLIC present, skip hart specific initialisation
+Bootstrapping kernel
+Initializing PLIC...
+no PLIC present, skip platform specific initialisation
+Available phys memory regions: 1
+  [80200000..84000000)
+Reserved virt address space regions: 3
+  [ffffffc080200000..ffffffc080219000)
+  [ffffffc080219000..ffffffc08021945b)
+  [ffffffc08021a000..ffffffc080310000)
+Booting all finished, dropped to user space
+
+Warning: using printf before serial is set up. This only works as your
+printf is backed by seL4_Debug_PutChar()
+Switching to a safer, bigger stack... 
+seL4 Test
+=========
+
+SEL4_RPC_POOL count=1 size0=22
+Starting test suite sel4test
+Starting test 0: Test that there are tests
+Starting test 1: SEL4NETWORK0001
+Running test SEL4NETWORK0001 (Complete userspace lwIP UDP service operations)
+SEL4_NETWORK_BURST payload=64 width=1 slot=0 mode=ipc calls=32 bind_cycles=0 unbind_cycles=0 samples=14223:2279:1812:5222:1677:3233,7938:1484:1042:2398:1011:2003,7470:1454:962:2178:938:1938,7424:1450:958:2157:925:1934,10108:3956:1038:2225:951:1938,7435:1450:958:2151:942:1934,7403:1450:958:2119:942:1934,7407:1450:958:2123:942:1934,7403:1450:958:2119:942:1934,9778:3718:963:2217:942:1938,7427:1450:958:2143:942:1934,7407:1450:958:2123:942:1934,7403:1450:958:2119:942:1934,7407:1450:958:2123:942:1934,9806:1450:3225:2181:984:1966,7431:1450:958:2147:942:1934,7403:1450:958:2119:942:1934,7407:1450:958:2123:942:1934,7403:1450:958:2119:942:1934,9648:1450:958:4332:942:1966,7404:1450:958:2120:942:1934,7407:1450:958:2123:942:1934,7425:1450:980:2119:942:1934,7407:1450:958:2123:942:1934,9721:1450:958:4433:942:1938,7428:1450:958:2144:942:1934,7403:1450:958:2119:942:1934,7407:1450:958:2123:942:1934,7403:1450:958:2119:942:1934,10585:1450:958:2123:4114:1940,7531:1477:959:2219:942:1934,7410:1450:958:2126:942:1934
+SEL4_NETWORK_BURST payload=64 width=1 slot=1 mode=fixed calls=32 bind_cycles=11921 unbind_cycles=2863 samples=10353:1918:1352:4059:524:2500,6208:1450:385:2172:264:1937,6104:1446:381:2117:235:1925,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8643:1446:381:2117:2774:1925,6147:1446:381:2173:226:1921,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8498:1446:381:2117:226:4328,6134:1446:381:2156:226:1925,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8495:3811:381:2152:226:1925,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,9536:1446:381:2117:3667:1925,6126:1446:381:2152:226:1921,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8457:1446:381:2117:226:4287,6126:1446:381:2152:226:1921
+SEL4_NETWORK_BURST payload=64 width=1 slot=2 mode=fixed calls=32 bind_cycles=6963 unbind_cycles=2391 samples=11151:1890:631:3248:3127:2255,6139:1446:381:2141:234:1937,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8469:1446:381:2117:226:4299,6126:1446:381:2152:226:1921,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8484:3800:381:2152:226:1925,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,9644:1446:3844:2173:226:1955,6094:1446:381:2120:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8478:1446:381:2117:2609:1925,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,6091:1446:381:2117:226:1921,8418:1446:381:2117:226:4248
+SEL4_NETWORK_BURST payload=64 width=1 slot=3 mode=ipc calls=32 bind_cycles=0 unbind_cycles=0 samples=9591:1588:1752:2832:1298:2121,7615:1450:1020:2205:991:1949,9813:1450:3317:2140:973:1933,7413:1450:964:2130:936:1933,7394:1450:964:2123:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929,9805:1450:964:4490:968:1933,7393:1450:964:2122:928:1929,7394:1450:964:2123:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929,10543:1450:964:5213:983:1933,7398:1450:964:2127:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929,7390:1450:964:2119:928:1929,9748:1450:964:4437:968:1929,7436:1450:969:2160:928:1929,7397:1450:964:2126:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929,9705:1450:964:2119:3239:1933,7480:1450:969:2164:968:1929,7393:1450:964:2122:928:1929,7394:1450:964:2123:928:1929,7390:1450:964:2119:928:1929,10433:1450:964:2123:928:4968,7463:1450:984:2160:936:1933,7397:1450:964:2126:928:1929,7390:1450:964:2119:928:1929,7394:1450:964:2123:928:1929
+SEL4_NETWORK_BURST payload=64 width=4 slot=0 mode=ipc calls=8 bind_cycles=0 unbind_cycles=0 samples=24306:5854:1230:8305:1057:7860,25546:5652:1077:10189:1023:7605,23004:5652:1024:7812:931:7585,25362:7902:980:7906:947:7627,25199:5652:976:7812:926:9833,23029:5652:976:7874:942:7585,25186:5652:976:10033:936:7589,22961:5652:976:7816:932:7585
+SEL4_NETWORK_BURST payload=64 width=4 slot=1 mode=fixed calls=8 bind_cycles=7406 unbind_cycles=2574 samples=27039:6098:797:8829:386:10929,21673:5644:394:7818:252:7565,24051:5644:390:7814:226:9977,21643:5644:390:7818:226:7565,24964:5644:390:7814:3547:7569,21702:5644:390:7877:226:7565,23996:5644:390:7814:2579:7569,21643:5644:390:7818:226:7565
+SEL4_NETWORK_BURST payload=64 width=4 slot=2 mode=fixed calls=8 bind_cycles=6621 unbind_cycles=2337 samples=26307:5968:649:8722:314:10654,21749:5644:428:7853:247:7577,23983:5644:390:7814:226:9909,21643:5644:390:7818:226:7565,23959:5644:390:7814:2542:7569,21643:5644:390:7818:226:7565,23958:5644:390:7814:2541:7569,21643:5644:390:7818:226:7565
+SEL4_NETWORK_BURST payload=64 width=4 slot=3 mode=ipc calls=8 bind_cycles=0 unbind_cycles=0 samples=25066:5753:1768:8459:1280:7806,25478:5652:3333:7941:959:7593,25259:5652:983:7816:931:9877,23015:5652:983:7858:937:7585,25981:5652:979:10814:947:7589,22991:5652:980:7842:932:7585,25247:5652:3220:7860:926:7589,25986:5652:1018:7820:932:10564
+SEL4_NETWORK_BURST payload=64 width=16 slot=0 mode=ipc calls=2 bind_cycles=0 unbind_cycles=0 samples=91341:22750:1218:33792:983:32598,90234:25301:1077:30597:968:32291
+SEL4_NETWORK_BURST payload=64 width=16 slot=1 mode=fixed calls=2 bind_cycles=7241 unbind_cycles=2330 samples=90968:25338:864:31560:2797:30409,88537:24805:462:30605:2548:30117
+SEL4_NETWORK_BURST payload=64 width=16 slot=2 mode=fixed calls=2 bind_cycles=8695 unbind_cycles=2264 samples=89168:22769:747:31550:3691:30411,88547:24807:390:30624:2609:30117
+SEL4_NETWORK_BURST payload=64 width=16 slot=3 mode=ipc calls=2 bind_cycles=0 unbind_cycles=0 samples=93526:24644:1764:33427:1213:32478,95068:22416:1080:32805:6131:32636
+SEL4_NETWORK_COMPLETE stack=lwip-2.2.1 protocol=ipv4-udp-echo interface=memory payloads=64 widths=1,4,16 operations=384 checksums=verified payload=verified sequence=verified first=retained lifecycle=separate setup_cycles=2540705
+SEL4_NETWORK_CLEANUP cycles=1204432 process=destroyed
+Test SEL4NETWORK0001 passed
+Starting test 3: Test all tests ran
+Test suite passed. 3 tests passed. 0 tests disabled.
+All is well in the universe
+halting...INFO:    CORE PASS
+INFO:    Setting Tag Client 1<-1
+INFO:    ps.cpp: stopping watchdog
+INFO:    Idling for 50
+bsg_zynq_pl: stop() called
+INFO:    ps.cpp: end polling i/o
+INFO:    ps.cpp: minstret (instructions retired):              747 (             2eb)
+INFO:    ps.cpp: minstret (instructions retired):       17,160,041 (         105d769)
+INFO:    ps.cpp: minstret delta:                        17,159,294 (         105d47e)
+INFO:    ps.cpp: MTIME start:                            5,786,893 (          584d0d)
+INFO:    ps.cpp: MTIME stop:                            19,673,866 (         12c330a)
+INFO:    ps.cpp: MTIME delta (=1/8 BP cycles):          13,886,973 (          d3e5fd)
+INFO:    ps.cpp: IPC        :                             0.154455
+INFO:    ps.cpp: minstret (instructions retired):       17,160,127 (         105d7bf)
+INFO:    ps.cpp: wall clock time                :    2,777,420,100 (        a58c1144) ns
+INFO:    ps.cpp: sim/emul speed                 : 2,399,977,965.16 BP cycles per minute
+INFO:    ps.cpp: BP DRAM USAGE MASK (each bit is 8 MB): 00000000000000000000000000000145
+INFO:    ps.cpp: freeing DRAM buffer
+bsg_zynq_pl: free_dram() called on virtual ptr=0xb3d5b000
+bsg_zynq_pl: done() called, exiting
+INFO:    Restoring terminal settings
+INFO:    Returning from ps_main with RC: 0
+INFO:    BSG PASS
+
+Script done on 2026-12-11 06:27:38+0000

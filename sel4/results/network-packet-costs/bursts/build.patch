@@ -1,0 +1,38 @@
+--- a/projects/sel4test/apps/sel4test-tests/CMakeLists.txt
++++ b/projects/sel4test/apps/sel4test-tests/CMakeLists.txt
+@@ -14,14 +14,15 @@
+     set(arch arm)
+ endif()
+ 
++include(src/tests/sel4_rpc_network.cmake)
+ if(Sel4testRpcOnly)
+     set(
+         deps
+         src/main.c
+         src/helpers.c
+-        src/tests/sel4_rpc_adapter_test.c
++        src/tests/sel4_rpc_network_test.c
+         src/tests/sel4_ipc_validate.c
+-        src/tests/sel4_rpc_search_service.c
++        src/tests/sel4_rpc_network_service.c
+         src/tests/protected_rpc.c
+         src/tests/protected_rpc_sel4.c
+         src/arch/${arch}/arch.c
+@@ -43,8 +44,8 @@
+     # loadable pages of sel4test-tests into its address space.
+     add_executable(
+         sel4-rpc-server EXCLUDE_FROM_ALL
+-        src/tests/sel4_rpc_server.c
+-        src/tests/sel4_rpc_search_service.c
++        src/tests/sel4_rpc_network_server.c
++        src/tests/sel4_rpc_network_service.c
+         src/tests/protected_rpc_sel4.c
+     )
+     if(KernelPlatformBlackParrot)
+@@ -133,3 +134,6 @@
+         sel4serialserver_tests
+     PRIVATE sel4test-driver_Config
+ )
++
++target_link_libraries(sel4test-tests PRIVATE bp_network_stack)
++target_link_libraries(sel4-rpc-server PRIVATE bp_network_stack)

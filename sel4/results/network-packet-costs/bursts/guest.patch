@@ -1,0 +1,187 @@
+--- a/sel4/sel4test/sel4_rpc_network_service.c
++++ b/sel4/sel4test/sel4_rpc_network_service.c
+@@ -33,7 +33,7 @@
+     protected_rpc_buffer_ref_t ref;
+     protected_rpc_buffer_view_t view;
+     if (!protected_rpc_decode_buffer(request, 0, &ref)
+-        || request->words[3] < 28 || request->words[3] > 1428) {
++        || request->words[3] == 0 || request->words[3] > NETWORK_MAX_BURST) {
+         return PROTECTED_RPC_INVALID_ARGUMENT;
+     }
+     protected_rpc_status_t status = protected_rpc_resolve_buffer(
+@@ -46,15 +46,19 @@
+         return PROTECTED_RPC_INVALID_ARGUMENT;
+     }
+     unsigned char *page = view.data;
+-    size_t output_length = 0;
+-    if (bp_lwip_udp_process(page, (size_t)request->words[3],
+-                            page + NETWORK_OUTPUT_OFFSET,
+-                            NETWORK_OUTPUT_CAPACITY, &output_length) != 0) {
+-        return PROTECTED_RPC_BACKEND_ERROR;
++    const size_t width = request->words[3];
++    for (size_t i = 0; i < width; i++) {
++        size_t length = 0;
++        if (bp_lwip_udp_process(page + i * NETWORK_STRIDE, NETWORK_PACKET_BYTES,
++                page + NETWORK_OUTPUT_OFFSET + i * NETWORK_STRIDE, NETWORK_STRIDE,
++                &length) != 0 || length != NETWORK_PACKET_BYTES) {
++            return PROTECTED_RPC_BACKEND_ERROR;
++        }
+     }
++    network_operations += width;
+     reply->length = 4;
+-    reply->words[0] = output_length;
+-    reply->words[1] = ++network_operations;
++    reply->words[0] = width;
++    reply->words[1] = network_operations;
+     reply->words[2] = entry;
+     reply->words[3] = network_cycles();
+     return PROTECTED_RPC_OK;
+--- a/sel4/sel4test/sel4_rpc_network_service.h
++++ b/sel4/sel4test/sel4_rpc_network_service.h
+@@ -8,9 +8,13 @@
+ #define NETWORK_PAGE_BYTES 4096u
+ #define NETWORK_OUTPUT_OFFSET 2048u
+ #define NETWORK_OUTPUT_CAPACITY 1536u
+-#define NETWORK_CALLS 33u
++#define NETWORK_PACKETS 32u
++#define NETWORK_STRIDE 128u
++#define NETWORK_PAYLOAD 64u
++#define NETWORK_PACKET_BYTES (28u + NETWORK_PAYLOAD)
++#define NETWORK_MAX_BURST (NETWORK_OUTPUT_OFFSET / NETWORK_STRIDE)
+ #define NETWORK_CASES 3u
+-#define NETWORK_SOFTWARE_CALLS (2u * NETWORK_CASES * NETWORK_CALLS)
++#define NETWORK_SOFTWARE_CALLS (2u * (NETWORK_PACKETS + NETWORK_PACKETS / 4u + NETWORK_PACKETS / 16u))
+ 
+ protected_rpc_status_t sel4_rpc_network_service(
+     const protected_rpc_call_context_t *context,
+--- a/sel4/sel4test/sel4_rpc_network_test.c
++++ b/sel4/sel4test/sel4_rpc_network_test.c
+@@ -123,7 +123,7 @@
+     seL4_Yield();
+     const uint64_t setup_cycles = cycles() - setup_start;
+     const protected_rpc_endpoint_t rpc = {.opaque = caller_cap.capPtr};
+-    const size_t payloads[NETWORK_CASES] = {64, 512, 1400};
++    const unsigned widths[NETWORK_CASES] = {1, 4, 16};
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(SEL4_NETWORK_FIXED_ONLY)
+     const unsigned modes[] = {0, 1, 1, 0};
+ #elif defined(CONFIG_PLAT_BLACKPARROT)
+@@ -136,6 +136,8 @@
+     unsigned output_ip_id = 0;
+     int have_ip_id = 0;
+     for (unsigned size_case = 0; size_case < NETWORK_CASES; size_case++) {
++        const unsigned width = widths[size_case];
++        const unsigned calls = NETWORK_PACKETS / width;
+         for (unsigned slot = 0; slot < sizeof(modes) / sizeof(modes[0]); slot++) {
+             const unsigned mode = modes[slot];
+             uint64_t bind_cycles = 0, unbind_cycles = 0;
+@@ -158,14 +160,17 @@
+                 .route = mode == 0 ? PROTECTED_RPC_ROUTE_SOFTWARE
+                                    : PROTECTED_RPC_ROUTE_HARDWARE,
+             };
+-            network_sample_t samples[NETWORK_CALLS];
+-            for (unsigned sample = 0; sample < NETWORK_CALLS; sample++) {
++            network_sample_t samples[NETWORK_PACKETS];
++            for (unsigned sample = 0; sample < calls; sample++) {
+                 const uint64_t begin = cycles();
+-                size_t input_length = 0;
+-                const uint64_t this_sequence = ++sequence;
+-                const int built = bp_lwip_udp_build_request(
+-                    page, NETWORK_OUTPUT_OFFSET, payloads[size_case],
+-                    this_sequence, &input_length);
++                int built = 1;
++                unsigned char *packets = page;
++                for (unsigned i = 0; i < width; i++) {
++                    size_t length = 0;
++                    if (bp_lwip_udp_build_request(packets + i * NETWORK_STRIDE,
++                            NETWORK_STRIDE, NETWORK_PAYLOAD, ++sequence, &length) != 0
++                            || length != NETWORK_PACKET_BYTES) built = 0;
++                }
+                 protected_rpc_message_t request = {0};
+                 const protected_rpc_buffer_ref_t ref = {
+                     .region = {.opaque = NETWORK_REGION}, .offset = 0,
+@@ -173,31 +178,35 @@
+                 };
+                 const int encoded = protected_rpc_encode_buffer(&request, 0, ref);
+                 request.length = 4;
+-                request.words[3] = input_length;
++                request.words[3] = width;
+                 const uint64_t call_start = cycles();
+                 protected_rpc_call_result_t result;
+                 const protected_rpc_status_t status =
+                     protected_rpc_call(rpc, &request, &options, &result);
+                 const uint64_t call_end = cycles();
+-                uint16_t ip_id = 0;
+-                const int verified = status == PROTECTED_RPC_OK
+-                    && result.reply.length == 4
+-                    && result.reply.words[0] <= NETWORK_OUTPUT_CAPACITY
+-                    && bp_lwip_udp_verify_reply(
+-                        page, input_length,
+-                        (unsigned char *)page + NETWORK_OUTPUT_OFFSET,
+-                        (size_t)result.reply.words[0], &ip_id) == 0;
++                int verified = status == PROTECTED_RPC_OK
++                    && result.reply.length == 4 && result.reply.words[0] == width;
++                for (unsigned i = 0; verified && i < width; i++) {
++                    uint16_t id;
++                    verified = bp_lwip_udp_verify_reply(packets + i * NETWORK_STRIDE,
++                        NETWORK_PACKET_BYTES, packets + NETWORK_OUTPUT_OFFSET + i * NETWORK_STRIDE,
++                        NETWORK_PACKET_BYTES, &id) == 0;
++                    if (verified && have_ip_id) verified = id == ((output_ip_id + 1) & 0xffffu);
++                    if (verified) {
++                        have_ip_id = 1;
++                        output_ip_id = id;
++                    }
++                }
+                 const uint64_t end = cycles();
+-                const int valid_times = call_start <= result.reply.words[2]
++                const int valid_times = status == PROTECTED_RPC_OK
++                    && call_start <= result.reply.words[2]
+                     && result.reply.words[2] < result.reply.words[3]
+                     && result.reply.words[3] <= call_end;
+-                const int valid_id = !have_ip_id
+-                    || ip_id == ((output_ip_id + 1) & 0xffffu);
+-                const int correct = built == 0 && encoded && verified
+-                    && valid_times && valid_id
++                const int correct = built && encoded && verified
++                    && valid_times
+                     && result.path == (mode == 0 ? PROTECTED_RPC_PATH_SOFTWARE
+                                                 : PROTECTED_RPC_PATH_HARDWARE)
+-                    && result.reply.words[1] == operations + 1;
++                    && result.reply.words[1] == operations + width;
+                 test_assert(correct);
+                 if (!correct) {
+ #ifdef CONFIG_PLAT_BLACKPARROT
+@@ -205,9 +214,7 @@
+ #endif
+                     goto cleanup;
+                 }
+-                output_ip_id = ip_id;
+-                have_ip_id = 1;
+-                operations++;
++                operations += width;
+                 samples[sample] = (network_sample_t) {
+                     .total = end - begin, .build = call_start - begin,
+                     .pre = result.reply.words[2] - call_start,
+@@ -226,11 +233,11 @@
+                 if (status != PROTECTED_RPC_OK) goto cleanup;
+             }
+ #endif
+-            printf("SEL4_NETWORK_RAW payload=%zu slot=%u mode=%s calls=%u "
++            printf("SEL4_NETWORK_BURST payload=64 width=%u slot=%u mode=%s calls=%u "
+                    "bind_cycles=%" PRIu64 " unbind_cycles=%" PRIu64 " samples=",
+-                   payloads[size_case], slot, names[mode], NETWORK_CALLS,
++                   width, slot, names[mode], calls,
+                    bind_cycles, unbind_cycles);
+-            for (unsigned sample = 0; sample < NETWORK_CALLS; sample++) {
++            for (unsigned sample = 0; sample < calls; sample++) {
+                 network_sample_t *s = &samples[sample];
+                 printf("%s%" PRIu64 ":%" PRIu64 ":%" PRIu64 ":%" PRIu64
+                        ":%" PRIu64 ":%" PRIu64, sample ? "," : "",
+@@ -243,7 +250,7 @@
+     test_eq(seL4_MessageInfo_get_label(ready), PROTECTED_RPC_OK);
+     test_eq(seL4_MessageInfo_get_length(ready), 0);
+     printf("SEL4_NETWORK_COMPLETE stack=lwip-2.2.1 protocol=ipv4-udp-echo "
+-           "interface=memory payloads=64,512,1400 operations=%" PRIu64
++           "interface=memory payloads=64 widths=1,4,16 operations=%" PRIu64
+            " checksums=verified payload=verified sequence=verified "
+            "first=retained lifecycle=separate setup_cycles=%" PRIu64 "\n",
+            operations, setup_cycles);

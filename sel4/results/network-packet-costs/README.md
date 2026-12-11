@@ -13,3 +13,5 @@ These are mean cycle differences across three boots, rounded independently. Each
 Every payload saved about 2,400 cycles per recurring packet. Ordinary processing cost grew from 8,847 to 67,616 cycles, so the same absolute saving made a smaller percentage difference. The distribution also changed. At 64 bytes about 79% of the observed gain fell between the caller and handler timestamps, compared with 36% at 1,400 bytes. This limits how much of the total can be attributed to faster entry and return. NIC, driver and wire activity were outside the experiment.
 
 [Per-boot cycle sums](cycles.csv) · [Reproduction script](../../../scripts/sel4/network_packet_costs.py) · [Batch results including binding](../sel4-network-fixed-fpga-summary.json). Pass the three sel4-network-fixed-fpga-trial logs to the script in trial order to reproduce the table inputs.
+
+A [matched packet-batching experiment](bursts/README.md) compares 1, 4 and 16 ready packets per service call, including binding and unbinding after 32 packets.
