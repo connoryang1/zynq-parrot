@@ -1,0 +1,5 @@
+# Can independent sessions batch requests whose inputs depend on earlier replies?
+
+Run 32 logical quote sessions, each producing 64 replies, through one dispatcher and one long-lived isolated JSON parser. Within a session the verified price of a quote selects the next JSON input. Sixteen sessions are active together. In both conditions visit the same sessions and requests in the same order. Either call the worker once per request or combine the sixteen currently ready requests in one call. Each session has its own starting fixture, transition and response digest. The client checks every price and each final digest. The worker receives only current JSON requests.
+
+Measure direct calls, ordinary seL4 IPC and protected RPC at both batch sizes in one guest. Count setup, initialization, processing, finalization and teardown once per worker. Compare paired conditions on six boot orders, giving each of the six conditions each position once. The primary comparison is total cycles to produce all 2,048 replies. The sessions share one caller domain. Requests are ready in memory, and the experiment excludes external arrivals and time spent waiting to assemble a batch.
