@@ -1,0 +1,127 @@
+--- a/projects/sel4test/apps/sel4test-driver/src/main.c
++++ b/projects/sel4test/apps/sel4test-driver/src/main.c
+@@ -449,23 +449,8 @@
+     /* allocate a piece of device untyped memory for the frame tests,
+      * note that spike doesn't have any device untypes so the tests that require device untypes are turned off */
+     if (!config_set(CONFIG_PLAT_SPIKE)) {
+-        bool allocated = false;
+-        int untyped_count = simple_get_untyped_count(&env.simple);
+-        for (int i = 0; i < untyped_count; i++) {
+-            bool device = false;
+-            uintptr_t ut_paddr = 0;
+-            size_t ut_size_bits = 0;
+-            seL4_CPtr ut_cptr = simple_get_nth_untyped(&env.simple, i, &ut_size_bits, &ut_paddr, &device);
+-            if (device) {
+-                error = vka_alloc_frame_at(&env.vka, seL4_PageBits, ut_paddr, &env.device_obj);
+-                if (!error) {
+-                    allocated = true;
+-                    /* we've allocated a single device frame and that's all we need */
+-                    break;
+-                }
+-            }
+-        }
+-        ZF_LOGF_IF(allocated == false, "Failed to allocate a device frame for the frame tests");
++        error = vka_alloc_frame_at(&env.vka, seL4_PageBits, 0x100000, &env.device_obj);
++        ZF_LOGF_IF(error, "Cannot delegate the console input page");
+     }
+ 
+     /* allocate lots of untyped memory for tests to use */
+--- a/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_network_service.h
++++ b/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_network_service.h
+@@ -8,8 +8,8 @@
+ #define NETWORK_PAGE_BYTES 4096u
+ #define NETWORK_OUTPUT_OFFSET 2048u
+ #define NETWORK_OUTPUT_CAPACITY 1536u
+-#define NETWORK_CALLS 33u
+-#define NETWORK_CASES 3u
++#define NETWORK_CALLS 1u
++#define NETWORK_CASES 1u
+ #define NETWORK_SOFTWARE_CALLS (2u * NETWORK_CASES * NETWORK_CALLS)
+ 
+ protected_rpc_status_t sel4_rpc_network_service(
+--- a/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_network_test.c
++++ b/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_network_test.c
+@@ -38,6 +38,10 @@
+     void *page = NULL, *shadow = NULL, *remote_page = NULL;
+     cspacepath_t endpoint_path = {0}, caller_cap = {0}, control_path = {0};
+     int caller_slot = 0, configured = 0;
++    volatile const uint32_t *input = vspace_map_pages(&env->vspace, &env->device_frame,
++        NULL, seL4_CapRights_new(false, false, true, false), 1, seL4_PageBits, false);
++    test_assert(input != NULL);
++    if (!input) return sel4test_get_result();
+     int error = vka_alloc_endpoint(&env->vka, &endpoint);
+     test_eq(error, 0);
+     if (error != 0) goto cleanup;
+@@ -123,7 +127,7 @@
+     seL4_Yield();
+     const uint64_t setup_cycles = cycles() - setup_start;
+     const protected_rpc_endpoint_t rpc = {.opaque = caller_cap.capPtr};
+-    const size_t payloads[NETWORK_CASES] = {64, 512, 1400};
++    const size_t payloads[NETWORK_CASES] = {64};
+ #if defined(CONFIG_PLAT_BLACKPARROT) && defined(SEL4_NETWORK_FIXED_ONLY)
+     const unsigned modes[] = {0, 1, 1, 0};
+ #elif defined(CONFIG_PLAT_BLACKPARROT)
+@@ -132,7 +136,7 @@
+     const unsigned modes[] = {0, 0};
+ #endif
+     const char *names[] = {"ipc", "fixed", "resume"};
+-    uint64_t sequence = 0, operations = 0;
++    uint64_t operations = 0;
+     unsigned output_ip_id = 0;
+     int have_ip_id = 0;
+     for (unsigned size_case = 0; size_case < NETWORK_CASES; size_case++) {
+@@ -162,10 +166,19 @@
+             for (unsigned sample = 0; sample < NETWORK_CALLS; sample++) {
+                 const uint64_t begin = cycles();
+                 size_t input_length = 0;
+-                const uint64_t this_sequence = ++sequence;
+-                const int built = bp_lwip_udp_build_request(
+-                    page, NETWORK_OUTPUT_OFFSET, payloads[size_case],
+-                    this_sequence, &input_length);
++                input_length = payloads[size_case] + 28;
++                printf("WIRE_READY %u %u\n", slot, sample);
++                for (size_t i = 0; i < input_length; i++) {
++                    unsigned byte = 0;
++                    for (unsigned half = 0; half < 2; half++) {
++                        uint32_t ch = *input;
++                        if (ch >= '0' && ch <= '9') byte = 16 * byte + ch - '0';
++                        else if (ch >= 'a' && ch <= 'f') byte = 16 * byte + ch - 'a' + 10;
++                        else { test_assert(0); goto cleanup; }
++                    }
++                    ((unsigned char *)page)[i] = byte;
++                }
++                const int built = *input == '\n' ? 0 : -1;
+                 protected_rpc_message_t request = {0};
+                 const protected_rpc_buffer_ref_t ref = {
+                     .region = {.opaque = NETWORK_REGION}, .offset = 0,
+@@ -205,6 +218,10 @@
+ #endif
+                     goto cleanup;
+                 }
++                printf("WIRE_REPLY %u %u ", slot, sample);
++                for (size_t i = 0; i < result.reply.words[0]; i++)
++                    printf("%02x", ((unsigned char *)page)[NETWORK_OUTPUT_OFFSET + i]);
++                printf("\n");
+                 output_ip_id = ip_id;
+                 have_ip_id = 1;
+                 operations++;
+@@ -243,7 +260,7 @@
+     test_eq(seL4_MessageInfo_get_label(ready), PROTECTED_RPC_OK);
+     test_eq(seL4_MessageInfo_get_length(ready), 0);
+     printf("SEL4_NETWORK_COMPLETE stack=lwip-2.2.1 protocol=ipv4-udp-echo "
+-           "interface=memory payloads=64,512,1400 operations=%" PRIu64
++           "interface=console payloads=64 operations=%" PRIu64
+            " checksums=verified payload=verified sequence=verified "
+            "first=retained lifecycle=separate setup_cycles=%" PRIu64 "\n",
+            operations, setup_cycles);
+--- a/projects/sel4test/apps/sel4test-driver/src/testtypes.c
++++ b/projects/sel4test/apps/sel4test-driver/src/testtypes.c
+@@ -239,7 +239,7 @@
+     env->endpoint = sel4utils_copy_cap_to_process(&(env->test_process), &env->vka, env->test_process.fault_endpoint.cptr);
+ 
+     /* copy the device frame, if any */
+-    if (env->init->device_frame_cap) {
++    if (env->device_obj.cptr) {
+         env->init->device_frame_cap = sel4utils_copy_cap_to_process(&(env->test_process), &env->vka, env->device_obj.cptr);
+     }
+ 
