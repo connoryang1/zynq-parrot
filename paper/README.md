@@ -4,7 +4,18 @@
 
 ## Reproduce the paper results from the FPGA records
 
-Run `bash paper/verify-results.sh` from a repository checkout. The [verification script](verify-results.sh) uses Bash, Git, Python 3, a native C compiler and standard Unix tools. It reads the queue-scan results, index fastpath counters, log-report timings and live-network records from the checkout and fetches the other pinned records from GitHub. It uses temporary sparse checkouts and removes them on exit. No FPGA, RISC-V toolchain or Python packages are needed to analyze the records.
+The joint paper and current measurements live on `experiment/sel4-kv-batched-ipc`. The [library PR](https://github.com/connoryang1/zynq-parrot/pull/7) and [seL4 PR](https://github.com/connoryang1/zynq-parrot/pull/13) track the implementations on separate branches. To reproduce the paper starting from GitHub, fetch the paper, measurements and workload sources:
+
+```sh
+git clone --depth 1 --single-branch --branch experiment/sel4-kv-batched-ipc --filter=blob:none --no-checkout https://github.com/connoryang1/zynq-parrot.git paper-replay
+cd paper-replay
+git sparse-checkout init --cone
+git sparse-checkout set paper sel4/results sel4/workloads
+git checkout --quiet
+bash paper/verify-results.sh
+```
+
+The clean-checkout audit ran against commit `1ed2660d2df6c8ad12b68bf14a58890cc1dd6833`. The [verification script](verify-results.sh) uses Bash, Git, Python 3, a native C compiler and standard Unix tools. It reads the queue-scan results, index fastpath counters, log-report timings and live-network records from the checkout and fetches the other pinned records from GitHub. It uses temporary sparse checkouts and removes them on exit. No FPGA, RISC-V toolchain or Python packages are needed to analyze the records.
 
 | Experiment | Result the reader can check | Guest boots |
 |---|---|---:|
@@ -14,6 +25,7 @@ Run `bash paper/verify-results.sh` from a repository checkout. The [verification
 | Bare-metal JSON, short inputs | Hardware saved 194 cycles per parse over the software monitor (24.6%) | 6 |
 | Bare-metal JSON, 64 USGS features | Hardware saved 210 cycles per parse over the software monitor (1.0%) | 6 |
 | Independent JSON sessions | Cross-session batching saved 49.7% on ordinary IPC. Protected RPC saved 2.0% over batched IPC across complete worker lifetimes | 6 |
+| Paced JSON sessions | With immediate batching, p99 reply time fell by 15.1% and 28.5% at two arrival rates. All 32 sessions saw lower median and p95 latency on every boot | 6 |
 | Isolated seL4 JSON parser | With lengths supplied to both transports, protected RPC saved 2.67% over ordinary IPC across the eight-report worker lifetime | 6 |
 | Isolated seL4 zlib | With 256-byte input slices, protected RPC saved 4.28% of eight-report lifetime cycles | 4 |
 | Live seL4 lwIP | All eight replies agreed byte for byte across VM and FPGA guest records, four per transport | 2 |
