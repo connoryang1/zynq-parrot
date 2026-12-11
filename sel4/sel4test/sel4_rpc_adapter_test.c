@@ -32,6 +32,66 @@
 #define ADAPTER_VALID_CALLS (ADAPTER_WARMUP_CALLS + ADAPTER_MEASURED_CALLS)
 #define ADAPTER_TOTAL_SERVER_CALLS (ADAPTER_VALID_CALLS + 2)
 #define ADAPTER_REGION_TOKEN UINT64_C(0xa11ce001)
+#define ADAPTER_NULL_CALLS SEL4_RPC_NULL_CALLS
+#define ADAPTER_SWEEP SEL4_RPC_SWEEP_WORKLOADS
+#ifdef CONFIG_PLAT_BLACKPARROT
+uint64_t protected_rpc_blackparrot_raw_call(uint64_t words[4], uint64_t length);
+uint64_t protected_rpc_blackparrot_raw_call_early_meta(uint64_t words[4], uint64_t length);
+extern uint64_t protected_rpc_blackparrot_raw_retries;
+#endif
+enum { SWEEP_DIRECT, SWEEP_SOFTWARE, SWEEP_HARDWARE, SWEEP_RAW, SWEEP_RAW_EARLY,
+       SWEEP_PATHS };
+static const char *const sweep_path_names[SWEEP_PATHS] = {
+    "in-process", "software", "hardware", "hardware-raw-client",
+    "hardware-raw-early-meta"};
+static unsigned sweep_failures[SWEEP_PATHS][SEL4_RPC_SWEEP_WORKLOADS];
+static const char *const sweep_names[ADAPTER_SWEEP] = {
+    "null", "kv-get", "compute16", "compute64", "compute256", "compute1024",
+    "compute4096", "btree-get"};
+static uint64_t sweep_samples[SWEEP_PATHS][ADAPTER_SWEEP][ADAPTER_NULL_CALLS];
+#if defined(CONFIG_PLAT_BLACKPARROT) && !defined(CONFIG_BLACKPARROT_RPC_RETARGET)
+static uint64_t lean_samples[ADAPTER_SWEEP][ADAPTER_NULL_CALLS];
+static unsigned lean_failures[ADAPTER_SWEEP];
+#endif
+
+static protected_rpc_message_t sweep_request(unsigned workload, size_t sample)
+{
+    protected_rpc_message_t request = {0};
+    if (workload == 0) {
+        request.length = 1;
+        request.words[0] = 41;
+    } else if (workload == 1 || workload == 7) {
+        request.length = 2;
+        request.words[0] = workload == 1 ? SEL4_RPC_OP_KV_GET : SEL4_RPC_OP_BTREE_GET;
+        request.words[1] = sel4_rpc_kv_key(sample * 37);
+    } else {
+        request.length = 3;
+        request.words[0] = SEL4_RPC_OP_COMPUTE;
+        request.words[1] = UINT64_C(16) << (2 * (workload - 2));
+    }
+    return request;
+}
+
+/* Expected first reply word computed in-process, so every path is checked
+ * against the same oracle. */
+static uint64_t sweep_expect(const protected_rpc_message_t *request)
+{
+    protected_rpc_message_t reply = {0};
+    if (request->length == 1) {
+        return request->words[0] + 1;
+    }
+    if (request->length == 2) {
+        (void)sel4_rpc_kv_get(request->words[0], request->words[1], &reply);
+        return reply.words[1];
+    }
+    (void)sel4_rpc_compute(request->words[0], request->words[1], &reply);
+    return reply.words[0];
+}
+
+static unsigned sweep_reply_index(const protected_rpc_message_t *request)
+{
+    return request->length == 2 ? 1 : 0;
+}
 #define ADAPTER_BP_SERVER_IMAGE "sel4-rpc-server"
 #define ADAPTER_BP_SERVER_ARGS 7
 #define ADAPTER_SOFTWARE_SERVER_ARGS 4
@@ -336,6 +396,25 @@ static int test_thread_resume_operations(
 }
 #endif
 
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+static int joined_sibling_calls(seL4_Word trigger, seL4_Word cap,
+                                seL4_Word count, seL4_Word unused)
+{
+    (void)unused;
+    const protected_rpc_endpoint_t ep = {.opaque = cap};
+    (void)seL4_Recv(trigger, NULL);
+    if (protected_rpc_blackparrot_join(ep) != PROTECTED_RPC_OK) return 1;
+    for (unsigned i = 0; i < count; i++) {
+        protected_rpc_message_t msg = {.length = 1, .words = {41}};
+        protected_rpc_word_result_t r = protected_rpc_call_words(ep, &msg);
+        if (r.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED ||
+            r.status != PROTECTED_RPC_OK || msg.length != 1 || msg.words[0] != 42) return 2;
+        seL4_Yield();
+    }
+    return protected_rpc_blackparrot_unbind(ep) == PROTECTED_RPC_OK ? 0 : 3;
+}
+#endif
+
 /* Deliberately bypass the caller runtime: a same-VSpace TCB must not gain
  * authority from either the token or the shared SATP. A zero-word request is
  * admissible to the transport; unauthorized entry would return COMPLETED
@@ -361,6 +440,174 @@ static int scheduling_sibling_probe(seL4_Word trigger, seL4_Word unused1,
     seL4_SetMR(0, a4);
     seL4_Reply(seL4_MessageInfo_new(0, 0, 0, 1));
     return 0;
+}
+
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+#define ADAPTER_MULTI_CLIENT_CALLS 32u
+#define ADAPTER_SECOND_CLIENT_BADGE 777u
+#endif
+
+#ifdef SEL4_RPC_OPERAND_ORDER_PROBE
+/* Both paths reach the same call instruction. First settle a zero request
+ * length, then change only how far the correct length is from the call.
+ * A one-word request must yield one incremented reply word. */
+__attribute__((noinline))
+static int operand_order_call(uint64_t token, unsigned immediate, uint64_t value)
+{
+    register uint64_t a0 __asm__("a0") = value;
+    register uint64_t a1 __asm__("a1") = 0;
+    register uint64_t a2 __asm__("a2") = 0;
+    register uint64_t a3 __asm__("a3") = 0;
+    register uint64_t a4 __asm__("a4") = token;
+    register uint64_t a5 __asm__("a5");
+    register uint64_t length __asm__("t0") = bp_rpc_request_meta(1);
+    __asm__ volatile(
+        "li a5, 0\n"
+        ".rept 8\n nop\n .endr\n"
+        "bnez %[immediate], 1f\n"
+        "mv a5, %[length]\n"
+        ".rept 7\n nop\n .endr\n"
+        "j 2f\n"
+        "1: .rept 8\n nop\n .endr\n"
+        "mv a5, %[length]\n"
+        "2: csrrw a4, 0x808, a4"
+        : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3), "+r"(a4), "=&r"(a5)
+        : [immediate] "r"((uint64_t)immediate), [length] "r"(length)
+        : "memory");
+    return a4 == BP_RPC_OUTCOME_COMPLETED
+        && a5 == bp_rpc_reply_meta(1, PROTECTED_RPC_OK) && a0 == value + 1;
+}
+#endif
+
+/* Multi-get application backends (see sel4_rpc_kvapp_run). */
+static uint64_t kvapp_samples[SEL4_RPC_KVAPP_MEASURED];
+static uint64_t kvapp_direct_checksum;
+
+static uint64_t kvapp_clock(void)
+{
+    return read_cycles();
+}
+
+static protected_rpc_message_t kvapp_request(uint64_t key)
+{
+    protected_rpc_message_t request = {0};
+    request.length = 2;
+    request.words[0] = SEL4_RPC_OP_BTREE_GET;
+    request.words[1] = key;
+    return request;
+}
+
+static int kvapp_direct(void *ctx, uint64_t key, uint64_t *value)
+{
+    protected_rpc_message_t request = kvapp_request(key);
+    protected_rpc_message_t reply = {0};
+    if (sel4_rpc_bounded_search_service(ctx, &request, &reply, NULL)
+        != PROTECTED_RPC_OK) {
+        return 0;
+    }
+    *value = reply.words[1];
+    return 1;
+}
+
+typedef struct {
+    protected_rpc_endpoint_t endpoint;
+    const protected_rpc_call_options_t *options;
+} kvapp_call_ctx_t;
+
+static int kvapp_generic(void *ctx, uint64_t key, uint64_t *value)
+{
+    const kvapp_call_ctx_t *call = ctx;
+    protected_rpc_message_t request = kvapp_request(key);
+    protected_rpc_call_result_t result;
+    if (protected_rpc_call(call->endpoint, &request, call->options, &result)
+        != PROTECTED_RPC_OK) {
+        return 0;
+    }
+    *value = result.reply.words[1];
+    return 1;
+}
+
+#ifdef CONFIG_PLAT_BLACKPARROT
+static int kvapp_checked(void *ctx, uint64_t key, uint64_t *value)
+{
+    const protected_rpc_endpoint_t *endpoint = ctx;
+    protected_rpc_message_t message = kvapp_request(key);
+    const protected_rpc_word_result_t call =
+        protected_rpc_call_words(*endpoint, &message);
+    if (call.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED
+        || call.status != PROTECTED_RPC_OK || message.length < 2) {
+        return 0;
+    }
+    *value = message.words[1];
+    return 1;
+}
+
+#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
+static int kvapp_lean(void *ctx, uint64_t key, uint64_t *value)
+{
+    (void)ctx;
+    uint64_t words[4] = {SEL4_RPC_OP_BTREE_GET, key, 0, 0};
+    uint64_t reply_meta = 0;
+    if (protected_rpc_blackparrot_call_fast(words, 2, &reply_meta)
+            != BP_RPC_OUTCOME_COMPLETED
+        || bp_rpc_reply_status(reply_meta) != PROTECTED_RPC_OK) {
+        return 0;
+    }
+    *value = words[1];
+    return 1;
+}
+#endif
+#endif
+
+/* Returns nonzero when the run completed and matched the direct oracle. */
+static int kvapp_measure(const char *path, sel4_rpc_kvapp_lookup_t lookup,
+                         void *ctx)
+{
+    sel4_rpc_kvapp_result_t result;
+    sel4_rpc_kvapp_run(lookup, ctx, kvapp_clock, kvapp_samples, &result);
+    if (lookup == kvapp_direct) {
+        kvapp_direct_checksum = result.checksum;
+    }
+    const int match = result.checksum == kvapp_direct_checksum;
+    printf("SEL4_RPC_KVAPP path=%s requests=%u lookups=%" PRIu64
+           " failures=%" PRIu64 " checksum=0x%" PRIx64 " match=%d"
+           " measured_total_cycles=%" PRIu64 "\n",
+           path, SEL4_RPC_KVAPP_MEASURED, result.lookups, result.failures,
+           result.checksum, match, result.total_cycles);
+    char name[48];
+    snprintf(name, sizeof(name), "kvapp/%s", path);
+    print_cycle_distribution(name, kvapp_samples, SEL4_RPC_KVAPP_MEASURED);
+    return match && result.failures == 0
+           && result.lookups == SEL4_RPC_KVAPP_LOOKUPS;
+}
+
+static void print_sweep(void)
+{
+#ifdef SEL4_RPC_IMMEDIATE_META_PROBE
+    printf("SEL4_RPC_RAW_RETRIES total=%" PRIu64 "\n",
+           __atomic_load_n(&protected_rpc_blackparrot_raw_retries, __ATOMIC_RELAXED));
+#else
+    printf("SEL4_RPC_SWEEP_SKIPPED path=hardware-raw-client reason=probe-disabled\n");
+#endif
+    for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+        for (unsigned path = 0; path < SWEEP_PATHS; path++) {
+#ifndef SEL4_RPC_IMMEDIATE_META_PROBE
+            if (path == SWEEP_RAW) {
+                continue;
+            }
+#endif
+            char name[64];
+            snprintf(name, sizeof(name), "sweep/%s/%s",
+                     sweep_names[workload], sweep_path_names[path]);
+            print_cycle_distribution(name, sweep_samples[path][workload],
+                                     ADAPTER_NULL_CALLS);
+            if (path >= SWEEP_RAW) {
+                printf("SEL4_RPC_SWEEP_FAILURES path=%s workload=%s failed=%u\n",
+                       sweep_path_names[path], sweep_names[workload],
+                       sweep_failures[path][workload]);
+            }
+        }
+    }
 }
 
 static int same_vspace_receiver(seL4_Word endpoint, seL4_Word unused1,
@@ -546,11 +793,17 @@ static int test_blackparrot_hardware_binding(env_t env)
     seL4_Word badge = 0;
     seL4_MessageInfo_t ready = seL4_Recv(control_endpoint.cptr, &badge);
     test_eq(seL4_MessageInfo_get_label(ready), 0);
-    test_eq(seL4_MessageInfo_get_length(ready), 4);
+    test_eq(seL4_MessageInfo_get_length(ready), 9);
     const seL4_Word hardware_entry = seL4_GetMR(0);
     const seL4_Word hardware_gp = seL4_GetMR(1);
     const seL4_Word hardware_state = seL4_GetMR(2);
     const seL4_Word hardware_thread_entry = seL4_GetMR(3);
+    const seL4_Word lean_entry = seL4_GetMR(4);
+    const seL4_Word lean_state = seL4_GetMR(5);
+    const seL4_Word word_state = seL4_GetMR(6);
+    const seL4_Word library_entry = seL4_GetMR(7);
+    const seL4_Word library_state = seL4_GetMR(8);
+    test_assert(lean_entry != 0 && lean_state != 0 && word_state != 0);
     test_assert(hardware_entry != 0);
     test_assert(hardware_gp != 0);
     test_assert(hardware_state != 0);
@@ -682,6 +935,28 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(local_reply.words[1], ADAPTER_SEARCH_BYTES);
     }
 
+    {
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            for (size_t sample = 0;
+                 sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
+                protected_rpc_message_t sweep_req = sweep_request(workload, sample);
+                protected_rpc_message_t sweep_reply = {0};
+                const uint64_t expect = sweep_expect(&sweep_req);
+                const uint64_t sample_start = read_cycles();
+                protected_rpc_status_t status = sel4_rpc_bounded_search_service(
+                    &local_context, &sweep_req, &sweep_reply, NULL);
+                const uint64_t sample_end = read_cycles();
+                if (sample >= ADAPTER_WARMUP_CALLS) {
+                    sweep_samples[SWEEP_DIRECT][workload]
+                        [sample - ADAPTER_WARMUP_CALLS] = sample_end - sample_start;
+                }
+                test_eq(status, PROTECTED_RPC_OK);
+                test_eq(sweep_reply.words[sweep_reply_index(&sweep_req)], expect);
+            }
+        }
+    }
+    test_assert(kvapp_measure("in-process", kvapp_direct, (void *)&local_context));
+
     volatile sel4_rpc_notification_mailbox_t *notification_mailbox =
         mailbox_base;
     protected_rpc_message_t notification_reply = {0};
@@ -785,6 +1060,31 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(result.reply.length, 4);
         test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
         test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
+    }
+    {
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            for (size_t sample = 0;
+                 sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
+                protected_rpc_message_t sweep_req = sweep_request(workload, sample);
+                const uint64_t expect = sweep_expect(&sweep_req);
+                const uint64_t sample_start = read_cycles();
+                protected_rpc_status_t status = protected_rpc_call(
+                    rpc_endpoint, &sweep_req, &software, &result);
+                const uint64_t sample_end = read_cycles();
+                if (sample >= ADAPTER_WARMUP_CALLS) {
+                    sweep_samples[SWEEP_SOFTWARE][workload]
+                        [sample - ADAPTER_WARMUP_CALLS] = sample_end - sample_start;
+                }
+                test_eq(status, PROTECTED_RPC_OK);
+                test_eq(result.path, PROTECTED_RPC_PATH_SOFTWARE);
+                test_eq(result.reply.words[sweep_reply_index(&sweep_req)], expect);
+            }
+        }
+    }
+    {
+        kvapp_call_ctx_t kvapp_software = {.endpoint = rpc_endpoint,
+                                           .options = &software};
+        test_assert(kvapp_measure("software", kvapp_generic, &kvapp_software));
     }
     for (size_t sample = 0; sample < ADAPTER_L1D_COLD_CALLS; sample++) {
         flush_l1_data_cache();
@@ -921,6 +1221,18 @@ static int test_blackparrot_hardware_binding(env_t env)
         return sel4test_get_result();
     }
     printf("SEL4_RPC_BIND accepted\n");
+#ifdef SEL4_RPC_OPERAND_ORDER_PROBE
+    for (unsigned immediate = 0; immediate < 2; immediate++) {
+        printf("SEL4_RPC_OPERAND_ORDER gap=%u begin\n", immediate ? 0u : 8u);
+        unsigned passed = 0;
+        for (unsigned i = 0; i < 16; i++) {
+            passed += operand_order_call(scheduling_token, immediate, 41 + i);
+        }
+        printf("SEL4_RPC_OPERAND_ORDER gap=%u calls=16 verified=%u\n",
+               immediate ? 0u : 8u, passed);
+        test_eq(passed, 16u);
+    }
+#endif
 
     const protected_rpc_call_options_t hardware = {
         .route = PROTECTED_RPC_ROUTE_HARDWARE,
@@ -1085,6 +1397,160 @@ static int test_blackparrot_hardware_binding(env_t env)
         test_eq(result.reply.words[0], ADAPTER_SEARCH_BYTES - 1);
         test_eq(result.reply.words[1], ADAPTER_SEARCH_BYTES);
     }
+    {
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            for (size_t sample = 0;
+                 sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
+                protected_rpc_message_t sweep_req = sweep_request(workload, sample);
+                const uint64_t expect = sweep_expect(&sweep_req);
+                const uint64_t sample_start = read_cycles();
+                protected_rpc_status_t status = protected_rpc_call(
+                    rpc_endpoint, &sweep_req, &hardware, &result);
+                const uint64_t sample_end = read_cycles();
+                if (sample >= ADAPTER_WARMUP_CALLS) {
+                    sweep_samples[SWEEP_HARDWARE][workload]
+                        [sample - ADAPTER_WARMUP_CALLS] = sample_end - sample_start;
+                }
+                test_eq(status, PROTECTED_RPC_OK);
+                test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+                test_eq(result.reply.words[sweep_reply_index(&sweep_req)], expect);
+            }
+#ifdef SEL4_RPC_IMMEDIATE_META_PROBE
+            for (size_t sample = 0;
+                 sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
+                protected_rpc_message_t sweep_req = sweep_request(workload, sample);
+                const uint64_t expect = sweep_expect(&sweep_req);
+                uint64_t words[4] = {sweep_req.words[0], sweep_req.words[1],
+                                     sweep_req.words[2], sweep_req.words[3]};
+                const uint64_t sample_start = read_cycles();
+                const uint64_t outcome = protected_rpc_blackparrot_raw_call(
+                    words, sweep_req.length);
+                const uint64_t sample_end = read_cycles();
+                if (sample >= ADAPTER_WARMUP_CALLS) {
+                    sweep_samples[SWEEP_RAW][workload]
+                        [sample - ADAPTER_WARMUP_CALLS] = sample_end - sample_start;
+                }
+                if (outcome != BP_RPC_OUTCOME_COMPLETED
+                    || words[sweep_reply_index(&sweep_req)] != expect) {
+                    sweep_failures[SWEEP_RAW][workload]++;
+                }
+            }
+#endif
+            printf("SEL4_RPC_SWEEP_PROGRESS workload=%u path=early-meta\n",
+                   workload);
+            for (size_t sample = 0;
+                 sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
+                protected_rpc_message_t sweep_req = sweep_request(workload, sample);
+                const uint64_t expect = sweep_expect(&sweep_req);
+                uint64_t words[4] = {sweep_req.words[0], sweep_req.words[1],
+                                     sweep_req.words[2], sweep_req.words[3]};
+                const uint64_t sample_start = read_cycles();
+                const uint64_t outcome =
+                    protected_rpc_blackparrot_raw_call_early_meta(
+                        words, sweep_req.length);
+                const uint64_t sample_end = read_cycles();
+                if (sample >= ADAPTER_WARMUP_CALLS) {
+                    sweep_samples[SWEEP_RAW_EARLY][workload]
+                        [sample - ADAPTER_WARMUP_CALLS] = sample_end - sample_start;
+                }
+                if (outcome != BP_RPC_OUTCOME_COMPLETED
+                    || words[sweep_reply_index(&sweep_req)] != expect) {
+                    sweep_failures[SWEEP_RAW_EARLY][workload]++;
+                }
+            }
+        }
+    }
+    {
+        kvapp_call_ctx_t kvapp_hardware = {.endpoint = rpc_endpoint,
+                                           .options = &hardware};
+        test_assert(kvapp_measure("hardware", kvapp_generic, &kvapp_hardware));
+    }
+    print_sweep();
+    {
+        protected_rpc_blackparrot_binding_t lean_binding = binding;
+        lean_binding.server_entry = lean_entry;
+#ifndef CONFIG_BLACKPARROT_RPC_RETARGET
+        /* The legacy register-only sweep has stalled on KV GET (RL-073). */
+        lean_binding.server_tp = lean_state;
+        test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding),
+                PROTECTED_RPC_OK);
+        printf("SEL4_RPC_SWEEP_PROGRESS path=lean bound\n");
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            printf("SEL4_RPC_SWEEP_PROGRESS path=lean workload=%u\n", workload);
+            for (size_t sample = 0;
+                 sample < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; sample++) {
+                protected_rpc_message_t sweep_req = sweep_request(workload, sample);
+                const uint64_t expect = sweep_expect(&sweep_req);
+                uint64_t words[4] = {sweep_req.words[0], sweep_req.words[1],
+                                     sweep_req.words[2], sweep_req.words[3]};
+                uint64_t reply_meta = 0;
+                const uint64_t sample_start = read_cycles();
+                const uint64_t outcome = protected_rpc_blackparrot_call_fast(
+                    words, sweep_req.length, &reply_meta);
+                const uint64_t sample_end = read_cycles();
+                if (sample >= ADAPTER_WARMUP_CALLS) {
+                    lean_samples[workload][sample - ADAPTER_WARMUP_CALLS] =
+                        sample_end - sample_start;
+                }
+                if (outcome != BP_RPC_OUTCOME_COMPLETED
+                    || bp_rpc_reply_status(reply_meta) != PROTECTED_RPC_OK
+                    || words[sweep_reply_index(&sweep_req)] != expect) {
+                    lean_failures[workload]++;
+                }
+            }
+        }
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            char name[64];
+            snprintf(name, sizeof(name), "sweep/%s/lean-final",
+                     sweep_names[workload]);
+            print_cycle_distribution(name, lean_samples[workload],
+                                     ADAPTER_NULL_CALLS);
+            printf("SEL4_RPC_SWEEP_FAILURES path=lean-final workload=%s failed=%u\n",
+                   sweep_names[workload], lean_failures[workload]);
+        }
+        test_assert(kvapp_measure("lean-final", kvapp_lean, NULL));
+#endif
+        test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+        lean_binding.server_tp = word_state;
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding),
+                PROTECTED_RPC_OK);
+        for (unsigned workload = 0; workload < ADAPTER_SWEEP; workload++) {
+            uint64_t samples[ADAPTER_NULL_CALLS];
+            uint64_t first = 0;
+            for (size_t i = 0; i < ADAPTER_WARMUP_CALLS + ADAPTER_NULL_CALLS; i++) {
+                protected_rpc_message_t message = sweep_request(workload, i);
+                const uint64_t expected = sweep_expect(&message);
+                const unsigned index = sweep_reply_index(&message);
+                const uint64_t start = read_cycles();
+                const protected_rpc_word_result_t call =
+                    protected_rpc_call_words(rpc_endpoint, &message);
+                const uint64_t elapsed = read_cycles() - start;
+                test_eq(call.disposition, PROTECTED_RPC_ATTEMPT_COMPLETED);
+                test_eq(call.status, PROTECTED_RPC_OK);
+                test_assert(message.length > index);
+                test_eq(message.words[index], expected);
+                if (i == 0) {
+                    first = elapsed;
+                }
+                if (i >= ADAPTER_WARMUP_CALLS) {
+                    samples[i - ADAPTER_WARMUP_CALLS] = elapsed;
+                }
+            }
+            char name[64];
+            snprintf(name, sizeof(name), "sweep/%s/checked-words", sweep_names[workload]);
+            printf("SEL4_RPC_FIRST_SAMPLE path=%s cycles=%" PRIu64 "\n", name, first);
+            print_cycle_distribution(name, samples, ADAPTER_NULL_CALLS);
+        }
+        {
+            protected_rpc_endpoint_t kvapp_endpoint = rpc_endpoint;
+            test_assert(kvapp_measure("checked-words", kvapp_checked,
+                                      &kvapp_endpoint));
+        }
+        test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                PROTECTED_RPC_OK);
+    }
     for (size_t sample = 0; sample < ADAPTER_L1D_COLD_CALLS; sample++) {
         flush_l1_data_cache();
         const uint64_t sample_start = read_cycles();
@@ -1147,17 +1613,49 @@ static int test_blackparrot_hardware_binding(env_t env)
             test_eq(vka_cnode_delete(&moved_probe_path), seL4_NoError);
             vka_cspace_free_path(&env->vka, moved_probe_path);
         }
-        test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
-                PROTECTED_RPC_REVOKED);
-        test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
-        test_eq(result.reply.length, 0);
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+        /* Another thread running or ordinary IPC to the server only parks
+         * the descriptor: the caller's next hardware call succeeds with its
+         * original token and no BIND. Authority changes still revoke. */
+        const int parked_only = probe <= 1;
+#else
+        const int parked_only = 0;
+#endif
+        if (parked_only) {
+            test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware,
+                                       &result), PROTECTED_RPC_OK);
+            test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+        } else if (probe == 2) {
+            protected_rpc_message_t message = request;
+            const protected_rpc_word_result_t call =
+                protected_rpc_call_words(rpc_endpoint, &message);
+            test_eq(call.disposition, PROTECTED_RPC_ATTEMPT_FALLBACK_SAFE);
+            test_eq(call.status, PROTECTED_RPC_REVOKED);
+            test_eq(message.length, 0);
+            for (size_t i = 0; i < PROTECTED_RPC_MAX_WORDS; i++) {
+                test_eq(message.words[i], 0);
+            }
+        } else {
+            test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware,
+                                       &result), PROTECTED_RPC_REVOKED);
+            test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+            test_eq(result.reply.length, 0);
+        }
         if (probe == 0) {
             test_eq(wait_for_helper(&scheduling_sibling), 0);
             cleanup_helper(env, &scheduling_sibling);
             vka_free_object(&env->vka, &scheduling_trigger);
         }
-        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
-                PROTECTED_RPC_OK);
+        if (!parked_only || probe == 0) {
+            /* Probe 0's helper cleanup unmaps its stack from this VSpace,
+             * which revokes by design after the parked call succeeded. */
+            if (parked_only) {
+                test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware,
+                                           &result), PROTECTED_RPC_REVOKED);
+            }
+            test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                    PROTECTED_RPC_OK);
+        }
         test_eq(protected_rpc_call(rpc_endpoint, &request, &hardware, &result),
                 PROTECTED_RPC_OK);
         test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
@@ -1168,6 +1666,113 @@ static int test_blackparrot_hardware_binding(env_t env)
     printf("SEL4_RPC_SCHEDULING sibling=denied software-expiry=verified "
            "tcb-control=verified cap-delete=verified rebind=verified\n");
     printf("SEL4_RPC_AUTHORITY revoke=verified move=verified rebind=verified\n");
+#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
+    {
+        /* A second process with its own badged endpoint capability binds to
+         * the same prepared server; both clients alternate hardware calls
+         * through seL4_Yield, so every switch retargets the descriptor. */
+        sel4utils_process_t client2 = {0};
+        sel4utils_process_config_t c2config = process_config_default_simple(
+            &env->simple, ADAPTER_BP_SERVER_IMAGE, OUR_PRIO);
+        c2config = process_config_asid_pool(c2config, env->asid_pool);
+        c2config = process_config_create_cnode(c2config, 10);
+        vka_object_t c2fault = {.cptr = env->endpoint};
+        c2config = process_config_fault_endpoint(c2config, c2fault);
+        test_eq(sel4utils_configure_process_custom(
+                    &client2, &env->vka, &env->vspace, c2config), 0);
+        vka_object_t c2control = {0};
+        test_eq(vka_alloc_endpoint(&env->vka, &c2control), 0);
+        const seL4_CPtr client2_endpoint = sel4utils_mint_cap_to_process(
+            &client2, endpoint_path, seL4_CapRights_new(true, false, false, true),
+            ADAPTER_SECOND_CLIENT_BADGE);
+        cspacepath_t c2control_path;
+        vka_cspace_make_path(&env->vka, c2control.cptr, &c2control_path);
+        const seL4_CPtr client2_control =
+            sel4utils_copy_path_to_process(&client2, c2control_path);
+        test_assert(client2_endpoint != 0 && client2_control != 0);
+        char c2strings[4][WORD_STRING_SIZE];
+        char *c2args[4];
+        sel4utils_create_word_args(c2strings, c2args, 4, client2_endpoint,
+                                   (seL4_Word)ADAPTER_MULTI_CLIENT_CALLS,
+                                   client2_control,
+                                   (seL4_Word)SEL4_RPC_SECOND_CLIENT_MAGIC);
+        /* The owner explicitly offers only the fixed word service. Its
+         * handler accepts scalar operations and has no region resolver. */
+        protected_rpc_blackparrot_binding_t offered = binding;
+        offered.region = (protected_rpc_blackparrot_region_binding_t){0};
+        offered.server_entry = lean_entry;
+        offered.server_tp = word_state;
+        offered.flags = PROTECTED_RPC_BLACKPARROT_BIND_ALLOW_JOIN;
+        /* Spawn suspended so its argument mappings finish before installation.
+         * The second client first runs after the opt-in lease is published. */
+        test_eq(sel4utils_spawn_process_v(&client2, &env->vka, &env->vspace,
+                                          4, c2args, 0), 0);
+        (void)protected_rpc_call(rpc_endpoint, &request, &hardware, &result);
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &offered), PROTECTED_RPC_OK);
+        test_eq(seL4_TCB_Resume(client2.thread.tcb.cptr), seL4_NoError);
+        protected_rpc_message_t null_request = {.length = 1, .words = {41}};
+        uint64_t multi_samples[ADAPTER_MULTI_CLIENT_CALLS];
+        for (unsigned call = 0; call < ADAPTER_MULTI_CLIENT_CALLS; call++) {
+            const uint64_t sample_start = read_cycles();
+            const protected_rpc_status_t status = protected_rpc_call(
+                rpc_endpoint, &null_request, &hardware, &result);
+            seL4_Yield();
+            multi_samples[call] = read_cycles() - sample_start;
+            test_eq(status, PROTECTED_RPC_OK);
+            test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+            test_eq(result.reply.words[0], 42);
+        }
+        seL4_Word c2badge = 0;
+        const seL4_MessageInfo_t c2done = seL4_Recv(c2control.cptr, &c2badge);
+        test_eq(seL4_MessageInfo_get_label(c2done),
+                (seL4_Word)ADAPTER_MULTI_CLIENT_CALLS);
+        /* The ordinary client retired only its own token. */
+        test_eq(protected_rpc_call(rpc_endpoint, &null_request, &hardware, &result), PROTECTED_RPC_OK);
+        test_eq(result.reply.words[0], 42);
+        test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+        sel4utils_destroy_process(&client2, &env->vka);
+        vka_free_object(&env->vka, &c2control);
+
+        /* Two TCBs now share both CSpace and VSpace. Finish creating their
+         * mappings before publishing the lease, then alternate checked calls. */
+        helper_thread_t sibling;
+        vka_object_t trigger;
+        test_eq(vka_alloc_endpoint(&env->vka, &trigger), 0);
+        create_helper_thread(env, &sibling);
+        set_helper_priority(env, &sibling, OUR_PRIO);
+        start_helper(env, &sibling, (helper_fn_t)joined_sibling_calls, trigger.cptr,
+                     rpc_endpoint.opaque, ADAPTER_MULTI_CLIENT_CALLS, 0);
+        seL4_Yield();
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &offered), PROTECTED_RPC_OK);
+        seL4_Send(trigger.cptr, seL4_MessageInfo_new(0, 0, 0, 0));
+        for (unsigned call = 0; call < ADAPTER_MULTI_CLIENT_CALLS; call++) {
+            protected_rpc_message_t msg = null_request;
+            protected_rpc_word_result_t r = protected_rpc_call_words(rpc_endpoint, &msg);
+            test_eq(r.disposition, PROTECTED_RPC_ATTEMPT_COMPLETED);
+            test_eq(r.status, PROTECTED_RPC_OK);
+            test_eq(msg.length, 1);
+            test_eq(msg.words[0], 42);
+            seL4_Yield();
+        }
+        test_eq(wait_for_helper(&sibling), 0);
+        test_eq(protected_rpc_call(rpc_endpoint, &null_request, &hardware, &result), PROTECTED_RPC_OK);
+        test_eq(result.reply.words[0], 42);
+        test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+        cleanup_helper(env, &sibling);
+        vka_free_object(&env->vka, &trigger);
+        printf("SEL4_RPC_SHARED_VSPACE clients=2 calls_each=%u owner-after-detach=42\n",
+               (unsigned)ADAPTER_MULTI_CLIENT_CALLS);
+
+        test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding), PROTECTED_RPC_OK);
+        printf("SEL4_RPC_ENDPOINT_JOIN owner-opt-in=1 endpoint-rights=send+grant-reply "
+               "server-tcb-transferred=0 calls=%u\n", (unsigned)ADAPTER_MULTI_CLIENT_CALLS);
+        print_cycle_distribution("multi-client/call-plus-yield", multi_samples,
+                                 ADAPTER_MULTI_CLIENT_CALLS);
+        printf("SEL4_RPC_MULTI_CLIENT clients=2 calls_each=%u second_badge=%u "
+               "retarget=verified\n", (unsigned)ADAPTER_MULTI_CLIENT_CALLS,
+               (unsigned)ADAPTER_SECOND_CLIENT_BADGE);
+    }
+#endif
 #endif
 
     /* Mapping any page into a bound VSpace must synchronously revoke before
@@ -1211,10 +1816,26 @@ static int test_blackparrot_hardware_binding(env_t env)
     printf("SEL4_RPC_LIFECYCLE map-revoke=verified stale-token=verified "
            "rebind=verified\n");
 
-#ifndef SEL4_RPC_FAULT_INJECTION
+#if !defined(SEL4_RPC_FAULT_INJECTION) && !defined(SEL4_RPC_SKIP_THREAD_RESUME)
     test_eq(test_thread_resume_operations(
                 rpc_endpoint, &binding, hardware_thread_entry, &request), 0);
 #endif
+
+    /* Each invocation starts at the fixed entry. Verify that ordinary worker
+     * startup and both protected calls address the same language TLS object. */
+    protected_rpc_blackparrot_binding_t library_binding = binding;
+    library_binding.server_entry = library_entry;
+    library_binding.server_tp = library_state;
+    test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &library_binding), PROTECTED_RPC_OK);
+    for (unsigned i = 0; i < 2; i++) {
+        protected_rpc_message_t tick = {.length = 1, .words = {1}};
+        test_eq(protected_rpc_call(rpc_endpoint, &tick, &hardware, &result), PROTECTED_RPC_OK);
+        test_eq(result.path, PROTECTED_RPC_PATH_HARDWARE);
+        test_eq(result.reply.length, 1);
+        test_eq(result.reply.words[0], 74 + i);
+    }
+    test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+    printf("SEL4_RPC_LIBRARY_TLS initialized=73 replies=74,75\n");
 
     /* With the binding revoked, AUTO must make one precise non-executed
      * hardware attempt and then reach the same service through ordinary IPC. */
@@ -1262,6 +1883,7 @@ static int test_blackparrot_hardware_binding(env_t env)
            " cycles_per_call=%" PRIu64 "\n",
            ADAPTER_BP_FALLBACK_CALLS, fallback_elapsed,
            fallback_elapsed / ADAPTER_BP_FALLBACK_CALLS);
+
     print_cycle_distribution("in-process", direct_samples,
                              ADAPTER_DISTRIBUTION_CALLS);
     print_cycle_distribution("hardware", hardware_samples,
@@ -1403,7 +2025,11 @@ static int test_dedicated_search_server_software(env_t env)
     seL4_Word badge = 0;
     seL4_MessageInfo_t ready = seL4_Recv(control_endpoint.cptr, &badge);
     test_eq(seL4_MessageInfo_get_label(ready), 0);
+#if defined(CONFIG_PLAT_BLACKPARROT)
+    test_eq(seL4_MessageInfo_get_length(ready), 9);
+#else
     test_eq(seL4_MessageInfo_get_length(ready), 3);
+#endif
 #if defined(CONFIG_PLAT_BLACKPARROT)
     test_assert(seL4_GetMR(0) != 0);
     test_assert(seL4_GetMR(1) != 0);

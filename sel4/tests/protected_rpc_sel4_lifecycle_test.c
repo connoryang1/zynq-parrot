@@ -32,7 +32,7 @@ seL4_MessageInfo_t seL4_Call(seL4_CPtr endpoint, seL4_MessageInfo_t info)
             installed_token = 0;
         }
     }
-    return seL4_MessageInfo_new(error, 0, 0, 0);
+    return seL4_MessageInfo_new(error, 0, 0, error == seL4_NoError);
 }
 
 uint64_t protected_rpc_blackparrot_arch_call(

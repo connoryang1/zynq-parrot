@@ -40,6 +40,14 @@ static void protected_rpc_blackparrot_server_entry(void)
 {
 }
 
+static void protected_rpc_blackparrot_library_entry(void)
+{
+}
+
+static void protected_rpc_blackparrot_lean_entry(void)
+{
+}
+
 static void protected_rpc_blackparrot_thread_entry(void)
 {
 }
@@ -78,14 +86,11 @@ static void __attribute__((noinline)) protected_reply_receive(
     *request_meta = a5;
 }
 
-static void __attribute__((noreturn, noinline, used))
-protected_rpc_blackparrot_fixed_call(
+static inline __attribute__((always_inline, noreturn)) void fixed_dispatch(
     uint64_t word0, uint64_t word1, uint64_t word2, uint64_t word3,
-    uint64_t caller_badge, uint64_t request_meta)
+    uint64_t caller_badge, uint64_t request_meta,
+    const protected_rpc_server_config_t *config)
 {
-    protected_rpc_server_config_t *config;
-    __asm__ volatile("mv %0, tp" : "=r"(config));
-
     uint64_t words[PROTECTED_RPC_MAX_WORDS] = {
         word0, word1, word2, word3,
     };
@@ -98,10 +103,64 @@ protected_rpc_blackparrot_fixed_call(
     }
 }
 
+static void __attribute__((noreturn, noinline, used))
+protected_rpc_blackparrot_fixed_call(
+    uint64_t word0, uint64_t word1, uint64_t word2, uint64_t word3,
+    uint64_t caller_badge, uint64_t request_meta)
+{
+    protected_rpc_server_config_t *config;
+    __asm__ volatile("mv %0, tp" : "=r"(config));
+
+    fixed_dispatch(word0, word1, word2, word3, caller_badge, request_meta, config);
+}
+
+static void __attribute__((noreturn, noinline, used))
+protected_rpc_blackparrot_library_call(
+    uint64_t word0, uint64_t word1, uint64_t word2, uint64_t word3,
+    uint64_t caller_badge, uint64_t request_meta,
+    const protected_rpc_server_config_t *config)
+{
+    fixed_dispatch(word0, word1, word2, word3, caller_badge, request_meta, config);
+}
+
+_Static_assert(offsetof(protected_rpc_blackparrot_library_entry_t, thread_pointer) == 0
+               && offsetof(protected_rpc_blackparrot_library_entry_t, config) == 8,
+               "RV64 library bootstrap layout");
+static void __attribute__((naked, used, aligned(64)))
+protected_rpc_blackparrot_library_entry(void)
+{
+    /* Both loads use the worker's address translation. Restore the psABI
+     * thread pointer before the first C instruction can access TLS. */
+    __asm__ volatile("ld a6, 8(tp)\nld tp, 0(tp)\nmv a4, s1\n"
+                     "j protected_rpc_blackparrot_library_call");
+}
+
 static void __attribute__((naked, used, aligned(64)))
 protected_rpc_blackparrot_server_entry(void)
 {
     __asm__ volatile("mv a4, s1\nj protected_rpc_blackparrot_fixed_call");
+}
+
+static void __attribute__((noreturn, noinline, used))
+protected_rpc_blackparrot_lean_call(
+    uint64_t word0, uint64_t word1, uint64_t word2, uint64_t word3,
+    uint64_t caller_badge, uint64_t request_meta)
+{
+    const protected_rpc_blackparrot_lean_server_t *lean;
+    __asm__ volatile("mv %0, tp" : "=r"(lean));
+    uint64_t words[PROTECTED_RPC_MAX_WORDS] = {word0, word1, word2, word3};
+    const uint64_t reply_meta =
+        lean->handler(lean->cookie, caller_badge, request_meta, words);
+    protected_reply_receive(words, reply_meta, &request_meta);
+    for (;;) {
+        __asm__ volatile("wfi");
+    }
+}
+
+static void __attribute__((naked, used, aligned(64)))
+protected_rpc_blackparrot_lean_entry(void)
+{
+    __asm__ volatile("mv a4, s1\nj protected_rpc_blackparrot_lean_call");
 }
 
 static void __attribute__((noreturn, noinline, used))
@@ -157,6 +216,28 @@ protected_rpc_status_t protected_rpc_blackparrot_server_prepare(
     return PROTECTED_RPC_OK;
 }
 
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_library(
+    const protected_rpc_server_config_t *config,
+    protected_rpc_blackparrot_library_entry_t *entry,
+    protected_rpc_blackparrot_server_runtime_t *runtime)
+{
+    if (!entry) {
+        if (runtime) memset(runtime, 0, sizeof(*runtime));
+        return PROTECTED_RPC_INVALID_ARGUMENT;
+    }
+    protected_rpc_status_t status = protected_rpc_blackparrot_server_prepare(config, runtime);
+    if (status != PROTECTED_RPC_OK) return status;
+#ifdef PROTECTED_RPC_BLACKPARROT_SERVER_TEST_HOOK
+    entry->thread_pointer = UINT64_C(0x5450);
+#else
+    __asm__ volatile("mv %0, tp" : "=r"(entry->thread_pointer));
+#endif
+    entry->config = config;
+    runtime->server_tp = (uintptr_t)entry;
+    runtime->server_entry = (uintptr_t)protected_rpc_blackparrot_library_entry;
+    return PROTECTED_RPC_OK;
+}
+
 protected_rpc_status_t protected_rpc_blackparrot_server_prepare_thread(
     const protected_rpc_server_config_t *config,
     protected_rpc_blackparrot_server_runtime_t *runtime)
@@ -169,4 +250,67 @@ protected_rpc_status_t protected_rpc_blackparrot_server_prepare_thread(
         runtime->binding_flags = PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME;
     }
     return status;
+}
+
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_lean(
+    const protected_rpc_blackparrot_lean_server_t *lean,
+    protected_rpc_blackparrot_server_runtime_t *runtime)
+{
+    if (runtime == NULL) {
+        return PROTECTED_RPC_INVALID_ARGUMENT;
+    }
+    memset(runtime, 0, sizeof(*runtime));
+    if (lean == NULL || lean->handler == NULL) {
+        return PROTECTED_RPC_INVALID_ARGUMENT;
+    }
+    uintptr_t global_pointer;
+#ifdef PROTECTED_RPC_BLACKPARROT_SERVER_TEST_HOOK
+    global_pointer = UINT64_C(0x4750);
+#else
+    __asm__ volatile("mv %0, gp" : "=r"(global_pointer));
+#endif
+    runtime->server_entry =
+        (uint64_t)(uintptr_t)protected_rpc_blackparrot_lean_entry;
+    runtime->server_gp = global_pointer;
+    runtime->server_tp = (uint64_t)(uintptr_t)lean;
+    return PROTECTED_RPC_OK;
+}
+
+static uint64_t dispatch_words(
+    void *cookie, uint64_t caller_badge, uint64_t request_meta,
+    uint64_t words[PROTECTED_RPC_MAX_WORDS])
+{
+    const protected_rpc_word_service_t *service = cookie;
+    protected_rpc_message_t message = {0};
+    protected_rpc_status_t status = PROTECTED_RPC_INVALID_ARGUMENT;
+    if (bp_rpc_request_meta_valid(request_meta)) {
+        message.length = bp_rpc_request_length(request_meta);
+        for (size_t i = 0; i < message.length; i++) {
+            message.words[i] = words[i];
+        }
+        status = service->handler(service->cookie, caller_badge, &message);
+        if (!protected_rpc_message_valid(&message)
+            || (unsigned)status > PROTECTED_RPC_BACKEND_ERROR) {
+            status = PROTECTED_RPC_BACKEND_ERROR;
+            message.length = 0;
+        }
+    }
+    for (size_t i = 0; i < PROTECTED_RPC_MAX_WORDS; i++) {
+        words[i] = i < message.length ? message.words[i] : 0;
+    }
+    return bp_rpc_reply_meta(message.length, status);
+}
+
+protected_rpc_status_t protected_rpc_blackparrot_server_prepare_words(
+    protected_rpc_word_service_t *service,
+    protected_rpc_blackparrot_lean_server_t *entry,
+    protected_rpc_blackparrot_server_runtime_t *runtime)
+{
+    if (!entry || !service || !service->handler) {
+        return protected_rpc_blackparrot_server_prepare_lean(NULL, runtime);
+    }
+    *entry = (protected_rpc_blackparrot_lean_server_t){
+        .handler = dispatch_words, .cookie = service,
+    };
+    return protected_rpc_blackparrot_server_prepare_lean(entry, runtime);
 }

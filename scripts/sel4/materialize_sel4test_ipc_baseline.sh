@@ -40,6 +40,7 @@ fi
 
 ln -sfn "$source_file" "$test_dir/sel4_ipc_baseline.c"
 ln -sfn "$adapter_test" "$test_dir/sel4_rpc_adapter_test.c"
+ln -sfn "$project_root/sel4/sel4test/sel4_ipc_validate.c" "$test_dir/sel4_ipc_validate.c"
 ln -sfn "$server_test" "$test_dir/sel4_rpc_server.c"
 ln -sfn "$search_service" "$test_dir/sel4_rpc_search_service.c"
 ln -sfn "$search_header" "$test_dir/sel4_rpc_search_service.h"

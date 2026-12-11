@@ -55,6 +55,10 @@ link_file "$platform/kernel/overlay-blackparrot.dts" \
     "$kernel/src/plat/blackparrot/overlay-blackparrot.dts"
 link_file "$platform/kernel/rpc.c" \
     "$kernel/src/plat/blackparrot/machine/rpc.c"
+link_file "$platform/kernel/ipcvariant.c" \
+    "$kernel/src/plat/blackparrot/machine/ipcvariant.c"
+link_file "$platform/kernel/ipcvariant.h" \
+    "$kernel/include/plat/blackparrot/plat/machine/ipcvariant.h"
 link_file "$platform/kernel/rpc.h" \
     "$kernel/include/plat/blackparrot/plat/machine/rpc.h"
 link_file "$project_root/sel4/internal/blackparrot_rpc_abi.h" \

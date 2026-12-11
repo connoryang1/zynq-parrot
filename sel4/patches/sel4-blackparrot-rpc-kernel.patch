@@ -1,35 +1,188 @@
-diff --git a/src/fastpath/fastpath.c b/src/fastpath/fastpath.c
-index f03f19ea9..dafc74db3 100644
---- a/src/fastpath/fastpath.c
-+++ b/src/fastpath/fastpath.c
-@@ -6,6 +6,9 @@
-
+diff --git a/include/arch/riscv/arch/kernel/traps.h b/include/arch/riscv/arch/kernel/traps.h
+index 493cca4..68f6b13 100644
+--- a/include/arch/riscv/arch/kernel/traps.h
++++ b/include/arch/riscv/arch/kernel/traps.h
+@@ -9,6 +9,9 @@
+ 
  #include <config.h>
- #include <fastpath/fastpath.h>
+ #include <util.h>
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +#include <plat/machine/rpc.h>
 +#endif
-
- #ifdef CONFIG_BENCHMARK_TRACK_KERNEL_ENTRIES
- #include <benchmark/benchmark_track.h>
-@@ -35,6 +38,15 @@ void NORETURN fastpath_call(word_t cptr, word_t msgInfo)
-     length = seL4_MessageInfo_get_length(info);
-     fault_type = seL4_Fault_get_seL4_FaultType(NODE_STATE(ksCurThread)->tcbFault);
-
-+#ifdef CONFIG_PLAT_BLACKPARROT
-+    /* Reserved protected-RPC endpoint labels are kernel control operations,
-+     * even when their message shape would otherwise qualify for IPC fastpath. */
-+    if (unlikely(bp_rpc_is_endpoint_invocation(
-+                     seL4_MessageInfo_get_label(info)))) {
-+        slowpath(SysCall);
-+    }
+ 
+ static inline void arch_c_entry_hook(void)
+ {
+@@ -17,7 +20,10 @@ static inline void arch_c_entry_hook(void)
+ 
+ static inline void arch_c_exit_hook(void)
+ {
+-    /* Nothing architecture specific to be done. */
++#if defined(CONFIG_PLAT_BLACKPARROT) && !defined(CONFIG_BLACKPARROT_STOCK_IPC)
++    /* Slow, fastpath, interrupt, and idle returns all pass this boundary. */
++    bp_rpc_kernel_exit();
++#endif
+ }
+ 
+ /* ASM trap entry. */
+diff --git a/include/arch/riscv/arch/machine.h b/include/arch/riscv/arch/machine.h
+index 3cf6938..d8c5a04 100644
+--- a/include/arch/riscv/arch/machine.h
++++ b/include/arch/riscv/arch/machine.h
+@@ -102,19 +102,27 @@ static inline word_t get_sbi_mask_for_all_remote_harts(void)
+     return mask;
+ }
+ 
++#if defined(CONFIG_BLACKPARROT_UP_LOCAL_FENCE) && !defined(ENABLE_SMP_SUPPORT)
++#define BP_UP_LOCAL_FENCE 1
 +#endif
 +
-     /* Check there's no extra caps, the length is ok and there's no
-      * saved fault. */
-     if (unlikely(fastpath_mi_check(msgInfo) ||
+ static inline void ifence(void)
+ {
+     ifence_local();
++#ifndef BP_UP_LOCAL_FENCE
+     word_t mask = get_sbi_mask_for_all_remote_harts();
+     sbi_remote_fence_i(mask);
++#endif
+ }
+ 
+ static inline void sfence(void)
+ {
+     fence_w_rw();
+     sfence_local();
++#ifndef BP_UP_LOCAL_FENCE
+     word_t mask = get_sbi_mask_for_all_remote_harts();
+     sbi_remote_sfence_vma(mask, 0, 0);
++#endif
+ }
+ 
+ static inline void hwASIDFlushLocal(asid_t asid)
+@@ -122,12 +130,23 @@ static inline void hwASIDFlushLocal(asid_t asid)
+     asm volatile("sfence.vma x0, %0" :: "r"(asid): "memory");
+ }
+ 
++#ifdef CONFIG_BLACKPARROT_ASID_REUSE
++void bp_hw_asid_release(asid_t asid);
++static inline void hwASIDFlush(asid_t asid)
++{
++    /* seL4 ASIDs are not hardware ASIDs here: release the slot and flush. */
++    bp_hw_asid_release(asid);
++}
++#else
+ static inline void hwASIDFlush(asid_t asid)
+ {
+     hwASIDFlushLocal(asid);
++#ifndef BP_UP_LOCAL_FENCE
+     word_t mask = get_sbi_mask_for_all_remote_harts();
+     sbi_remote_sfence_vma_asid(mask, 0, 0, asid);
++#endif
+ }
++#endif
+ 
+ #else
+ 
+@@ -256,8 +275,21 @@ static inline void write_fcsr(uint32_t value)
+ #else
+ #error "Unsupported PT levels"
+ #endif
++#ifdef CONFIG_BLACKPARROT_ASID_REUSE
++void bp_set_vspace_root(paddr_t addr, asid_t asid);
++static inline void setVSpaceRoot(paddr_t addr, asid_t asid)
++{
++    bp_set_vspace_root(addr, asid);
++}
++#else
++#ifdef CONFIG_BLACKPARROT_IPC_COUNTERS
++extern word_t bp_ipc_counters[];
++#endif
+ static inline void setVSpaceRoot(paddr_t addr, asid_t asid)
+ {
++#ifdef CONFIG_BLACKPARROT_IPC_COUNTERS
++    bp_ipc_counters[5]++;
++#endif
+     satp_t satp = satp_new(SATP_MODE,              /* mode */
+                            asid,                   /* asid */
+                            addr >> seL4_PageBits); /* PPN */
+@@ -271,6 +303,7 @@ static inline void setVSpaceRoot(paddr_t addr, asid_t asid)
+     sfence();
+ #endif
+ }
++#endif /* CONFIG_BLACKPARROT_ASID_REUSE */
+ 
+ void map_kernel_devices(void);
+ 
+diff --git a/src/api/syscall.c b/src/api/syscall.c
+index ec88807..4f279b1 100644
+--- a/src/api/syscall.c
++++ b/src/api/syscall.c
+@@ -94,8 +94,18 @@ exception_t handleInterruptEntry(void)
+     return EXCEPTION_NONE;
+ }
+ 
++#ifdef CONFIG_BLACKPARROT_IPC_COUNTERS
++#include <plat/machine/ipcvariant.h>
++#endif
++
+ exception_t handleUnknownSyscall(word_t w)
+ {
++#ifdef CONFIG_BLACKPARROT_IPC_COUNTERS
++    if (w == BP_IPC_COUNTER_SYSCALL) {
++        bp_ipc_counters_report();
++        return EXCEPTION_NONE;
++    }
++#endif
+ #ifdef CONFIG_PRINTING
+     if (w == SysDebugPutChar) {
+         kernel_putchar(getRegister(NODE_STATE(ksCurThread), capRegister));
+@@ -108,12 +118,16 @@ exception_t handleUnknownSyscall(word_t w)
+         return EXCEPTION_NONE;
+     }
+ #endif
++#if defined(CONFIG_DEBUG_BUILD) || defined(CONFIG_BLACKPARROT_TEST_FINISH)
++    if (w == (word_t)-11) { /* SysDebugHalt's stable ABI number. */
+ #ifdef CONFIG_DEBUG_BUILD
+-    if (w == SysDebugHalt) {
+         tcb_t *UNUSED tptr = NODE_STATE(ksCurThread);
+         printf("Debug halt syscall from user thread %p \"%s\"\n", tptr, TCB_PTR_DEBUG_PTR(tptr)->tcbName);
++#endif
+         halt();
+     }
++#endif
++#ifdef CONFIG_DEBUG_BUILD
+     if (w == SysDebugSnapshot) {
+         tcb_t *UNUSED tptr = NODE_STATE(ksCurThread);
+         printf("Debug snapshot syscall from user thread %p \"%s\"\n",
+diff --git a/src/arch/riscv/c_traps.c b/src/arch/riscv/c_traps.c
+index c2c199a..ba150f9 100644
+--- a/src/arch/riscv/c_traps.c
++++ b/src/arch/riscv/c_traps.c
+@@ -9,6 +9,9 @@
+ #include <model/statedata.h>
+ #include <arch/fastpath/fastpath.h>
+ #include <arch/kernel/traps.h>
++#ifdef CONFIG_PLAT_BLACKPARROT
++#include <plat/machine/ipcvariant.h>
++#endif
+ #include <machine/debug.h>
+ #include <api/syscall.h>
+ #include <util.h>
+@@ -155,6 +158,15 @@ void VISIBLE NORETURN slowpath(syscall_t syscall)
+ #ifdef TRACK_KERNEL_ENTRIES
+         ksKernelEntry.is_fastpath = 0;
+ #endif /* TRACK KERNEL ENTRIES */
++#ifdef CONFIG_PLAT_BLACKPARROT
++        if (syscall == SysCall) {
++            BP_IPC_COUNT(BP_IPC_SLOW_CALL);
++        } else if (syscall == SysReplyRecv) {
++            BP_IPC_COUNT(BP_IPC_SLOW_REPLY_RECV);
++        } else {
++            BP_IPC_COUNT(BP_IPC_SLOW_OTHER);
++        }
++#endif
+         handleSyscall(syscall);
+     }
+ 
 diff --git a/src/arch/riscv/kernel/vspace.c b/src/arch/riscv/kernel/vspace.c
-index 1bbb40364..0695e37cf 100644
+index 1bbb403..0695e37 100644
 --- a/src/arch/riscv/kernel/vspace.c
 +++ b/src/arch/riscv/kernel/vspace.c
 @@ -26,6 +26,9 @@
@@ -39,13 +192,13 @@ index 1bbb40364..0695e37cf 100644
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +#include <plat/machine/rpc.h>
 +#endif
-
+ 
  struct resolve_ret {
      paddr_t frameBase;
 @@ -444,6 +447,10 @@ void deleteASIDPool(asid_t asid_base, asid_pool_t *pool)
      /* Haskell error: "ASID pool's base must be aligned" */
      assert(IS_ALIGNED(asid_base, asidLowBits));
-
+ 
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +    bp_rpc_revoke_asid_pool(asid_base);
 +#endif
@@ -54,17 +207,17 @@ index 1bbb40364..0695e37cf 100644
          riscvKSASIDTable[ASID_HIGH(asid_base)] = NULL;
          setVMRoot(NODE_STATE(ksCurThread));
 @@ -493,6 +500,9 @@ static exception_t performASIDPoolInvocation(asid_t asid, asid_pool_t *poolPtr,
-
+ 
  void deleteASID(asid_t asid, pte_t *vspace)
  {
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +    bp_rpc_revoke_asid(asid);
 +#endif
      asid_pool_t *poolPtr;
-
+ 
      poolPtr = riscvKSASIDTable[ASID_HIGH(asid)];
 @@ -505,6 +515,9 @@ void deleteASID(asid_t asid, pte_t *vspace)
-
+ 
  void unmapPageTable(asid_t asid, vptr_t vptr, pte_t *target_pt)
  {
 +#ifdef CONFIG_PLAT_BLACKPARROT
@@ -74,7 +227,7 @@ index 1bbb40364..0695e37cf 100644
      if (unlikely(find_ret.status != EXCEPTION_NONE)) {
          /* nothing to do */
 @@ -554,6 +567,9 @@ static pte_t pte_pte_invalid_new(void)
-
+ 
  void unmapPage(vm_page_size_t page_size, asid_t asid, vptr_t vptr, pptr_t pptr)
  {
 +#ifdef CONFIG_PLAT_BLACKPARROT
@@ -82,9 +235,9 @@ index 1bbb40364..0695e37cf 100644
 +#endif
      findVSpaceForASID_ret_t find_ret;
      lookupPTSlot_ret_t  lu_ret;
-
+ 
 @@ -903,6 +919,9 @@ static exception_t decodeRISCVFrameInvocation(word_t label, word_t length,
-
+ 
          bool_t executable = !vm_attributes_get_riscvExecuteNever(attr);
          pte_t pte = makeUserPTE(frame_paddr, executable, vmRights);
 +#ifdef CONFIG_PLAT_BLACKPARROT
@@ -93,6 +246,107 @@ index 1bbb40364..0695e37cf 100644
          setThreadState(NODE_STATE(ksCurThread), ThreadState_Restart);
          return performPageInvocationMapPTE(cap, cte, pte, lu_ret.ptSlot);
      }
+diff --git a/src/fastpath/fastpath.c b/src/fastpath/fastpath.c
+index f03f19e..9707c21 100644
+--- a/src/fastpath/fastpath.c
++++ b/src/fastpath/fastpath.c
+@@ -6,6 +6,10 @@
+ 
+ #include <config.h>
+ #include <fastpath/fastpath.h>
++#ifdef CONFIG_PLAT_BLACKPARROT
++#include <plat/machine/rpc.h>
++#include <plat/machine/ipcvariant.h>
++#endif
+ 
+ #ifdef CONFIG_BENCHMARK_TRACK_KERNEL_ENTRIES
+ #include <benchmark/benchmark_track.h>
+@@ -35,6 +39,17 @@ void NORETURN fastpath_call(word_t cptr, word_t msgInfo)
+     length = seL4_MessageInfo_get_length(info);
+     fault_type = seL4_Fault_get_seL4_FaultType(NODE_STATE(ksCurThread)->tcbFault);
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++    /* Reserved protected-RPC endpoint labels are kernel control operations,
++     * even when their message shape would otherwise qualify for IPC fastpath. */
++#ifndef CONFIG_BLACKPARROT_STOCK_IPC
++    if (unlikely(bp_rpc_is_endpoint_invocation(
++                     seL4_MessageInfo_get_label(info)))) {
++        slowpath(SysCall);
++    }
++#endif
++#endif
++
+     /* Check there's no extra caps, the length is ok and there's no
+      * saved fault. */
+     if (unlikely(fastpath_mi_check(msgInfo) ||
+@@ -241,6 +256,9 @@ void NORETURN fastpath_call(word_t cptr, word_t msgInfo)
+ 
+     msgInfo = wordFromMessageInfo(seL4_MessageInfo_set_capsUnwrapped(info, 0));
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++    BP_IPC_COUNT(BP_IPC_FAST_CALL);
++#endif
+     fastpath_restore(badge, msgInfo, NODE_STATE(ksCurThread));
+ }
+ 
+@@ -567,6 +585,9 @@ void NORETURN fastpath_reply_recv(word_t cptr, word_t msgInfo)
+ 
+         msgInfo = wordFromMessageInfo(seL4_MessageInfo_set_capsUnwrapped(info, 0));
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++        BP_IPC_COUNT(BP_IPC_FAST_REPLY_RECV);
++#endif
+         fastpath_restore(badge, msgInfo, NODE_STATE(ksCurThread));
+ 
+ #ifdef CONFIG_EXCEPTION_FASTPATH
+diff --git a/src/object/cnode.c b/src/object/cnode.c
+index 8b8540b..bc5ec61 100644
+--- a/src/object/cnode.c
++++ b/src/object/cnode.c
+@@ -21,6 +21,9 @@
+ #include <model/preemption.h>
+ #include <model/statedata.h>
+ #include <util.h>
++#ifdef CONFIG_PLAT_BLACKPARROT
++#include <plat/machine/rpc.h>
++#endif
+ 
+ struct finaliseSlot_ret {
+     exception_t status;
+@@ -447,6 +450,10 @@ void cteMove(cap_t newCap, cte_t *srcSlot, cte_t *destSlot)
+     mdb_node_t mdb;
+     word_t prev_ptr, next_ptr;
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++    bp_rpc_cap_change(srcSlot->cap);
++#endif
++
+     /* Haskell error: "cteMove to non-empty destination" */
+     assert(cap_get_capType(destSlot->cap) == cap_null_cap);
+     /* Haskell error: "cteMove: mdb entry must be empty" */
+@@ -491,6 +498,11 @@ void cteSwap(cap_t cap1, cte_t *slot1, cap_t cap2, cte_t *slot2)
+     mdb_node_t mdb1, mdb2;
+     word_t next_ptr, prev_ptr;
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++    bp_rpc_cap_change(slot1->cap);
++    bp_rpc_cap_change(slot2->cap);
++#endif
++
+     slot1->cap = cap2;
+     slot2->cap = cap1;
+ 
+@@ -530,6 +542,10 @@ exception_t cteRevoke(cte_t *slot)
+     cte_t *nextPtr;
+     exception_t status;
+ 
++#ifdef CONFIG_PLAT_BLACKPARROT
++    bp_rpc_cap_change(slot->cap);
++#endif
++
+     /* there is no need to check for a NullCap as NullCaps are
+        always accompanied by null mdb pointers */
+     for (nextPtr = CTE_PTR(mdb_node_get_mdbNext(slot->cteMDBNode));
 diff --git a/src/object/objecttype.c b/src/object/objecttype.c
 index e6c6036..10bbea7 100644
 --- a/src/object/objecttype.c
@@ -104,11 +358,11 @@ index e6c6036..10bbea7 100644
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +#include <plat/machine/rpc.h>
 +#endif
-
+ 
  word_t getObjectSize(word_t t, word_t userObjSize)
  {
 @@ -111,6 +114,11 @@ finaliseCap_ret_t finaliseCap(cap_t cap, bool_t final, bool_t exposed)
-
+ 
      switch (cap_get_capType(cap)) {
      case cap_endpoint_cap:
 +#ifdef CONFIG_PLAT_BLACKPARROT
@@ -121,7 +375,7 @@ index e6c6036..10bbea7 100644
          }
 @@ -186,6 +194,9 @@ finaliseCap_ret_t finaliseCap(cap_t cap, bool_t final, bool_t exposed)
              cte_t *cte_ptr;
-
+ 
              tcb = TCB_PTR(cap_thread_cap_get_capTCBPtr(cap));
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +            bp_rpc_finalise_tcb(tcb);
@@ -132,7 +386,7 @@ index e6c6036..10bbea7 100644
 @@ -660,6 +671,13 @@ exception_t decodeInvocation(word_t invLabel, word_t length,
              return EXCEPTION_SYSCALL_ERROR;
          }
-
+ 
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +        if (bp_rpc_is_endpoint_invocation(invLabel)) {
 +            return bp_rpc_decode_endpoint_invocation(invLabel, length, cap,
@@ -154,9 +408,9 @@ index 6bfcdd7..3af8835 100644
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +#include <plat/machine/rpc.h>
 +#endif
-
+ 
  #define NULL_PRIO 0
-
+ 
 @@ -851,6 +854,12 @@ static exception_t decodeSetFlags(cap_t cap, word_t length, bool_t call, word_t
  exception_t decodeTCBInvocation(word_t invLabel, word_t length, cap_t cap,
                                  cte_t *slot, bool_t call, word_t *buffer)
@@ -169,11 +423,11 @@ index 6bfcdd7..3af8835 100644
 +#endif
      /* Stall the core if we are operating on a remote TCB that is currently running */
      SMP_COND_STATEMENT(remoteTCBStall(TCB_PTR(cap_thread_cap_get_capTCBPtr(cap)));)
-
+ 
 @@ -1797,6 +1806,12 @@ exception_t invokeTCB_ThreadControl(tcb_t *target, cte_t *slot,
      exception_t e;
      cap_t tCap = cap_thread_cap_new((word_t)target);
-
+ 
 +#ifdef CONFIG_PLAT_BLACKPARROT
 +    if (updateFlags & thread_control_update_space) {
 +        bp_rpc_tcb_vspace_change(target);
@@ -183,100 +437,3 @@ index 6bfcdd7..3af8835 100644
      if (updateFlags & thread_control_update_space) {
          target->tcbFaultHandler = faultep;
      }
-diff --git a/src/api/syscall.c b/src/api/syscall.c
-index ec8880760..03748e2a7 100644
---- a/src/api/syscall.c
-+++ b/src/api/syscall.c
-@@ -108,12 +108,16 @@ exception_t handleUnknownSyscall(word_t w)
-         return EXCEPTION_NONE;
-     }
- #endif
--#ifdef CONFIG_DEBUG_BUILD
-+#if defined(CONFIG_DEBUG_BUILD) || defined(CONFIG_BLACKPARROT_TEST_FINISH)
--    if (w == SysDebugHalt) {
-+    if (w == (word_t)-11) { /* SysDebugHalt's stable ABI number. */
-+#ifdef CONFIG_DEBUG_BUILD
-         tcb_t *UNUSED tptr = NODE_STATE(ksCurThread);
-         printf("Debug halt syscall from user thread %p \"%s\"\n", tptr, TCB_PTR_DEBUG_PTR(tptr)->tcbName);
-+#endif
-         halt();
-     }
-+#endif
-+#ifdef CONFIG_DEBUG_BUILD
-     if (w == SysDebugSnapshot) {
-         tcb_t *UNUSED tptr = NODE_STATE(ksCurThread);
-         printf("Debug snapshot syscall from user thread %p \"%s\"\n",
-diff --git a/include/arch/riscv/arch/kernel/traps.h b/include/arch/riscv/arch/kernel/traps.h
-index 493cca4..6468f13 100644
---- a/include/arch/riscv/arch/kernel/traps.h
-+++ b/include/arch/riscv/arch/kernel/traps.h
-@@ -9,6 +9,9 @@
-
- #include <config.h>
- #include <util.h>
-+#ifdef CONFIG_PLAT_BLACKPARROT
-+#include <plat/machine/rpc.h>
-+#endif
-
- static inline void arch_c_entry_hook(void)
- {
-@@ -17,7 +20,10 @@ static inline void arch_c_entry_hook(void)
-
- static inline void arch_c_exit_hook(void)
- {
--    /* Nothing architecture specific to be done. */
-+#ifdef CONFIG_PLAT_BLACKPARROT
-+    /* Slow, fastpath, interrupt, and idle returns all pass this boundary. */
-+    bp_rpc_kernel_exit();
-+#endif
- }
-
- /* ASM trap entry. */
-diff --git a/src/object/cnode.c b/src/object/cnode.c
-index 8b8540b..bc5ec61 100644
---- a/src/object/cnode.c
-+++ b/src/object/cnode.c
-@@ -21,6 +21,9 @@
- #include <model/preemption.h>
- #include <model/statedata.h>
- #include <util.h>
-+#ifdef CONFIG_PLAT_BLACKPARROT
-+#include <plat/machine/rpc.h>
-+#endif
-
- struct finaliseSlot_ret {
-     exception_t status;
-@@ -447,6 +450,10 @@ void cteMove(cap_t newCap, cte_t *srcSlot, cte_t *destSlot)
-     mdb_node_t mdb;
-     word_t prev_ptr, next_ptr;
-
-+#ifdef CONFIG_PLAT_BLACKPARROT
-+    bp_rpc_cap_change(srcSlot->cap);
-+#endif
-+
-     /* Haskell error: "cteMove to non-empty destination" */
-     assert(cap_get_capType(destSlot->cap) == cap_null_cap);
-     /* Haskell error: "cteMove: mdb entry must be empty" */
-@@ -491,6 +498,11 @@ void cteSwap(cap_t cap1, cte_t *slot1, cap_t cap2, cte_t *slot2)
-     mdb_node_t mdb1, mdb2;
-     word_t next_ptr, prev_ptr;
-
-+#ifdef CONFIG_PLAT_BLACKPARROT
-+    bp_rpc_cap_change(slot1->cap);
-+    bp_rpc_cap_change(slot2->cap);
-+#endif
-+
-     slot1->cap = cap2;
-     slot2->cap = cap1;
-
-@@ -530,6 +542,10 @@ exception_t cteRevoke(cte_t *slot)
-     cte_t *nextPtr;
-     exception_t status;
-
-+#ifdef CONFIG_PLAT_BLACKPARROT
-+    bp_rpc_cap_change(slot->cap);
-+#endif
-+
-     /* there is no need to check for a NullCap as NullCaps are
-        always accompanied by null mdb pointers */
-     for (nextPtr = CTE_PTR(mdb_node_get_mdbNext(slot->cteMDBNode));

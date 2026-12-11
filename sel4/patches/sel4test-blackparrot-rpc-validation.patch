@@ -1,20 +1,19 @@
 diff --git a/apps/sel4test-driver/CMakeLists.txt b/apps/sel4test-driver/CMakeLists.txt
-index bb4a6a1..8b18a25 100644
+index bb4a6a1..557dc40 100644
 --- a/apps/sel4test-driver/CMakeLists.txt
 +++ b/apps/sel4test-driver/CMakeLists.txt
-@@ -49,6 +49,10 @@ endif()
--
-+
+@@ -49,6 +49,12 @@ endif()
+ 
  config_option(Sel4testHaveTimer HAVE_TIMER "Enable tests that require a timer driver" DEFAULT ON)
--
-+
+ 
 +config_option(Sel4testRpcOnly RPC_ONLY "Build only the bounded protected-RPC validation" DEFAULT OFF)
 +config_option(Sel4testRpcSmoke RPC_SMOKE "Use reduced protected-RPC correctness counts" DEFAULT OFF)
 +config_option(Sel4testRpcFaultInjection RPC_FAULT_INJECTION "Inject a protected-RPC server fault" DEFAULT OFF)
++config_option(Sel4testRpcSkipThreadResume RPC_SKIP_THREAD_RESUME "Skip the thread-resume case (bitstreams without that RTL)" DEFAULT OFF)
++config_option(Sel4testRpcLargePool RPC_LARGE_POOL "Give the focused test a 4 MiB pool (helper-process studies)" DEFAULT OFF)
 +
  config_option(Sel4testSimulation SIMULATION "Disable tests not suitable for simulation" DEFAULT OFF)
--
-+
+ 
  config_option(
 diff --git a/apps/sel4test-driver/include/test_init_data.h b/apps/sel4test-driver/include/test_init_data.h
 index 7bf2911..22b7c19 100644
@@ -23,8 +22,7 @@ index 7bf2911..22b7c19 100644
 @@ -11,7 +11,14 @@
  #include <sel4test/test.h>
  #include <sel4utils/elf.h>
--
-+
+ 
 +/* The focused RPC image needs only a small, fixed set of capabilities. Avoid
 + * constructing and scrubbing sel4test's generic 4 MiB, 17-bit CNode in the
 + * cycle-accurate model; 1,024 slots leave ample headroom for the test process. */
@@ -37,14 +35,13 @@ index 7bf2911..22b7c19 100644
   * sel4test-driver creates a shmem page to be shared between the driver and the
   * test child processes, and uses this struct to pass the data in the shmem
 diff --git a/apps/sel4test-driver/src/main.c b/apps/sel4test-driver/src/main.c
-index b540758..d5ed473 100644
+index b540758..beb11cf 100644
 --- a/apps/sel4test-driver/src/main.c
 +++ b/apps/sel4test-driver/src/main.c
 @@ -132,8 +132,13 @@ static unsigned int allocate_untypeds(vka_object_t *untypeds, size_t bytes, unsi
      unsigned int num_untypeds = 0;
      size_t allocated = 0;
--
-+
+ 
 +    /* The reduced RPC test needs a bounded pool, not sel4test's exhaustive
 +     * allocator inventory. Starting at 8 MiB avoids dozens of deliberately
 +     * failing searches in the cycle-accurate BlackParrot model. */
@@ -56,15 +53,14 @@ index b540758..d5ed473 100644
          /* keep allocating until we run out, or if allocating would
           * cause us to allocate too much memory*/
          while (num_untypeds < max_untypeds &&
-@@ -151,10 +156,21 @@ static unsigned int populate_untypeds(vka_object_t *untypeds)
+@@ -151,10 +156,22 @@ static unsigned int populate_untypeds(vka_object_t *untypeds)
  {
      /* First reserve some memory for the driver */
      vka_object_t reserve[DRIVER_NUM_UNTYPEDS];
 -    unsigned int reserve_num = allocate_untypeds(reserve, DRIVER_UNTYPED_MEMORY, DRIVER_NUM_UNTYPEDS);
 +    size_t driver_bytes = config_set(CONFIG_RPC_ONLY) ? BIT(19) : DRIVER_UNTYPED_MEMORY;
 +    unsigned int reserve_num = allocate_untypeds(reserve, driver_bytes, DRIVER_NUM_UNTYPEDS);
--
-+
+ 
      /* Now allocate everything else for the tests */
 -    unsigned int num_untypeds = allocate_untypeds(untypeds, UINT_MAX, ARRAY_SIZE(untyped_size_bits_list));
 +    unsigned int num_untypeds;
@@ -74,14 +70,15 @@ index b540758..d5ed473 100644
 +         * second address space, including a 32 KiB CNode and bootstrap/page
 +         * table frames. The dedicated server path fails with 256 KiB and
 +         * passes with one 512 KiB untyped. The cap is not scrubbed. */
-+        num_untypeds = allocate_untypeds(untypeds, BIT(19), 1);
++        num_untypeds = allocate_untypeds(
++            untypeds, config_set(CONFIG_RPC_LARGE_POOL) ? BIT(22) : BIT(19), 1);
 +    } else {
 +        num_untypeds = allocate_untypeds(untypeds, UINT_MAX, ARRAY_SIZE(untyped_size_bits_list));
 +    }
      /* Fill out the size_bits list */
      for (unsigned int i = 0; i < num_untypeds; i++) {
          untyped_size_bits_list[i] = untypeds[i].size_bits;
-@@ -272,6 +288,14 @@ void sel4test_stop_tests(test_result_t result, int tests_done, int tests_failed,
+@@ -272,6 +289,14 @@ void sel4test_stop_tests(test_result_t result, int tests_done, int tests_failed,
          printf("*** ALL tests not run ***\n");
      } else {
          printf("All is well in the universe\n");
@@ -96,7 +93,7 @@ index b540758..d5ed473 100644
      }
      printf("\n\n");
  }
-@@ -446,6 +470,13 @@ void *main_continued(void *arg UNUSED)
+@@ -446,6 +471,13 @@ void *main_continued(void *arg UNUSED)
      /* allocate lots of untyped memory for tests to use */
      env.num_untypeds = populate_untypeds(untypeds);
      env.untypeds = untypeds;
@@ -107,32 +104,28 @@ index b540758..d5ed473 100644
 +        }
 +        printf("\n");
 +    }
--
-+
+ 
      /* create a frame that will act as the init data, we can then map that
       * in to target processes */
-@@ -646,7 +677,9 @@ int main(void)
+@@ -646,7 +678,9 @@ int main(void)
      /* Restore the IRQ interface's register function */
      env.ops.irq_ops.irq_register_fn = irq_register_fn_copy;
--
-+
+ 
 -    simple_print(&env.simple);
 +    if (!config_set(CONFIG_RPC_ONLY)) {
 +        simple_print(&env.simple);
 +    }
--
-+
+ 
      /* switch to a bigger, safer stack with a guard page
       * before starting the tests */
 diff --git a/apps/sel4test-tests/CMakeLists.txt b/apps/sel4test-tests/CMakeLists.txt
-index cb3b677..31dc939 100644
+index cb3b677..eb18e8b 100644
 --- a/apps/sel4test-tests/CMakeLists.txt
 +++ b/apps/sel4test-tests/CMakeLists.txt
-@@ -14,20 +14,86 @@ if(KernelArchRiscV)
+@@ -14,20 +14,96 @@ if(KernelArchRiscV)
      set(arch arm)
  endif()
--
-+
+ 
 -file(
 -    GLOB
 +if(Sel4testRpcOnly)
@@ -150,6 +143,7 @@ index cb3b677..31dc939 100644
 +        src/main.c
 +        src/helpers.c
 +        src/tests/sel4_rpc_adapter_test.c
++        src/tests/sel4_ipc_validate.c
 +        src/tests/sel4_rpc_search_service.c
 +        src/tests/protected_rpc.c
 +        src/tests/protected_rpc_sel4.c
@@ -160,6 +154,9 @@ index cb3b677..31dc939 100644
 +            APPEND deps
 +            src/tests/protected_rpc_hardware_blackparrot.c
 +            src/tests/protected_rpc_blackparrot_sel4.c
++        )
++        set_source_files_properties(src/tests/protected_rpc_hardware_blackparrot.c
++            PROPERTIES COMPILE_DEFINITIONS PROTECTED_RPC_CLIENT_TLS=1
 +        )
 +    else()
 +        list(APPEND deps src/tests/protected_rpc_hardware_stub.c)
@@ -177,6 +174,9 @@ index cb3b677..31dc939 100644
 +        target_sources(
 +            sel4-rpc-server PRIVATE
 +            src/tests/protected_rpc_blackparrot_server.c
++            src/tests/protected_rpc.c
++            src/tests/protected_rpc_hardware_blackparrot.c
++            src/tests/protected_rpc_blackparrot_sel4.c
 +        )
 +    endif()
 +    target_include_directories(sel4-rpc-server PRIVATE include)
@@ -212,8 +212,7 @@ index cb3b677..31dc939 100644
 +            src/arch/${KernelArch}/tests/*.S
 +    )
 +endif()
--
-+
+ 
  add_executable(sel4test-tests EXCLUDE_FROM_ALL ${deps})
 +if(Sel4testRpcOnly)
 +    target_compile_definitions(sel4test-tests PRIVATE SEL4TEST_RPC_ONLY=1)
@@ -222,6 +221,9 @@ index cb3b677..31dc939 100644
 +    endif()
 +    if(Sel4testRpcFaultInjection)
 +        target_compile_definitions(sel4test-tests PRIVATE SEL4_RPC_FAULT_INJECTION=1)
++    endif()
++    if(Sel4testRpcSkipThreadResume)
++        target_compile_definitions(sel4test-tests PRIVATE SEL4_RPC_SKIP_THREAD_RESUME=1)
 +    endif()
 +    target_compile_options(sel4test-tests PRIVATE -fno-builtin-memchr)
 +endif()
@@ -254,8 +256,7 @@ index a6e3cb2..8bae149 100644
 @@ -30,9 +30,15 @@
  #include "test.h"
  #include "init.h"
--
-+
+ 
 -/* dummy global for libsel4muslcsys */
 +/* The focused RPC image embeds its tiny server ELF. Other configurations keep
 + * the dummy globals expected by libsel4muslcsys. */
@@ -266,8 +267,7 @@ index a6e3cb2..8bae149 100644
  char _cpio_archive[1];
  char _cpio_archive_end[1];
 +#endif
--
-+
+ 
  /* endpoint to call back to the test driver on */
  static seL4_CPtr endpoint;
 diff --git a/settings.cmake b/settings.cmake
@@ -275,11 +275,9 @@ index 522a147..8145e0b 100644
 --- a/settings.cmake
 +++ b/settings.cmake
 @@ -87,6 +87,10 @@ if(NOT Sel4testAllowSettingsOverride)
--
-+
+ 
    ApplyCommonReleaseVerificationSettings(${RELEASE} ${VERIFICATION})
--
-+
+ 
 +  if(Sel4testRpcPrinting)
 +    set(KernelPrinting ON CACHE BOOL "" FORCE)
 +  endif()

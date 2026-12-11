@@ -71,6 +71,11 @@ GETTER(cap_page_table_cap_get_capPTBasePtr, cap_t, ptr)
 GETTER(cap_thread_cap_get_capTCBPtr, cap_t, ptr)
 GETTER(cap_endpoint_cap_get_capEPPtr, cap_t, ptr)
 GETTER(cap_endpoint_cap_get_capEPBadge, cap_t, badge)
+/* For endpoint caps only, the mock's mapped word stores IPC rights. */
+enum { TEST_EP_SEND = 1, TEST_EP_GRANT_REPLY = 2, TEST_EP_GRANT = 4 };
+static inline bool_t cap_endpoint_cap_get_capCanSend(cap_t cap) { return cap.mapped & TEST_EP_SEND; }
+static inline bool_t cap_endpoint_cap_get_capCanGrant(cap_t cap) { return cap.mapped & TEST_EP_GRANT; }
+static inline bool_t cap_endpoint_cap_get_capCanGrantReply(cap_t cap) { return cap.mapped & TEST_EP_GRANT_REPLY; }
 GETTER(thread_state_get_tsType, thread_state_t, type)
 GETTER(thread_state_get_blockingObject, thread_state_t, blocking)
 #undef GETTER

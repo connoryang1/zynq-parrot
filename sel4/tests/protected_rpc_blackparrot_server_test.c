@@ -54,6 +54,18 @@ static protected_rpc_status_t test_handler(
     return PROTECTED_RPC_OK;
 }
 
+static protected_rpc_status_t checked_service(
+    void *cookie, uint64_t badge, protected_rpc_message_t *message)
+{
+    assert(badge == 7 && message->length == 1 && message->words[1] == 0);
+    if (message->words[0] == 99) {
+        message->length = PROTECTED_RPC_MAX_WORDS + 1;
+    } else {
+        message->words[0] += *(unsigned *)cookie;
+    }
+    return PROTECTED_RPC_OK;
+}
+
 int main(void)
 {
     const protected_rpc_server_config_t config = {
@@ -74,7 +86,33 @@ int main(void)
     assert(runtime.server_tp == (uint64_t)(uintptr_t)&config);
     assert(runtime.binding_flags == PROTECTED_RPC_BLACKPARROT_BIND_THREAD_RESUME);
 
+    protected_rpc_blackparrot_library_entry_t library;
+    assert(protected_rpc_blackparrot_server_prepare_library(&config, &library, &runtime)
+           == PROTECTED_RPC_OK);
+    assert(runtime.server_tp == (uintptr_t)&library && runtime.binding_flags == 0);
+    assert(library.config == &config && library.thread_pointer == UINT64_C(0x5450));
+    assert(protected_rpc_blackparrot_server_prepare_library(&config, NULL, &runtime)
+           == PROTECTED_RPC_INVALID_ARGUMENT && !runtime.server_entry);
+
     uint64_t words[PROTECTED_RPC_MAX_WORDS];
+    unsigned increment = 3;
+    protected_rpc_word_service_t service = {checked_service, &increment};
+    protected_rpc_blackparrot_lean_server_t entry;
+    assert(protected_rpc_blackparrot_server_prepare_words(&service, &entry, &runtime)
+           == PROTECTED_RPC_OK);
+    assert(runtime.server_tp == (uint64_t)(uintptr_t)&entry);
+    words[0] = 41;
+    words[1] = words[2] = words[3] = UINT64_MAX;
+    assert(entry.handler(entry.cookie, 7, 1, words) == bp_rpc_reply_meta(1, PROTECTED_RPC_OK));
+    assert(words[0] == 44 && !words[1] && !words[2] && !words[3]);
+    words[0] = 99;
+    assert(entry.handler(entry.cookie, 7, 1, words) ==
+           bp_rpc_reply_meta(0, PROTECTED_RPC_BACKEND_ERROR));
+    assert(!words[0] && !words[1] && !words[2] && !words[3]);
+    assert(entry.handler(entry.cookie, 7, UINT64_MAX, words) ==
+           bp_rpc_reply_meta(0, PROTECTED_RPC_INVALID_ARGUMENT));
+    assert(protected_rpc_blackparrot_server_prepare_words(NULL, &entry, &runtime)
+           == PROTECTED_RPC_INVALID_ARGUMENT && !runtime.server_entry);
     uint64_t reply_meta;
     for (uint8_t length = 0; length <= PROTECTED_RPC_MAX_WORDS; length++) {
         for (size_t word = 0; word < PROTECTED_RPC_MAX_WORDS; word++) {

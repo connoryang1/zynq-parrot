@@ -33,9 +33,11 @@
 #define BP_RPC_FAILURE_META_CLASS_MASK UINT64_C(0xff)
 #define BP_RPC_SEL4_BIND_LABEL UINT64_C(0x42505201)
 #define BP_RPC_SEL4_UNBIND_LABEL UINT64_C(0x42505202)
+#define BP_RPC_SEL4_JOIN_LABEL UINT64_C(0x42505203)
 #define BP_RPC_SEL4_BIND_ARGUMENTS 5u
 #define BP_RPC_SEL4_BIND_REGION_ARGUMENTS 10u
 #define BP_RPC_SEL4_COUNTS_THREAD_RESUME (UINT64_C(1) << 16)
+#define BP_RPC_SEL4_COUNTS_ALLOW_JOIN (UINT64_C(1) << 17)
 #define BP_RPC_REGION_ACCESS_READ (1u << 0)
 #define BP_RPC_REGION_ACCESS_WRITE (1u << 1)
 
@@ -60,6 +62,8 @@ typedef enum {
     BP_RPC_SBI_REVOKE = 1,
     BP_RPC_SBI_QUERY = 2,
     BP_RPC_SBI_READ_FAULT = 3,
+    /* a0 slot, a1 live token, a2 new token, a3 caller SATP, a4 badge. */
+    BP_RPC_SBI_RETARGET = 4,
 } bp_rpc_sbi_operation_t;
 
 static inline uint64_t bp_rpc_sbi_extension_id(uint64_t mvendorid)
@@ -83,6 +87,8 @@ typedef enum {
     BP_RPC_CONTROL_READ_STATUS = 3,
     BP_RPC_CONTROL_PREPARE = 4,
     BP_RPC_CONTROL_READ_FAULT = 5,
+    /* Replace token, caller SATP and badge of a live idle descriptor. */
+    BP_RPC_CONTROL_RETARGET = 6,
 } bp_rpc_control_command_t;
 
 typedef enum {
@@ -159,6 +165,18 @@ static inline uint64_t bp_rpc_config_word(
            | ((uint64_t)reply_words << BP_RPC_CONFIG_REPLY_WORDS_SHIFT)
            | ((uint64_t)caller_context << BP_RPC_CONFIG_CALLER_CONTEXT_SHIFT)
            | ((uint64_t)server_context << BP_RPC_CONFIG_SERVER_CONTEXT_SHIFT);
+}
+
+/* Optional hardware call budget for fault-completion descriptors:
+ * config[63:50] in units of 256 cycles (0 = unbounded). On expiry the server
+ * is unwound like a synchronous fault with reserved cause 10. */
+#define BP_RPC_CONFIG_BUDGET_SHIFT 50u
+#define BP_RPC_CONFIG_BUDGET_MAX UINT64_C(0x3fff)
+#define BP_RPC_FAULT_CAUSE_BUDGET UINT64_C(10)
+
+static inline uint64_t bp_rpc_config_budget(uint64_t units)
+{
+    return (units & BP_RPC_CONFIG_BUDGET_MAX) << BP_RPC_CONFIG_BUDGET_SHIFT;
 }
 
 static inline uint64_t bp_rpc_config_word_v2(
@@ -242,7 +260,7 @@ static inline int bp_rpc_descriptor_fields_valid(
         || descriptor->slot != 0
         || descriptor->request_words > BP_RPC_MAX_WORDS
         || descriptor->reply_words > BP_RPC_MAX_WORDS
-        || descriptor->reserved0 != 0 || descriptor->token == 0
+        || descriptor->token == 0
         || descriptor->caller_context != 0
         || descriptor->server_context != 1
         || descriptor->caller_satp == descriptor->server_satp
@@ -272,6 +290,7 @@ static inline int bp_rpc_descriptor_v1_valid(
     return descriptor != (void *)0
            && descriptor->version == BP_RPC_ABI_VERSION_V1
            && descriptor->flags == 0
+           && descriptor->reserved0 == 0
            && bp_rpc_descriptor_fields_valid(descriptor);
 }
 
@@ -281,6 +300,8 @@ static inline int bp_rpc_descriptor_v2_valid(
     return descriptor != (void *)0
            && descriptor->version == BP_RPC_ABI_VERSION_V2
            && descriptor->flags == BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION
+           /* reserved0 = call budget in 256-cycle units (0 = unbounded). */
+           && descriptor->reserved0 <= BP_RPC_CONFIG_BUDGET_MAX
            && bp_rpc_descriptor_fields_valid(descriptor);
 }
 
@@ -291,6 +312,7 @@ static inline int bp_rpc_descriptor_v3_valid(
            && descriptor->version == BP_RPC_ABI_VERSION_V3
            && descriptor->flags == (BP_RPC_DESCRIPTOR_FLAG_FAULT_COMPLETION
                                       | BP_RPC_DESCRIPTOR_FLAG_THREAD_RESUME)
+           && descriptor->reserved0 <= BP_RPC_CONFIG_BUDGET_MAX
            && bp_rpc_descriptor_fields_valid(descriptor);
 }
 
