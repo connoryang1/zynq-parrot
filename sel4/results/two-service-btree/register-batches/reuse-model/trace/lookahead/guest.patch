@@ -1,0 +1,27 @@
+--- a/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_adapter_test.c
++++ b/projects/sel4test/apps/sel4test-tests/src/tests/sel4_rpc_adapter_test.c
+@@ -2306,7 +2306,7 @@
+         for (unsigned j = 0; j < 2; j++)
+             if (!shard_lookup(&shards[j], 0, keys+i, values+i, 1)) return -1;
+     }
+-    enum { IPC, BIND_ALWAYS, BIND_ON_EIGHT };
++    enum { IPC, BIND_ON_EIGHT, SCAN_QUEUE };
+     for (unsigned pass = 0; pass < 2; pass++) {
+         for (unsigned pos = 0; pos < 3; pos++) {
+             unsigned window = pass ? 2 - pos : pos;
+@@ -2328,7 +2328,14 @@
+                     }
+                     streak++;
+                     lookup_shard_t *worker = &shards[id];
+-                    if (!bound && (mode == BIND_ALWAYS || (mode == BIND_ON_EIGHT && streak == 8))) {
++                    int bind_now = mode == BIND_ON_EIGHT && streak == 8;
++                    if (mode == SCAN_QUEUE && streak == 1) {
++                        unsigned length = 1;
++                        while (length < 8 && i + length < 256 &&
++                               trace_requests[window][i + length] / 64 == id) length++;
++                        bind_now = length == 8;
++                    }
++                    if (bind_now) {
+                         if (protected_rpc_blackparrot_bind(worker->rpc, &worker->binding) != PROTECTED_RPC_OK)
+                             return -1;
+                         bindings++;

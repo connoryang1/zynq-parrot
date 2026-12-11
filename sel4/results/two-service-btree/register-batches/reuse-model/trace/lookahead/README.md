@@ -1,0 +1,3 @@
+# Scanning ready requests in the cache replay
+
+Use the original first, middle and last cluster 52 windows and primary two-worker hash assignment. Compare ordinary IPC, binding on the eighth consecutive call, and scanning up to seven further queued destinations at the start of each visit. A scan that finds eight matching calls binds immediately. Include scanning, binding, release and every verified lookup in the timed interval. All requests in the window are resident before timing. Sum the three windows within each boot and pass before comparing cycle counts. No window is selected for its measured performance.
