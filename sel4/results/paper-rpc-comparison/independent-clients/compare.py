@@ -78,3 +78,17 @@ for old,new,label in (((1,1),(2,1),'protected vs IPC, one per call'),
     savings = [100*(1-m[new]['body']/m[old]['body']) for m in records]
     print(f'{label}: median lifetime saving {median(savings):.2f}% '
           f'(range {min(savings):.2f}% to {max(savings):.2f}%)', file=sys.stderr)
+
+# Pair all differences within a boot to preserve the rotation control.
+def batch_saving(boot, route):
+    scalar, batched = boot[route, 1], boot[route, 16]
+    return (scalar['run'] - batched['run']) / (scalar['calls'] - batched['calls'])
+
+
+for mode, label in enumerate(('direct', 'ipc', 'protected')):
+    gross = [batch_saving(boot, mode) for boot in records]
+    above_direct = [saving - batch_saving(boot, 0) for saving, boot in zip(gross, records)]
+    print(f'{label}: processing cycles saved per avoided call '
+          f'{median(gross):.0f} ({min(gross):.0f}–{max(gross):.0f}), '
+          f'above direct {median(above_direct):.0f} '
+          f'({min(above_direct):.0f}–{max(above_direct):.0f})', file=sys.stderr)
