@@ -18,7 +18,13 @@ checkout() {
     git -C "$dest" checkout -q --detach "$revision"
 }
 
-checkout "$work/sel4" b7bee14e9d57704952c3b2fc8fc3f8127183202f <<'PATHS'
+checkout "$work/sel4" 716701a4321815a7bfe5983811bf92baa690ee52 <<'PATHS'
+/sel4/results/asidtag-r3-area/*-vivado.txt
+/sel4/results/asidtag-r3-area/compare.py
+/sel4/results/asidtag-r3-area/comparison.txt
+/sel4/results/asidtag-r3-area/clock/frq?.log
+/sel4/results/asidtag-r3-area/clock/compare.py
+/sel4/results/asidtag-r3-area/clock/paired.csv
 /sel4/results/matched-monitor/*.log
 /sel4/results/matched-monitor/cycles.csv
 /sel4/results/matched-monitor/summarize.py
@@ -61,6 +67,10 @@ index="$work/sel4/sel4/results/kvapp-request-size/four-key-copied/register-ipc/s
 decoder="$work/library/software/results/alignment/runtime-premium/lz4-layout"
 parser="$work/library/software/results/event-report/distinct-days/framing"
 
+area="$work/sel4/sel4/results/asidtag-r3-area"
+python3 "$area/compare.py" | cmp - "$area/comparison.txt"
+python3 "$area/clock/compare.py" | cmp - "$area/clock/paired.csv"
+echo 'Verified resource counts, timing closure and clock calibration (2 builds, 6 boots).'
 python3 "$monitor/summarize.py" "$monitor"/mon?.log "$monitor"/banked?.log | cmp - "$monitor/cycles.csv"
 echo 'Verified software monitor and hardware call timings (6 boots).'
 python3 "$work/library/testing/library_payload_costs/summarize_fpga.py" "$decoder"/layout?.log.gz | cmp - "$decoder/cycles.csv"

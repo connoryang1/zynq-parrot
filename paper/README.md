@@ -19,4 +19,6 @@ Run `bash paper/verify-results.sh` from a repository checkout. The [verification
 | Cache-trace placement | Keeping the busier of two workers bound increased total cycles by 2.7% across three replay windows | 3 |
 | Placement using recent traffic | Binding the previously busy worker cost 10.2% more cycles over the first three selected windows | 3 |
 
+The script also reproduces the resource differences from the two placed Vivado summaries, verifies routed setup and hold margins, and checks the physical clock calibration from six guest boots. [FPGA area and timing](../sel4/results/asidtag-r3-area/README.md)
+
 The script checks the guest and board-runner verdicts, runs each experiment's original analysis and compares the resulting tables with the published files byte for byte. The experiment links in the manuscript provide the build settings and board procedure for hardware reruns.
