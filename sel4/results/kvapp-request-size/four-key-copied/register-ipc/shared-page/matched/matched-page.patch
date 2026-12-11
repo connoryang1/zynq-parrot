@@ -1,0 +1,205 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -542,21 +542,23 @@
+     return 1;
+ }
+ 
+-static int kvapp_copied_batch(void *ctx, unsigned count, const uint64_t *keys,
+-                               uint64_t *values)
++typedef struct {
++    protected_rpc_endpoint_t endpoint;
++    volatile seL4_Word *mailbox;
++} kvapp_page_t;
++
++static int kvapp_page_batch(void *ctx, unsigned count, const uint64_t *keys, uint64_t *values)
+ {
+-    const protected_rpc_endpoint_t *endpoint = ctx;
++    const kvapp_page_t *client = ctx;
++    if (!count || count > SEL4_RPC_KVAPP_MAX_KEYS) return 0;
++    for (unsigned i = 0; i < count; i++) client->mailbox[i] = keys[i];
++    protected_rpc_message_t request = {.length = 1, .words = {count}};
++    protected_rpc_call_result_t response;
+     const protected_rpc_call_options_t options = {.route = PROTECTED_RPC_ROUTE_HARDWARE};
+-    for (unsigned start = 0; start < count; start += PROTECTED_RPC_MAX_WORDS) {
+-        unsigned n = count - start;
+-        if (n > PROTECTED_RPC_MAX_WORDS) n = PROTECTED_RPC_MAX_WORDS;
+-        protected_rpc_message_t request = {.length = n};
+-        for (unsigned i = 0; i < n; i++) request.words[i] = keys[start + i];
+-        protected_rpc_call_result_t response;
+-        if (protected_rpc_call(*endpoint, &request, &options, &response) != PROTECTED_RPC_OK ||
+-            response.path != PROTECTED_RPC_PATH_HARDWARE || response.reply.length != n) return 0;
+-        for (unsigned i = 0; i < n; i++) values[start + i] = response.reply.words[i];
+-    }
++    if (protected_rpc_call(client->endpoint, &request, &options, &response) != PROTECTED_RPC_OK ||
++        response.path != PROTECTED_RPC_PATH_HARDWARE || response.reply.length != 1 ||
++        response.reply.words[0] != count) return 0;
++    for (unsigned i = 0; i < count; i++) values[i] = client->mailbox[i];
+     return 1;
+ }
+ 
+@@ -628,35 +630,31 @@
+ typedef struct {
+     protected_rpc_endpoint_t endpoint;
+     volatile seL4_Word *mailbox;
+-    unsigned max_keys;
++    unsigned direct_limit;
+ } kvapp_batch_ctx_t;
+ 
+ static int kvapp_batch_ipc(void *ctx, unsigned count, const uint64_t *keys, uint64_t *values)
+ {
+     const kvapp_batch_ctx_t *batch = ctx;
+-    for (unsigned start = 0; start < count; start += batch->max_keys) {
+-        unsigned n = count - start;
+-        if (n > batch->max_keys) n = batch->max_keys;
+-        if (n <= 4) {
+-            seL4_Word w0 = keys[start], w1 = n > 1 ? keys[start + 1] : 0;
+-            seL4_Word w2 = n > 2 ? keys[start + 2] : 0, w3 = n > 3 ? keys[start + 3] : 0;
+-            seL4_MessageInfo_t reply = seL4_CallWithMRs(batch->endpoint.opaque,
+-                seL4_MessageInfo_new(0, 0, 0, n), &w0, &w1, &w2, &w3);
+-            if (seL4_MessageInfo_get_label(reply) || seL4_MessageInfo_get_length(reply) != n) return 0;
+-            values[start] = w0;
+-            if (n > 1) values[start + 1] = w1;
+-            if (n > 2) values[start + 2] = w2;
+-            if (n > 3) values[start + 3] = w3;
+-            continue;
+-        }
+-        for (unsigned i = 0; i < n; i++) batch->mailbox[i] = keys[start + i];
+-        seL4_Word length = n;
++    if (count <= batch->direct_limit) {
++        seL4_Word w0 = keys[0], w1 = count > 1 ? keys[1] : 0;
++        seL4_Word w2 = count > 2 ? keys[2] : 0, w3 = count > 3 ? keys[3] : 0;
+         seL4_MessageInfo_t reply = seL4_CallWithMRs(batch->endpoint.opaque,
+-            seL4_MessageInfo_new(1, 0, 0, 1), &length, NULL, NULL, NULL);
+-        if (seL4_MessageInfo_get_label(reply) || seL4_MessageInfo_get_length(reply) != 1 ||
+-            length != n) return 0;
+-        for (unsigned i = 0; i < n; i++) values[start + i] = batch->mailbox[i];
+-    }
++            seL4_MessageInfo_new(0, 0, 0, count), &w0, &w1, &w2, &w3);
++        if (seL4_MessageInfo_get_label(reply) || seL4_MessageInfo_get_length(reply) != count) return 0;
++        values[0] = w0;
++        if (count > 1) values[1] = w1;
++        if (count > 2) values[2] = w2;
++        if (count > 3) values[3] = w3;
++        return 1;
++    }
++    for (unsigned i = 0; i < count; i++) batch->mailbox[i] = keys[i];
++    seL4_Word length = count;
++    seL4_MessageInfo_t reply = seL4_CallWithMRs(batch->endpoint.opaque,
++        seL4_MessageInfo_new(1, 0, 0, 1), &length, NULL, NULL, NULL);
++    if (seL4_MessageInfo_get_label(reply) || seL4_MessageInfo_get_length(reply) != 1 ||
++        length != count) return 0;
++    for (unsigned i = 0; i < count; i++) values[i] = batch->mailbox[i];
+     return 1;
+ }
+ 
+@@ -1159,9 +1157,9 @@
+     seL4_Yield();
+ 
+     kvapp_batch_ctx_t batch = {.endpoint = rpc_endpoint, .mailbox = mailbox_base};
+-    static const char *const batch_names[] = {"mailbox-ipc-a", "chunk4-ipc-a", "chunk4-ipc-b", "mailbox-ipc-b"};
++    static const char *const batch_names[] = {"page-ipc-a", "hybrid-ipc-a", "hybrid-ipc-b", "page-ipc-b"};
+     for (unsigned pass = 0; pass < SEL4_RPC_KVAPP_BATCH_PASSES; pass++) {
+-        batch.max_keys = sel4_rpc_kvapp_batch_limit(pass);
++        batch.direct_limit = (pass == 1 || pass == 2) ? 4 : 0;
+         test_assert(kvapp_measure(batch_names[pass], NULL, kvapp_batch_ipc, &batch));
+         if (pass == 1) {
+             seL4_Yield();
+@@ -1170,9 +1168,9 @@
+             batch_binding.server_tp = batch_state;
+             test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &batch_binding),
+                     PROTECTED_RPC_OK);
+-            protected_rpc_endpoint_t client = rpc_endpoint;
+-            test_assert(kvapp_measure("ordered-copied-a", NULL, kvapp_copied_batch, &client));
+-            test_assert(kvapp_measure("ordered-copied-b", NULL, kvapp_copied_batch, &client));
++            kvapp_page_t client = {.endpoint = rpc_endpoint, .mailbox = mailbox_base};
++            test_assert(kvapp_measure("ordered-page-a", NULL, kvapp_page_batch, &client));
++            test_assert(kvapp_measure("ordered-page-b", NULL, kvapp_page_batch, &client));
+             test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         }
+     }
+@@ -1684,7 +1682,8 @@
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         lean_binding.server_tp = batch_state;
+         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &lean_binding), PROTECTED_RPC_OK);
+-        test_assert(kvapp_measure("copied-chunk4", NULL, kvapp_copied_batch, &rpc_endpoint));
++        kvapp_page_t page_client = {.endpoint = rpc_endpoint, .mailbox = mailbox_base};
++        test_assert(kvapp_measure("page-late", NULL, kvapp_page_batch, &page_client));
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &binding),
+                 PROTECTED_RPC_OK);
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -126,26 +126,31 @@
+     }
+     return PROTECTED_RPC_INVALID_ARGUMENT;
+ }
+-/* Dedicated multi-get endpoint: one key and one returned value per word. */
+-static protected_rpc_status_t batch_word_handler(
+-    void *cookie, uint64_t badge, protected_rpc_message_t *message)
++static volatile seL4_Word *kvapp_page;
++
++static protected_rpc_status_t lookup_page(seL4_Word count)
+ {
+-    const uint64_t *expected_badge = cookie;
+-    unsigned count = message->length;
+-    message->length = 0;
+-    if (badge != *expected_badge) return PROTECTED_RPC_DENIED;
+-    if (!count || count > PROTECTED_RPC_MAX_WORDS) return PROTECTED_RPC_INVALID_ARGUMENT;
++    if (!kvapp_page || !count || count > SEL4_RPC_KVAPP_MAX_KEYS)
++        return PROTECTED_RPC_INVALID_ARGUMENT;
+     for (unsigned i = 0; i < count; i++) {
+         protected_rpc_message_t result = {0};
+         protected_rpc_status_t status = sel4_rpc_kv_get(
+-            SEL4_RPC_OP_BTREE_GET, message->words[i], &result);
++            SEL4_RPC_OP_BTREE_GET, kvapp_page[i], &result);
+         if (status != PROTECTED_RPC_OK) return status;
+-        message->words[i] = result.words[1];
++        kvapp_page[i] = result.words[1];
+     }
+-    message->length = count;
+     return PROTECTED_RPC_OK;
+ }
+ 
++static protected_rpc_status_t batch_word_handler(
++    void *cookie, uint64_t badge, protected_rpc_message_t *message)
++{
++    const uint64_t *expected_badge = cookie;
++    if (badge != *expected_badge) return PROTECTED_RPC_DENIED;
++    if (message->length != 1) return PROTECTED_RPC_INVALID_ARGUMENT;
++    return lookup_page(message->words[0]);
++}
++
+ static protected_rpc_word_service_t batch_service = {
+     .handler = batch_word_handler, .cookie = server_expected_badge,
+ };
+@@ -310,14 +315,8 @@
+ #if defined(CONFIG_PLAT_BLACKPARROT) && !defined(SEL4_RPC_FAULT_INJECTION)
+     if (argc == 7) {
+         seL4_Word badge;
+-        unsigned messages = 0;
+-        for (unsigned pass = 0; pass < SEL4_RPC_KVAPP_BATCH_PASSES; pass++) {
+-            unsigned limit = sel4_rpc_kvapp_batch_limit(pass);
+-            for (unsigned r = 0; r < SEL4_RPC_KVAPP_REQUESTS; r++) {
+-                messages += (sel4_rpc_kvapp_key_count(r) + limit - 1) / limit;
+-            }
+-        }
+-        volatile seL4_Word *mailbox = (void *)(uintptr_t)strtoull(argv[6], NULL, 0);
++        const unsigned messages = SEL4_RPC_KVAPP_BATCH_PASSES * SEL4_RPC_KVAPP_REQUESTS;
++        kvapp_page = (void *)(uintptr_t)strtoull(argv[6], NULL, 0);
+         seL4_Word w0, w1, w2, w3;
+         seL4_MessageInfo_t request = seL4_RecvWithMRs(endpoint, &badge, &w0, &w1, &w2, &w3);
+         for (unsigned r = 0; r < messages; r++) {
+@@ -325,12 +324,7 @@
+             seL4_Word label = seL4_MessageInfo_get_label(request);
+             int ok = badge == SEL4_RPC_SEARCH_CALLER_BADGE;
+             if (label == 1) {
+-                ok = ok && count == 1 && w0 > 4 && w0 <= SEL4_RPC_KVAPP_MAX_KEYS;
+-                for (unsigned i = 0; ok && i < w0; i++) {
+-                    seL4_Word word = mailbox[i];
+-                    ok = lookup_ipc_word(&word);
+-                    mailbox[i] = word;
+-                }
++                ok = ok && count == 1 && lookup_page(w0) == PROTECTED_RPC_OK;
+             } else {
+                 ok = ok && label == 0 && count > 0 && count <= 4;
+                 if (ok) ok = lookup_ipc_word(&w0);
