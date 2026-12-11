@@ -13,7 +13,7 @@ int transport = prpc_invoke(&library, 1, NULL, buffers, 2, &result);
    On success, result.sizes[1] gives the published output prefix. */
 ```
 
-Backend construction/lifecycle remains explicit: native uses `prpc_process_open`/`close`; a BlackParrot embedding constructs the address spaces/binding and exchanges INIT/CLOSE envelopes. Small typed wrappers can preserve familiar application function signatures. `examples/text_client.c` is a complete executable, and `examples/libraries/` wraps unmodified jsmn, LZ4, BLAKE2s and zlib in 35/18/30/50 physical source lines respectively, including includes and registration. Their pinned versions, licenses and source hashes are in `vendor/`.
+Backend construction/lifecycle remains explicit: native uses `prpc_process_open`/`close`; a BlackParrot embedding constructs the address spaces/binding and exchanges INIT/CLOSE envelopes. Small typed wrappers can preserve familiar application function signatures. `examples/text_client.c` is a complete executable, and `examples/libraries/` wraps unmodified jsmn, LZ4, BLAKE2s and zlib in 35/20/30/50 physical source lines respectively, including includes and registration. Their pinned versions, licenses and source hashes are in `vendor/`.
 
 ```sh
 make -C software -f Makefile.runtime test check-libraries
@@ -22,6 +22,8 @@ make -C software -f Makefile.runtime check-rv64 RISCV_CC=/path/to/riscv64-unknow
 ```
 
 The client prints `HELLO LIBRARY`. Supply absolute worker/plugin paths. The native backend requires Linux `/proc/self/fd`, Unix `SOCK_SEQPACKET`, `posix_spawn` and `dlopen` (tested with GCC 9.4/glibc 2.31); target compilation uses GCC 15.2/newlib.
+
+The LZ4 example offers two compatible call forms. Existing callers use method 1 with input then output. Callers can use method 2 with output then input and read the output length from sizes[0]. The latter avoids moving the decoded block within the reply packet. It saved 3.41–4.89% of complete protected-call cycles for the two 3 KiB inputs. [FPGA comparison](results/alignment/runtime-premium/lz4-layout/README.md)
 
 ## Supported semantics
 

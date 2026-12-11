@@ -15,3 +15,5 @@ A native control ran the 21 complete operations with two buffer layouts. In 15 c
 The native harness counts bytes explicitly passed to memcpy, memmove and memset in the common runtime source during one verified operation after warmup. It excludes compiler-generated transfers, the adapter shims, library internals and hardware transport. Counts are neither physical bus traffic nor elapsed cycles. The two experimental shims agree on the buffer order while preserving the original library interface. Deploying a different wire layout would require matching support at both ends. The shipping protocol was unchanged.
 
 [All 42 layout/operation observations](byte-counts.csv) · [Reproduction script](../../../../testing/library_payload_costs/run.sh)
+
+A subsequent bare-metal FPGA comparison measured the two layouts with LZ4 and added the optional output-first form to the adapter. [Complete-call timing](lz4-layout/README.md)

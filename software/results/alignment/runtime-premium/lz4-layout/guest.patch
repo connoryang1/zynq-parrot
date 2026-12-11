@@ -1,0 +1,108 @@
+diff --git a/software/examples/libraries/lz4_plugin.c b/software/examples/libraries/lz4_plugin.c
+index a86eb57a5..874f9b05e 100644
+--- a/software/examples/libraries/lz4_plugin.c
++++ b/software/examples/libraries/lz4_plugin.c
+@@ -6,12 +6,14 @@ static int invoke(prpc_context *ctx, uint32_t method, const uint64_t words[4],
+                   prpc_buffer *buffers, size_t count, uint64_t result[4])
+ {
+     (void)ctx; (void)words;
+-    if (method != 1 || count != 2 || buffers[0].flags != PRPC_IN ||
+-        buffers[1].flags != PRPC_OUT || buffers[0].size > INT_MAX ||
+-        buffers[1].size > INT_MAX) return PRPC_INVALID;
+-    int n = LZ4_decompress_safe(buffers[0].data, buffers[1].data,
+-        (int)buffers[0].size, (int)buffers[1].size);
+-    buffers[1].size = n < 0 ? 0 : (size_t)n;
++    const unsigned in = method == 2;
++    const unsigned out = 1 - in;
++    if ((method != 1 && method != 2) || count != 2 || buffers[in].flags != PRPC_IN ||
++        buffers[out].flags != PRPC_OUT || buffers[in].size > INT_MAX ||
++        buffers[out].size > INT_MAX) return PRPC_INVALID;
++    int n = LZ4_decompress_safe(buffers[in].data, buffers[out].data,
++        (int)buffers[in].size, (int)buffers[out].size);
++    buffers[out].size = n < 0 ? 0 : (size_t)n;
+     result[0] = (uint64_t)(int64_t)n;
+     return 0;
+ }
+diff --git a/testing/prpc_target_libraries.c b/testing/prpc_target_libraries.c
+index 3ea4eb07d..6ebe98bcb 100644
+--- a/testing/prpc_target_libraries.c
++++ b/testing/prpc_target_libraries.c
+@@ -32,6 +32,15 @@ static void __attribute__((noreturn)) finish(prpc_benchmark_report *report, uint
+     __builtin_unreachable();
+ }
+ #define CHECK(x) do { if (!(x)) finish(report, __LINE__); } while (0)
++static int lz4_layout_operation(const prpc_client *client, const prpc_fixture *fixture,
++                                unsigned char *output, prpc_result *result, unsigned output_first)
++{
++    prpc_buffer buffers[2];
++    buffers[output_first] = prpc_input(fixture->input, fixture->input_size);
++    buffers[1 - output_first] = prpc_output(output, fixture->output_size + 32);
++    int rc = prpc_invoke(client, 1 + output_first, NULL, buffers, 2, result);
++    return rc ? rc : result->service_status;
++}
+ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_entry(void)
+ {
+     prpc_benchmark_report *report = (void *)PRPC_CALLER_REPORT;
+@@ -56,27 +65,18 @@ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_ent
+             prpc_benchmark_row *row = &report->rows[report->count++];
+             row->fixture = index; row->mode = mode; row->calls = prpc_library_call_count(fixture);
+             row->samples = samples; row->input = fixture->input_size; row->output = fixture->output_size;
+-            prpc_direct direct;
+-            prpc_client client;
+-            if (mode < 2) {
+-                begin = cycle();
+-                CHECK(!prpc_direct_initialize(&direct, &prpc_plugin_v1, mode == 0,
+-                    persistent, sizeof(persistent), scratch, sizeof(scratch)));
+-                row->init = cycle() - begin;
+-                client = prpc_direct_client(&direct);
+-            } else {
+-                binding.flags = mode == 2 || mode == 4 ? PRPC_BP_STAGED : 0;
+-                if (mode >= 4) binding.flags |= PRPC_BP_PACKED;
+-                client = prpc_blackparrot_client(&binding);
+-                row->init = hardware_init;
+-            }
++            binding.flags = 0;
++            prpc_client client = prpc_blackparrot_client(&binding);
++            row->init = hardware_init;
++            const unsigned output_first = mode == 1 || mode == 2;
+             uint64_t sorted[PRPC_BENCH_SAMPLES];
+             prpc_result result;
+             for (unsigned sample = 0; sample <= samples; sample++) {
+                 memset(output, 0xa5, sizeof(output));
+                 begin = cycle();
+-                int rc = prpc_library_operation(&client, fixture, output, &result);
++                int rc = lz4_layout_operation(&client, fixture, output, &result, output_first);
+                 uint64_t elapsed = cycle() - begin;
++                if (output_first) result.sizes[1] = result.sizes[0];
+                 CHECK(!rc && prpc_library_verify(fixture, output, &result));
+                 if (!sample) row->first = elapsed;
+                 else row->raw[sample-1] = sorted[sample-1] = elapsed;
+@@ -85,7 +85,7 @@ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_ent
+             row->min = sorted[0]; row->median = sorted[samples/2];
+             row->p95 = sorted[(samples*95+99)/100-1]; row->max = sorted[samples-1];
+             row->arena = fixture->library == LIB_ZLIB ? result.words[3] : 0;
+-            if (mode < 2) prpc_direct_close(&direct);
++
+         }
+     }
+     prpc_packet close = {.abi = PRPC_WIRE_ABI, .kind = PRPC_CLOSE};
+--- a/testing/build_library_board_images.py
++++ b/testing/build_library_board_images.py
+@@ -50,7 +50,7 @@
+ control=out/'rpc_control.riscv'
+ run(common+['-DPRPC_OPERATION_CONTROL','-o',control,crt_object,root/'testing/mt_protected_rpc_hardware_test.c'])
+ package('prpc-eval-control',control)
+-for library in ('json','lz4','blake2','zlib'):
++for library in ('lz4',):
+     directory=root/'testing/.prpc-libraries'/library
+     run(['make','-C','testing',str(directory/'images.S'),'PRPC_LIBRARY='+library,'ZP_INSTALL_DIR='+str(args.install)])
+     elf=out/(library+'.riscv')
+@@ -69,7 +69,7 @@
+         kind,flags,fileoff,vaddr,paddr,filesz,memsz,align=struct.unpack_from('<IIQQQQQQ',data,phoff+index*phentsize)
+         if kind==1 and vaddr<=address< vaddr+filesz: offset=fileoff+address-vaddr;break
+     assert offset is not None
+-    config=args.samples | (1<<8) | (63<<16)
++    config=args.samples | (1<<8) | (15<<16)
+     struct.pack_into('<Q',data,offset,config);patched.write_bytes(data)
+     package('prpc-eval-'+library,patched)
+ manifest={'boot_mode':'machine (BP_FPGA_PROGRAM; no NBF debug pulse)',

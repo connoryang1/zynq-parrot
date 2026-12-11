@@ -17,7 +17,7 @@ All 24 files listed in the manifest, including headers and licenses, matched bot
 
 | Adapter | C source lines | Work the adapter performs |
 | --- | ---: | --- |
-| [LZ4 block decoder](../examples/libraries/lz4_plugin.c) | 18 | Passes bounded input and output spans and returns the produced prefix. Each call is independent. |
+| [LZ4 block decoder](../examples/libraries/lz4_plugin.c) | 20 | Passes bounded input and output spans and returns the produced prefix. Each call is independent. |
 | [BLAKE2s](../examples/libraries/blake2_plugin.c) | 30 | Keeps incremental digest state private across reset, update and final calls. Also exposes a one-shot operation. |
 | [jsmn parser](../examples/libraries/json_plugin.c) | 35 | Allocates and reuses a private token array and returns a scalar summary of the parse. |
 | [zlib stream decoder](../examples/libraries/zlib_plugin.c) | 50 | Provides local allocator callbacks, tracks consumed and produced bytes, and clears transient buffer pointers after each call. |
