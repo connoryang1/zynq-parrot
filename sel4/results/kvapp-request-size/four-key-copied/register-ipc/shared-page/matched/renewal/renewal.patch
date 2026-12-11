@@ -1,0 +1,70 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -563,7 +563,7 @@
+ }
+ 
+ typedef struct {
+-    protected_rpc_endpoint_t endpoint;
++    kvapp_page_t client;
+     const protected_rpc_blackparrot_binding_t *binding;
+     unsigned interval, request, rebinds;
+ } kvapp_lease_t;
+@@ -575,34 +575,31 @@
+     unsigned request = lease->request++;
+     if (request >= SEL4_RPC_KVAPP_WARMUP && lease->interval &&
+         (request - SEL4_RPC_KVAPP_WARMUP) % lease->interval == 0) {
+-        if (protected_rpc_blackparrot_unbind(lease->endpoint) != PROTECTED_RPC_OK ||
+-            protected_rpc_blackparrot_bind(lease->endpoint, lease->binding) != PROTECTED_RPC_OK) {
++        if (protected_rpc_blackparrot_unbind(lease->client.endpoint) != PROTECTED_RPC_OK ||
++            protected_rpc_blackparrot_bind(lease->client.endpoint, lease->binding) != PROTECTED_RPC_OK) {
+             return 0;
+         }
+         lease->rebinds++;
+     }
+-    for (unsigned i = 0; i < count; i++) {
+-        if (!kvapp_checked(&lease->endpoint, keys[i], &values[i])) return 0;
+-    }
+-    return 1;
++    return kvapp_page_batch(&lease->client, count, keys, values);
+ }
+ 
+-static int kvapp_lease_sweep(protected_rpc_endpoint_t endpoint,
++static int kvapp_lease_sweep(kvapp_page_t client,
+                              const protected_rpc_blackparrot_binding_t *binding)
+ {
+-    static const unsigned intervals[] = {0, 64, 32, 16, 8, 4, 1};
++    static const unsigned intervals[] = {0, 64, 32, 22, 16, 13, 11, 10, 8, 4, 1};
+     const unsigned cases = sizeof(intervals) / sizeof(intervals[0]);
+     for (unsigned pass = 0; pass < 2; pass++) {
+         for (unsigned i = 0; i < cases; i++) {
+             unsigned interval = intervals[pass ? cases - 1 - i : i];
+-            kvapp_lease_t lease = {.endpoint = endpoint, .binding = binding, .interval = interval};
++            kvapp_lease_t lease = {.client = client, .binding = binding, .interval = interval};
+             sel4_rpc_kvapp_result_t result;
+             sel4_rpc_kvapp_run(NULL, kvapp_lease_lookup, &lease, kvapp_clock, kvapp_samples, &result);
+-            unsigned expected = interval ? SEL4_RPC_KVAPP_MEASURED / interval : 0;
++            unsigned expected = interval ? (SEL4_RPC_KVAPP_MEASURED + interval - 1) / interval : 0;
+             if (result.failures || result.checksum != kvapp_direct_checksum ||
+                 result.lookups != SEL4_RPC_KVAPP_LOOKUPS || lease.request != SEL4_RPC_KVAPP_REQUESTS ||
+                 lease.rebinds != expected) return 0;
+-            printf("SEL4_RPC_KV_LEASE pass=%u interval=%u rebinds=%u cycles=%" PRIu64
++            printf("SEL4_RPC_PAGE_LEASE pass=%u interval=%u rebinds=%u cycles=%" PRIu64
+                    " checksum=0x%" PRIx64 "\n", pass, interval, lease.rebinds,
+                    result.total_cycles, result.checksum);
+         }
+@@ -1171,6 +1168,7 @@
+             kvapp_page_t client = {.endpoint = rpc_endpoint, .mailbox = mailbox_base};
+             test_assert(kvapp_measure("ordered-page-a", NULL, kvapp_page_batch, &client));
+             test_assert(kvapp_measure("ordered-page-b", NULL, kvapp_page_batch, &client));
++            test_assert(kvapp_lease_sweep(client, &batch_binding));
+             test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         }
+     }
+@@ -1677,7 +1675,6 @@
+             protected_rpc_endpoint_t kvapp_endpoint = rpc_endpoint;
+             test_assert(kvapp_measure("checked-words", kvapp_checked, NULL,
+                                       &kvapp_endpoint));
+-            test_assert(kvapp_lease_sweep(kvapp_endpoint, &lean_binding));
+         }
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
+         lean_binding.server_tp = batch_state;
