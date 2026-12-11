@@ -1,0 +1,75 @@
+--- monitor.c
++++ leaf_monitor.c
+@@ -163,6 +163,29 @@
+     "li t2, 0x5555666677778888\n"
+     "bne t1, t2, 7f\n"
+     "sd s4, 0(s6)\naddi s6, s6, 8\naddi s5, s5, -1\nbnez s5, 10b\n"
++    "li s5, 64\n"
++    "li s6, 0x50030\n"
++    "csrr s3, 0xcc0\n"
++    "sd s3, 0(s6)\n"
++    "21:\n"
++    "mv a0, s5\n"
++    "li a1, 9\n"
++    "li a2, 0\n"
++    "li a3, 0x456\n"
++    "li a6, 1\n"
++    "li a7, 0x71\n"
++    "ecall\n"
++    "addi t1, s5, 9\n"
++    "bne a0, t1, 6f\n"
++    "addi s5, s5, -1\n"
++    "bnez s5, 21b\n"
++    "csrr s4, 0xcc0\n"
++    "ld s3, 0(s6)\n"
++    "sub s4, s4, s3\n"
++    "sd s4, 0(s6)\n"
++    "addi s6, s6, 8\n"
++    "li t0, 0x50000\n"
++    "sd s4, 40(t0)\n"
+     "li t1, 1\n"
+     "sd t1, 24(t0)\n"
+     "j 8f\n"
+@@ -198,6 +221,7 @@
+   __asm__ volatile(
+     ".option push\n.option norvc\n"
+     /* PRIVATE_VA names a different physical page in the server domain. */
++    "beqz a2, 24f\n"
+     "li t0, 0x40000\n"
+     "li t1, 0x5555666677778888\n"
+     "sd t1, 0(t0)\n"
+@@ -210,6 +234,11 @@
+     "li a7, 0x72\n"
+     "ecall\n"
+     "1: j 1b\n"
++    "24:\n"
++    "add a0, a0, a1\n"
++    "li a7, 0x72\n"
++    "ecall\n"
++    "25: j 25b\n"
+     ".option pop\n"
+   );
+ }
+@@ -221,7 +250,7 @@
+                    && caller_private[0] == CALLER_PRIVATE_VALUE
+                    && server_private[0] == SERVER_PRIVATE_VALUE
+                    && shared_page[1] == SERVER_PRIVATE_VALUE
+-                   && call_count == 65
++                   && call_count == 129
+                    && current_domain == 0
+                    && return_active == 0
+                    && unexpected_mcause == 0;
+@@ -232,11 +261,8 @@
+     bp_hprint_uint64(shared_page[2]);
+     bp_print_string("\nProtected RPC repeat call+reply cycles: ");
+     bp_hprint_uint64(shared_page[5]);
+-    bp_print_string("\nMONITOR_REPEAT_HEX");
+-    for (unsigned i = 0; i < 64; ++i) {
+-      bp_print_string(" ");
+-      bp_hprint_uint64(shared_page[6 + i]);
+-    }
++    bp_print_string("\nBATCH64_MONITOR ");
++    bp_hprint_uint64(shared_page[6]);
+     bp_print_string("\n[BSG-PASS] protected RPC capability, isolation and return\n");
+     bp_finish(0);
+   }

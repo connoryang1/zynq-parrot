@@ -9,9 +9,14 @@ patch -o "$out/monitor.c" "$root/testing/mt_protected_rpc_reference_test.c" < "$
 patch -o "$out/hardware.c" "$out/monitor.c" < "$evidence/hardware.patch"
 crt="$root/logs/context-switch-drain-interlock-20261007/board-collateral/crt/dramfs_integer_crt0.o"
 variants=(monitor hardware)
-if [[ ${2:-} == --include-direct ]]; then
+if [[ ${2:-} == --include-direct || ${2:-} == --include-leaf ]]; then
     patch -o "$out/direct.c" "$out/hardware.c" < "$evidence/direct/guest.patch"
     variants+=(direct)
+fi
+if [[ ${2:-} == --include-leaf ]]; then
+    patch -o "$out/leaf.c" "$out/direct.c" < "$evidence/direct/leaf/guest.patch"
+    patch -o "$out/leaf_monitor.c" "$out/monitor.c" < "$evidence/direct/leaf/monitor.patch"
+    variants+=(leaf leaf_monitor)
 fi
 for variant in "${variants[@]}"; do
     "$tool-gcc" -O2 -ffunction-sections -fdata-sections -nostartfiles "$crt" -Wl,--gc-sections \
