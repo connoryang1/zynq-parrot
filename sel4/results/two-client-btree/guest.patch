@@ -1,0 +1,105 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -1815,6 +1815,23 @@
+         test_eq(protected_rpc_call(rpc_endpoint, &null_request, &hardware, &result), PROTECTED_RPC_OK);
+         test_eq(result.reply.words[0], 42);
+         test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
++        for (unsigned phase = 0; phase < KV_PAIR_PHASES; phase++) {
++            int hw = phase == 1 || phase == 2;
++            if (hw) test_eq(protected_rpc_blackparrot_bind(rpc_endpoint, &offered), PROTECTED_RPC_OK);
++            seL4_Send(c2control.cptr, seL4_MessageInfo_new(0, 0, 0, 0));
++            test_eq(seL4_MessageInfo_get_label(seL4_Recv(c2control.cptr, NULL)), 1);
++            uint64_t start = read_cycles();
++            seL4_Send(c2control.cptr, seL4_MessageInfo_new(0, 0, 0, 0));
++            unsigned owner_count = kv_pair_run(rpc_endpoint, phase, 0);
++            unsigned peer_count = seL4_MessageInfo_get_label(seL4_Recv(c2control.cptr, NULL));
++            uint64_t elapsed = read_cycles() - start;
++            test_eq(owner_count, KV_PAIR_REQUESTS);
++            test_eq(peer_count, KV_PAIR_REQUESTS);
++            (void)seL4_Recv(c2control.cptr, NULL);
++            if (hw) test_eq(protected_rpc_blackparrot_unbind(rpc_endpoint), PROTECTED_RPC_OK);
++            printf("KV_TWO_CLIENT phase=%u hardware=%u owner=%u peer=%u cycles=%" PRIu64 "\n",
++                   phase, (unsigned)hw, owner_count, peer_count, elapsed);
++        }
+         sel4utils_destroy_process(&client2, &env->vka);
+         vka_free_object(&env->vka, &c2control);
+ 
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -162,6 +162,17 @@
+             (void)protected_rpc_blackparrot_unbind(ep);
+         }
+         seL4_Send(done, seL4_MessageInfo_new(ok, 0, 0, 0));
++        for (unsigned phase = 0; phase < KV_PAIR_PHASES; phase++) {
++            (void)seL4_Recv(done, NULL);
++            int hw = phase == 1 || phase == 2;
++            unsigned ready = !hw || protected_rpc_blackparrot_join(ep) == PROTECTED_RPC_OK;
++            seL4_Send(done, seL4_MessageInfo_new(ready, 0, 0, 0));
++            (void)seL4_Recv(done, NULL);
++            unsigned passed = ready ? kv_pair_run(ep, phase, 1) : 0;
++            seL4_Send(done, seL4_MessageInfo_new(passed, 0, 0, 0));
++            if (hw) (void)protected_rpc_blackparrot_unbind(ep);
++            seL4_Send(done, seL4_MessageInfo_new(0, 0, 0, 0));
++        }
+         for (;;) {
+             seL4_Yield();
+         }
+@@ -194,6 +205,10 @@
+         .cookie = server_expected_badge,
+     };
+ 
++#ifdef CONFIG_BLACKPARROT_RPC_RETARGET
++    server_config.max_requests += 4 * KV_PAIR_REQUESTS; /* two clients, two IPC passes */
++#endif
++
+     /* Publish the hardware entry and its trusted C runtime state before the
+      * ordinary server blocks on the endpoint. */
+ #ifdef CONFIG_PLAT_BLACKPARROT
+--- a/sel4/sel4test/sel4_rpc_search_service.c
++++ b/sel4/sel4test/sel4_rpc_search_service.c
+@@ -384,3 +384,31 @@
+         }
+     }
+ }
++
++#if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
++#include <sel4/sel4.h>
++unsigned kv_pair_run(protected_rpc_endpoint_t ep, unsigned phase, unsigned client)
++{
++    unsigned verified = 0;
++    for (unsigned i = 0; i < KV_PAIR_REQUESTS; i++) {
++        uint64_t key = sel4_rpc_kv_key(i * 37 + client * 101);
++        uint64_t expected = key ^ UINT64_C(0xa5a5a5a5a5a5a5a5);
++        if (phase == 1 || phase == 2) {
++            protected_rpc_message_t request = {.length = 2, .words = {SEL4_RPC_OP_BTREE_GET, key}};
++            const protected_rpc_call_options_t options = {.route = PROTECTED_RPC_ROUTE_HARDWARE};
++            protected_rpc_call_result_t result;
++            verified += protected_rpc_call(ep, &request, &options, &result) == PROTECTED_RPC_OK
++                && result.path == PROTECTED_RPC_PATH_HARDWARE && result.reply.length == 2
++                && result.reply.words[0] == 1 && result.reply.words[1] == expected;
++        } else {
++            seL4_Word op = SEL4_RPC_OP_BTREE_GET, value = key;
++            seL4_MessageInfo_t reply = seL4_CallWithMRs(ep.opaque,
++                seL4_MessageInfo_new(0, 0, 0, 2), &op, &value, NULL, NULL);
++            verified += seL4_MessageInfo_get_label(reply) == 0 && seL4_MessageInfo_get_length(reply) == 2
++                && op == 1 && value == expected;
++        }
++        seL4_Yield();
++    }
++    return verified;
++}
++#endif
+--- a/sel4/sel4test/sel4_rpc_search_service.h
++++ b/sel4/sel4test/sel4_rpc_search_service.h
+@@ -29,6 +29,11 @@
+ #define SEL4_RPC_NULL_CALLS 64u
+ #endif
+ /* Workload sweep: null, KV GET, and compute kernels of increasing size. */
++#define KV_PAIR_REQUESTS 32u
++#define KV_PAIR_PHASES 4u
++#if defined(CONFIG_PLAT_BLACKPARROT) && defined(CONFIG_BLACKPARROT_RPC_RETARGET)
++unsigned kv_pair_run(protected_rpc_endpoint_t ep, unsigned phase, unsigned client);
++#endif
+ #define SEL4_RPC_SECOND_CLIENT_MAGIC UINT64_C(0xc11e47)
+ #define SEL4_RPC_OP_KV_GET UINT64_C(1)
+ #define SEL4_RPC_OP_COMPUTE UINT64_C(2)

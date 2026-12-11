@@ -21,6 +21,8 @@ permission, lifecycle, and notification interface remains separate work.
 
 ### What the FPGA evaluation establishes
 
+Two client processes sharing one B+tree service on one core achieved 13.9% higher aggregate throughput with protected RPC at the median across three FPGA guest boots (13.7–15.1%). Both clients issued one lookup per call and yielded after each lookup. Binding occurred before timing. [Methods and paired FPGA logs](sel4/results/two-client-btree/README.md)
+
 An eligible protected call lets a thread invoke a prepared service in another address space without executing a seL4 IPC syscall or asking the scheduler to select the service on that handoff. Before calls can use this path, the kernel must authorize the binding. Hardware checks the installed descriptor on entry and holds the return continuation. The evaluated checked interface accepts up to four argument and four reply words. seL4 retains responsibility for scheduling, binding changes and revocation. The checked client reports whether the service completed, failed after starting, or never began. This distinction lets a caller avoid duplicating an operation. A separate retarget-capable FPGA configuration ran two differently badged clients through one service and exercised revocation and rebinding. [Checked interface](sel4/include/protected_rpc.h) · [Multi-client FPGA transcript](sel4/results/sel4-rpc-retarget-budget-fpga.log)
 
 The [application overview figure](sel4/results/paper-rpc-comparison/README.md) compares complete library lifetimes with separately labeled warm-service and packet-batch measurements, including the public-input GeoJSON workload.
