@@ -729,6 +729,8 @@ A protected parser returns SKU and quantity used by the client to check, price a
 
 Six rotated FPGA trials measured the same jsmn worker under ordinary seL4 IPC and protected RPC for a complete 64-record USGS report. With one record per call the median processing saving was 132,559 cycles against 119,665 additional cycles outside processing. With two records per call the processing saving fell to 100,277 cycles against 121,104 additional cycles outside processing. The full worker lifetime was within 0.4% of parity for both policies. The timer boundaries establish the aggregate cost outside report processing. A subsequent six-boot run reused each worker for eight verified reports. The end-to-end throughput gains were 4.36% and 3.13% respectively, close to the one-report projections of 4.17% and 3.14%. Both transports were fastest with two events per call. All reports reused the same 64-record corpus. [Eight-report evidence](software/results/event-report/eight-reports/README.md). Individual setup operations remain unmeasured. [Timings, oracle and paired logs](software/results/event-report/README.md)
 
+A further six boots used eight distinct days and 512 unique events. The fastest tested policy for both transports was two events per call on every boot. With worker setup and teardown included, protected RPC saved 2.88% of cycles, compared with 3.04% for the repeated day. [Daily reports, paired measurements and guest transcripts](software/results/event-report/distinct-days/README.md)
+
 ## Superseded or rejected findings
 
 ### RS-001 — The 418/396 result is an intermediate configuration
