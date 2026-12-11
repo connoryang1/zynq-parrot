@@ -1,0 +1,34 @@
+#include "report.h"
+#include <string.h>
+#include "event_fixtures.h"
+
+int event_report(const prpc_client *client, unsigned batch, unsigned peak[24])
+{
+    if (batch != 1 && batch != 2) return PRPC_INVALID;
+    memset(peak, 0, 24 * sizeof(*peak));
+    for (unsigned i = 0; i < sizeof(records) / sizeof(records[0]); i += batch) {
+        char input[1536];
+        size_t used = 0;
+        event_value values[2];
+        for (unsigned j = 0; j < batch; j++) {
+            size_t len = strlen(records[i+j]);
+            if (len > sizeof(input) - used) return PRPC_INVALID;
+            memcpy(input + used, records[i+j], len);
+            used += len;
+        }
+        prpc_buffer buffers[] = {prpc_input(input, used), prpc_output(values, batch * sizeof(*values))};
+        prpc_result result;
+        if (prpc_invoke(client, 1, NULL, buffers, 2, &result) || result.service_status ||
+            result.words[0] != batch || result.sizes[1] != batch * sizeof(*values))
+            return PRPC_PROTOCOL;
+        for (unsigned j = 0; j < batch; j++) {
+            event_value v = values[j], expected = expected_events[i+j];
+            if (v.time_ms != expected.time_ms || v.significance != expected.significance)
+                return PRPC_PROTOCOL;
+            uint64_t hour = (v.time_ms - UINT64_C(1704067200000)) / UINT64_C(3600000);
+            if (hour >= 24) return PRPC_PROTOCOL;
+            if (v.significance > peak[hour]) peak[hour] = (unsigned)v.significance;
+        }
+    }
+    return memcmp(peak, expected_peak, sizeof(expected_peak)) ? PRPC_PROTOCOL : PRPC_OK;
+}
