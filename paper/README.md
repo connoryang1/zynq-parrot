@@ -24,6 +24,7 @@ The clean-checkout audit ran against commit `1ed2660d2df6c8ad12b68bf14a58890cc1d
 | Bare-metal LZ4 library | Writing 3 KiB decoded output at the start of the reply saved 3.4–4.9% of complete protected-call cycles across the two fixtures | 3 |
 | Bare-metal JSON, short inputs | Hardware saved 194 cycles per parse over the software monitor (24.6%) | 6 |
 | Bare-metal JSON, 64 USGS features | Hardware saved 210 cycles per parse over the software monitor (1.0%) | 6 |
+| Corrected processor replay | The catalog parser saved 210 cycles per record. Paced seL4 JSON p99 fell by 18.6% and 27.2% with the original guest binaries | 6 library + 6 seL4 |
 | Independent JSON sessions | Cross-session batching saved 49.7% on ordinary IPC. Protected RPC saved 2.0% over batched IPC across complete worker lifetimes | 6 |
 | Paced JSON sessions | With immediate batching, p99 reply time fell by 15.1% and 28.5% at two arrival rates. All 32 sessions saw lower median and p95 latency on every boot | 6 |
 | Isolated seL4 JSON parser | With lengths supplied to both transports, protected RPC saved 2.67% over ordinary IPC across the eight-report worker lifetime | 6 |

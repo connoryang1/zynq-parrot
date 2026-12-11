@@ -9,6 +9,8 @@ from statistics import median
 order = (0, 1, 5, 2, 4, 3)
 out = csv.writer(sys.stdout, lineterminator="\n")
 parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--directory", type=Path, default=Path(__file__).resolve().parent,
+                    help="directory containing the six paced FPGA transcripts")
 reports = parser.add_mutually_exclusive_group()
 reports.add_argument("--sessions", action="store_true", help="compare IPC and protected latency per session")
 reports.add_argument("--backlog", action="store_true", help="split response time at the previous batch completion")
@@ -24,7 +26,7 @@ else:
     out.writerow(("boot", "path", "gap_cycles", "calls", "requests_per_call", "p50_cycles", "p99_cycles"))
 observations = {}
 for boot in range(6):
-    with gzip.open(Path(__file__).with_name(f"rotation{boot}.log.gz"), "rt") as stream:
+    with gzip.open(args.directory / f"rotation{boot}.log.gz", "rt") as stream:
         text, marker, status = stream.read().partition("RUNNER_EXIT=")
     assert marker and status.startswith("0\n")
     assert all(v in text for v in ("Test suite passed.", "CORE PASS", "BSG PASS"))

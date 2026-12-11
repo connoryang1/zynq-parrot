@@ -75,6 +75,12 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 correction="$root/sel4/results/asidtag-r3-area/frontend-correction"
 python3 "$correction/summarize-replay.py" "$root/sel4/results/matched-monitor/parser/catalog/cycles.csv" \
     "$root/sel4/results/paper-rpc-comparison/independent-clients/paced/latency.csv" | cmp - "$correction/original-summary.csv"
+replay="$correction/replay"
+python3 "$correction/check-routed-timing.py" "$correction/vivado.txt"
+python3 "$root/sel4/results/matched-monitor/direct/leaf/summarize.py" --directory "$replay" --prefix catalog | cmp - "$replay/catalog-cycles.csv"
+python3 "$root/sel4/results/paper-rpc-comparison/independent-clients/paced/compare.py" --directory "$replay" | cmp - "$replay/latency.csv"
+python3 "$correction/summarize-replay.py" "$replay/catalog-cycles.csv" "$replay/latency.csv" | cmp - "$replay/summary.csv"
+echo 'Verified the corrected processor on twelve FPGA boots with the original applications.'
 peer="$root/sel4/results/context-residency/unrelated"
 python3 "$peer/summarize.py" --scheduled "$peer"/sched?.log.gz | cmp - "$peer/scheduled.csv"
 python3 "$peer/summarize.py" --peer-progress "$peer"/sched?.log.gz | cmp - "$peer/peer-progress.csv"

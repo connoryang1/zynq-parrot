@@ -14,6 +14,21 @@ The [reference table](original-summary.csv) records per-path cycles and the orig
 
 The [corrected package](black_parrot_bd_1.zynq.pynqz2.tar.xz.b64) contains the bitstream, hardware handoff and address map used by the board runner. Its SHA-256 is `273647f1a822ad3fc2244932cea89b1a5c14761a097efa2bcb4521dcfc0e7630`, and the extracted bitstream SHA-256 is `4aa9b7981589060eddddd356421e6ac8d1ba84baa75167c7e75ad67ac02b657a`. The build used the [pinned source revisions](revisions.txt). All 78,404 routable nets were fully routed. Final setup and hold slack were +0.149 ns and +0.021 ns, with zero failing endpoints. The corrected design used 47,884 LUTs, 24,668 registers, 88 block RAM tiles and 11 DSPs. Relative to the original R3 build, placement used 103 more LUTs and 18 more registers. [Vivado summary](vivado.txt) · [Route status](route-status.rpt) · [Original R3 implementation](../protected-vivado.txt)
 
+## Matched FPGA replay
+
+All twelve guests passed on the corrected bitstream in one board reservation. The board verified the six original paced seL4 images and the two original bare-metal parser images before execution. The parser ran three paired local/hardware guests alternating with three monitor guests. Each seL4 guest ran direct, ordinary endpoint IPC and protected calls at both rates. Every one of its six boot orders gave a lower p99 with protected calls at each rate. [Image verification and boot order](replay/board.log) · [Guest transcripts and derived tables](replay)
+
+| Measurement | Original R3 | Corrected R3 |
+|---|---:|---:|
+| Catalog parser, local / hardware / software monitor (median cycles per parse) | 20,840 / 20,850 / 21,060 | 20,840 / 20,850 / 21,060 |
+| Monitor minus hardware (median cycles saved per parse) | 210.05 | 209.91 |
+| seL4 p99, one arrival every 12,000 cycles (median IPC / protected cycles) | 10,958 / 9,321 | 10,989 / 8,942 |
+| Median paired p99 reduction at that rate (range across six boots) | 15.14% (13.84–21.54%) | 18.57% (13.97–22.50%) |
+| seL4 p99, one arrival every 4,500 cycles (median IPC / protected cycles) | 31,676 / 22,662 | 31,376 / 22,880 |
+| Median paired p99 reduction at that rate (range across six boots) | 28.46% (25.93–30.11%) | 27.22% (24.00–28.93%) |
+
+Each percentage uses IPC and protected observations within the same boot. The revision columns summarize separate board sessions. Both workloads retained their measured benefit. The overlapping boot ranges leave the difference between revisions unresolved. These normal workloads measure performance and checked output on the corrected hardware. [Original summary](original-summary.csv) · [Corrected summary](replay/summary.csv)
+
 ## Simulation
 
 The [carrier](https://github.com/connoryang1/zynq-parrot/commit/59cdc6eb216863a200e5b2fef5d706a2605eaf14) pins the [corrected R3 processor](https://github.com/connoryang1/black-parrot/commit/99a8c062a4e317beb511b815b536f6d00dc00cee). A fresh Verilator build with the static seL4 configuration passed the existing `mt_protected_rpc_hardware_test` guest. Both core and host emitted their pass markers. After the verdict the simulator reported a GPIO teardown assertion, which its existing run checker recognizes as a post-verdict shutdown condition. This smoke test exercises the ordinary hardware call path. It does not measure the corrected image on the FPGA.
