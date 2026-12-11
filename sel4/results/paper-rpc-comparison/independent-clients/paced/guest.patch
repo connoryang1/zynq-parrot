@@ -1,0 +1,170 @@
+--- a/quote.c
++++ b/quote.c
+@@ -17,7 +17,23 @@
+     return (position + reply) % NUM_FIXTURES;
+ }
+ 
+-int quote_run_streams(const prpc_client *client, unsigned batch, unsigned streams,
++static uint32_t response_cycles[32 * QUOTE_RECORDS];
++static uint32_t completion_width[32 * QUOTE_RECORDS];
++
++void quote_print_responses(void)
++{
++    for (unsigned i = 0; i < 32 * QUOTE_RECORDS;) {
++        printf("QUOTE_COMPLETION first=%u groups=", i);
++        for (unsigned j = 0; j < 16 && i < 32 * QUOTE_RECORDS; j++) {
++            unsigned width = completion_width[i];
++            printf("%s%u/%u", j ? "," : "", width, response_cycles[i]);
++            i += width;
++        }
++        printf("\n");
++    }
++}
++
++int quote_run_streams(const prpc_client *client, unsigned gap, unsigned streams,
+                       quote_clock clock, quote_stats *stats)
+ {
+     static const uint64_t expected_digest[32] = {
+@@ -54,53 +70,61 @@
+         UINT64_C(12565618528317871747),
+         UINT64_C(4631148970916230325),
+     };
+-    if (streams != 32 || (batch != 1 && batch != 16)) return PRPC_INVALID;
++    if (streams != 32 || (gap != 12000 && gap != 4500)) return PRPC_INVALID;
+     memset(stats, 0, sizeof(*stats));
++    unsigned next[32];
++    uint64_t digest[32] = {0};
++    for (unsigned lane = 0; lane < 32; lane++) next[lane] = lane % NUM_FIXTURES;
++    const unsigned total = streams * QUOTE_RECORDS;
+     const uint64_t begin = clock();
+-    for (unsigned base = 0; base < streams; base += 16) {
+-        unsigned next[16];
+-        uint64_t digest[16] = {0};
+-        for (unsigned lane = 0; lane < 16; lane++) next[lane] = (base + lane) % NUM_FIXTURES;
+-        for (unsigned step = 0; step < QUOTE_RECORDS; step++) {
+-            for (unsigned first = 0; first < 16; first += batch) {
+-                uint64_t start = clock();
+-                char input[QUOTE_BATCH * QUOTE_TEXT_MAX];
+-                quote_item items[QUOTE_BATCH];
+-                size_t used = 0;
+-                for (unsigned lane = first; lane < first + batch; lane++) {
+-                    const char *source = fixtures[next[lane]].request;
+-                    size_t len = strlen(source);
+-                    if (len > sizeof(input) - used) return PRPC_INVALID;
+-                    memcpy(input + used, source, len);
+-                    used += len;
+-                }
+-                prpc_buffer buffers[] = {prpc_input(input, used), prpc_output(items, batch * sizeof(*items))};
+-                prpc_result result;
+-                if (prpc_invoke(client, 1, NULL, buffers, 2, &result) || result.service_status ||
+-                    result.words[0] != batch || result.sizes[1] != batch * sizeof(*items)) return PRPC_PROTOCOL;
+-                for (unsigned j = 0; j < batch; j++) {
+-                    const unsigned lane = first + j;
+-                    const quote_item item = items[j];
+-                    if (item.sku >= sizeof(prices)/sizeof(prices[0]) ||
+-                        item.quantity < 1 || item.quantity > 9) return PRPC_PROTOCOL;
+-                    uint32_t cents = prices[item.sku] * item.quantity;
+-                    if (cents != fixtures[next[lane]].cents) return PRPC_PROTOCOL;
+-                    char reply[QUOTE_TEXT_MAX];
+-                    int n = snprintf(reply, sizeof(reply), "{\"cents\":%u}", (unsigned)cents);
+-                    if (n < 0 || (size_t)n >= sizeof(reply)) return PRPC_PROTOCOL;
+-                    for (int k = 0; k < n; k++) digest[lane] = digest[lane] * 31 + (unsigned char)reply[k];
+-                    next[lane] = next_index(step + 1 + base + lane, cents);
+-                }
+-                stats->call_intervals[stats->calls++] = clock() - start;
+-                stats->requests += batch;
+-                stats->input_bytes += used;
+-                stats->output_bytes += result.sizes[1];
+-            }
++    for (unsigned first = 0; first < total;) {
++        uint64_t start;
++        do { start = clock() - begin; } while (start < (uint64_t)first * gap);
++        unsigned batch = 1;
++        while (batch < QUOTE_BATCH && first + batch < total &&
++               (uint64_t)(first + batch) * gap <= start) batch++;
++        char input[QUOTE_BATCH * QUOTE_TEXT_MAX];
++        quote_item items[QUOTE_BATCH];
++        size_t used = 0;
++        for (unsigned j = 0; j < batch; j++) {
++            unsigned lane = (first + j) % streams;
++            const char *source = fixtures[next[lane]].request;
++            size_t len = strlen(source);
++            if (len > sizeof(input) - used) return PRPC_INVALID;
++            memcpy(input + used, source, len);
++            used += len;
+         }
+-        for (unsigned lane = 0; lane < 16; lane++) {
+-            if (digest[lane] != expected_digest[base + lane]) return PRPC_PROTOCOL;
+-            stats->digest += digest[lane];
++        prpc_buffer buffers[] = {prpc_input(input, used), prpc_output(items, batch * sizeof(*items))};
++        prpc_result result;
++        if (prpc_invoke(client, 1, NULL, buffers, 2, &result) || result.service_status ||
++            result.words[0] != batch || result.sizes[1] != batch * sizeof(*items)) return PRPC_PROTOCOL;
++        for (unsigned j = 0; j < batch; j++) {
++            const unsigned lane = (first + j) % streams;
++            const unsigned step = (first + j) / streams;
++            const quote_item item = items[j];
++            if (item.sku >= sizeof(prices)/sizeof(prices[0]) ||
++                item.quantity < 1 || item.quantity > 9) return PRPC_PROTOCOL;
++            uint32_t cents = prices[item.sku] * item.quantity;
++            if (cents != fixtures[next[lane]].cents) return PRPC_PROTOCOL;
++            char reply[QUOTE_TEXT_MAX];
++            int n = snprintf(reply, sizeof(reply), "{\"cents\":%u}", (unsigned)cents);
++            if (n < 0 || (size_t)n >= sizeof(reply)) return PRPC_PROTOCOL;
++            for (int k = 0; k < n; k++) digest[lane] = digest[lane] * 31 + (unsigned char)reply[k];
++            next[lane] = next_index(step + 1 + lane, cents);
+         }
++        uint64_t finish = clock() - begin;
++        if (finish > UINT32_MAX) return PRPC_INVALID;
++        completion_width[first] = batch;
++        response_cycles[first] = (uint32_t)finish;
++        stats->calls++;
++        stats->requests += batch;
++        stats->input_bytes += used;
++        stats->output_bytes += result.sizes[1];
++        first += batch;
++    }
++    for (unsigned lane = 0; lane < streams; lane++) {
++            if (digest[lane] != expected_digest[lane]) return PRPC_PROTOCOL;
++            stats->digest += digest[lane];
+     }
+     stats->elapsed = clock() - begin;
+     return PRPC_OK;
+--- a/sel4_rpc_adapter_test.c
++++ b/sel4_rpc_adapter_test.c
+@@ -29,6 +29,7 @@
+ #define SHADOW_PAGES 4
+ extern const prpc_plugin prpc_plugin_v1;
+ #ifdef PRPC_JSON_QUOTE
++void quote_print_responses(void);
+ static quote_stats quotes;
+ #else
+ static log_workspace workspace;
+@@ -195,7 +196,7 @@
+     const unsigned streams = fixture < 6 ? QUOTE_STREAMS : 1;
+     test_eq(quote_run_streams(&client, batch, streams, cycles, &quotes), PRPC_OK);
+     test_eq(quotes.requests, streams * QUOTE_RECORDS);
+-    test_eq(quotes.calls, streams * QUOTE_RECORDS / batch);
++    test_assert(quotes.calls >= streams * QUOTE_RECORDS / QUOTE_BATCH && quotes.calls <= streams * QUOTE_RECORDS);
+     test_eq(quotes.digest, UINT64_C(1453165385624479374));
+     test_eq(quotes.input_bytes, streams * UINT64_C(384));
+     test_eq(quotes.output_bytes, streams * UINT64_C(512));
+@@ -274,7 +275,8 @@
+         return sel4test_get_result();
+     }
+ #endif
+-    printf("JSON_QUOTE pos=%u mode=%u batch=%u requests=%" PRIu64
++    quote_print_responses();
++    printf("JSON_QUOTE pos=%u mode=%u gap=%u requests=%" PRIu64
+            " calls=%" PRIu64 " software=%" PRIu64 " hardware=%" PRIu64
+            " in=%" PRIu64 " out=%" PRIu64 " digest=%" PRIu64 " setup=%" PRIu64
+            " init=%" PRIu64 " run=%" PRIu64 " fini=%" PRIu64 " cleanup=%" PRIu64
+@@ -303,7 +305,7 @@
+ #endif
+     unsigned n = sizeof(offsets) / sizeof(offsets[0]);
+     unsigned condition = (offsets[pos] + (uint32_t)quote_order) % n;
+-    return application(env, pos, condition / 2, condition % 2 ? QUOTE_BATCH : 1);
++    return application(env, pos, condition / 2, condition % 2 ? 4500 : 12000);
+ }
+ #define QUOTE_TEST(name, pos) static int name(env_t env){return run_quote_position(env, pos);} \
+     DEFINE_TEST(name, "Verified JSON quote request and batch control", name, true)

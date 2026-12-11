@@ -1,0 +1,7 @@
+# Per-request latency with independent quote sessions
+
+Replay 2,048 scheduled arrivals round-robin across 32 logical sessions sharing a caller. Each session's next quote depends on its previous verified reply. Release one request every 12,000 or 4,500 FPGA cycles. The two fixed rates bracket the previously measured scalar ordinary IPC processing cost (about 8,200 cycles per quote). They represent controlled load levels. The guest uses the same 16 JSON inputs and independently checked per-session final digests as the [parent benchmark](../README.md).
+
+Compare direct calls, ordinary IPC and protected RPC at each rate. Use a single synchronous dispatcher, which checks the cycle counter and immediately takes up to 16 requests already due. Requests are dispatched in scheduled order. With 32 sessions and batches of at most 16, each batch contains at most one request from any session. A session's next input is constructed only after its previous reply has been verified. All routes use the same dispatcher and time origin after worker initialization.
+
+The primary endpoint is the 99th-percentile cycles from scheduled release to verified batch completion, computed across all 2,048 requests per condition using nearest rank. Report medians of hardware/IPC comparisons paired within six boot rotations at each rate. Also report median response time and requests per call. The guest records batch width and completion timestamp and prints after teardown. This measures an in-memory service with regular arrivals, a warm worker binding and one caller domain.
