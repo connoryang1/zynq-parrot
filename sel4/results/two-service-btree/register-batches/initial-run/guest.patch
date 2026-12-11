@@ -1,0 +1,143 @@
+--- a/sel4/sel4test/sel4_rpc_adapter_test.c
++++ b/sel4/sel4test/sel4_rpc_adapter_test.c
+@@ -2263,25 +2263,29 @@
+     s->binding = (protected_rpc_blackparrot_binding_t){
+         .server_tcb = s->process.thread.tcb.cptr, .server_entry = seL4_GetMR(0),
+         .server_gp = seL4_GetMR(1), .server_tp = seL4_GetMR(2),
+-        .server_sp = (uintptr_t)s->stack + BIT(seL4_PageBits), .request_words = 1, .reply_words = 1};
++        .server_sp = (uintptr_t)s->stack + BIT(seL4_PageBits), .request_words = 4, .reply_words = 4};
+     seL4_Yield();
+     return 1;
+ }
+ 
+-static int shard_lookup(lookup_shard_t *s, int hardware, uint64_t key, uint64_t expected)
++static int shard_lookup(lookup_shard_t *s, int hardware, const uint64_t *keys,
++                        const uint64_t *expected, unsigned count)
+ {
++    protected_rpc_message_t message = {.length = count};
++    for (unsigned j = 0; j < count; j++) message.words[j] = keys[j];
+     if (hardware) {
+-        protected_rpc_message_t message = {.length = 1, .words = {key}};
+         protected_rpc_word_result_t result = protected_rpc_call_words(s->rpc, &message);
+-        return result.disposition == PROTECTED_RPC_ATTEMPT_COMPLETED &&
+-               result.status == PROTECTED_RPC_OK && message.length == 1 &&
+-               message.words[0] == (expected ^ s->tag);
++        if (result.disposition != PROTECTED_RPC_ATTEMPT_COMPLETED ||
++            result.status != PROTECTED_RPC_OK || message.length != count) return 0;
++    } else {
++        uint64_t *w = message.words;
++        seL4_MessageInfo_t result = seL4_CallWithMRs(s->rpc.opaque, seL4_MessageInfo_new(0,0,0,count),
++                                                     &w[0], &w[1], &w[2], &w[3]);
++        if (seL4_MessageInfo_get_label(result) || seL4_MessageInfo_get_length(result) != count) return 0;
+     }
+-    seL4_Word word = key;
+-    seL4_MessageInfo_t result = seL4_CallWithMRs(s->rpc.opaque, seL4_MessageInfo_new(0,0,0,1),
+-                                                 &word, NULL, NULL, NULL);
+-    return seL4_MessageInfo_get_label(result) == 0 && seL4_MessageInfo_get_length(result) == 1 &&
+-           word == (expected ^ s->tag);
++    for (unsigned j = 0; j < count; j++)
++        if (message.words[j] != (expected[j] ^ s->tag)) return 0;
++    return 1;
+ }
+ 
+ static int test_service_switch(env_t env)
+@@ -2296,35 +2300,35 @@
+         if (sel4_rpc_kv_get(SEL4_RPC_OP_BTREE_GET, keys[i], &value) != PROTECTED_RPC_OK) return -1;
+         values[i] = value.words[1];
+         for (unsigned j = 0; j < 2; j++)
+-            if (!shard_lookup(&shards[j], 0, keys[i], values[i])) return -1;
++            if (!shard_lookup(&shards[j], 0, keys+i, values+i, 1)) return -1;
+     }
+-    const unsigned intervals[] = {1, 4, 8, 16, 32};
++    const unsigned intervals[] = {4, 8, 16, 32};
+     for (unsigned pass = 0; pass < 2; pass++) {
+-        for (unsigned k = 0; k < 5; k++) {
+-            unsigned interval = intervals[pass ? 4-k : k];
++        for (unsigned k = 0; k < 4; k++) {
++            unsigned interval = intervals[pass ? 3-k : k];
+             for (unsigned pos = 0; pos < 4; pos++) {
+                 unsigned mode = pass ? 3-pos : pos;
+-                unsigned hw = mode & 1, alternate = mode >> 1;
++                unsigned hw = mode & 1, batch = mode < 2 ? 1 : 4;
+                 unsigned s = 0, calls[2] = {0}, bindings = 0;
+                 uint64_t begin = read_cycles();
+-                for (unsigned i = 0; i < 64; i++) {
++                for (unsigned i = 0; i < 64; i += batch) {
+                     if (i % interval == 0) {
+                         if (hw && i && protected_rpc_blackparrot_unbind(shards[s].rpc) != PROTECTED_RPC_OK)
+                             return -1;
+-                        s = alternate ? (i/interval) % 2 : 0;
++                        s = (i/interval) % 2;
+                         if (hw) {
+                             if (protected_rpc_blackparrot_bind(shards[s].rpc, &shards[s].binding) != PROTECTED_RPC_OK)
+                                 return -1;
+                             bindings++;
+                         }
+                     }
+-                    if (!shard_lookup(&shards[s], hw, keys[i], values[i])) return -1;
++                    if (!shard_lookup(&shards[s], hw, keys+i, values+i, batch)) return -1;
+                     calls[s]++;
+                 }
+                 if (hw && protected_rpc_blackparrot_unbind(shards[s].rpc) != PROTECTED_RPC_OK) return -1;
+                 uint64_t elapsed = read_cycles() - begin;
+-                printf("SHARD_LOOKUP pass=%u interval=%u mode=%u calls0=%u calls1=%u bindings=%u cycles=%" PRIu64 "\n",
+-                       pass, interval, mode, calls[0], calls[1], bindings, elapsed);
++                printf("SHARD_BATCH pass=%u interval=%u mode=%u batch=%u calls0=%u calls1=%u bindings=%u cycles=%" PRIu64 "\n",
++                       pass, interval, mode, batch, calls[0], calls[1], bindings, elapsed);
+             }
+         }
+     }
+--- a/sel4/sel4test/sel4_rpc_server.c
++++ b/sel4/sel4test/sel4_rpc_server.c
+@@ -178,21 +178,24 @@
+ #ifdef CONFIG_PLAT_BLACKPARROT
+ static uint64_t shard_tag;
+ 
+-static protected_rpc_status_t shard_get(uint64_t badge, uint64_t key, uint64_t *value)
++static protected_rpc_status_t shard_get(uint64_t badge, uint64_t *words, unsigned count)
+ {
+     if (badge != SEL4_RPC_SEARCH_CALLER_BADGE) return PROTECTED_RPC_DENIED;
+-    protected_rpc_message_t reply = {0};
+-    protected_rpc_status_t status = sel4_rpc_kv_get(SEL4_RPC_OP_BTREE_GET, key, &reply);
+-    if (status == PROTECTED_RPC_OK) *value = reply.words[1] ^ shard_tag;
+-    return status;
++    if (!count || count > 4) return PROTECTED_RPC_INVALID_ARGUMENT;
++    for (unsigned i = 0; i < count; i++) {
++        protected_rpc_message_t reply = {0};
++        protected_rpc_status_t status = sel4_rpc_kv_get(SEL4_RPC_OP_BTREE_GET, words[i], &reply);
++        if (status != PROTECTED_RPC_OK || !reply.words[0]) return PROTECTED_RPC_INVALID_ARGUMENT;
++        words[i] = reply.words[1] ^ shard_tag;
++    }
++    return PROTECTED_RPC_OK;
+ }
+ 
+ static protected_rpc_status_t shard_words(void *cookie, uint64_t badge,
+                                           protected_rpc_message_t *message)
+ {
+     (void)cookie;
+-    if (message->length != 1) return PROTECTED_RPC_INVALID_ARGUMENT;
+-    return shard_get(badge, message->words[0], &message->words[0]);
++    return shard_get(badge, message->words, message->length);
+ }
+ 
+ static int serve_shard(seL4_CPtr endpoint, seL4_CPtr ready, uint64_t tag)
+@@ -207,13 +210,13 @@
+     seL4_SetMR(1, runtime.server_gp);
+     seL4_SetMR(2, runtime.server_tp);
+     seL4_Send(ready, seL4_MessageInfo_new(0, 0, 0, 3));
+-    seL4_Word badge, key;
+-    seL4_MessageInfo_t message = seL4_RecvWithMRs(endpoint, &badge, &key, NULL, NULL, NULL);
++    seL4_Word badge, w[4];
++    seL4_MessageInfo_t message = seL4_RecvWithMRs(endpoint, &badge, &w[0], &w[1], &w[2], &w[3]);
+     for (;;) {
+-        int ok = seL4_MessageInfo_get_length(message) == 1 &&
+-                 shard_get(badge, key, &key) == PROTECTED_RPC_OK;
+-        message = seL4_ReplyRecvWithMRs(endpoint, seL4_MessageInfo_new(ok ? 0 : 1, 0, 0, 1),
+-                                        &badge, &key, NULL, NULL, NULL);
++        unsigned count = seL4_MessageInfo_get_length(message);
++        int ok = shard_get(badge, w, count) == PROTECTED_RPC_OK;
++        seL4_MessageInfo_t reply = seL4_MessageInfo_new(ok ? 0 : 1, 0, 0, ok ? count : 0);
++        message = seL4_ReplyRecvWithMRs(endpoint, reply, &badge, &w[0], &w[1], &w[2], &w[3]);
+     }
+ }
+ #endif
