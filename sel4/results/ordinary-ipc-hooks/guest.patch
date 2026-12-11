@@ -1,0 +1,11 @@
+--- a/sel4/sel4test/sel4_ipc_validate.c
++++ b/sel4/sel4test/sel4_ipc_validate.c
+@@ -214,7 +214,7 @@
+     val_report("timer-floor", 0, before, after);
+     printf("SEL4_IPCVAL_DONE counters=%s stock=%s up_local_fence=%s asid_reuse=%s\n",
+            config_set(CONFIG_BLACKPARROT_IPC_COUNTERS) ? "on" : "off",
+-           config_set(CONFIG_BLACKPARROT_STOCK_IPC) ? "on" : "off",
++           "see-image-manifest",
+            config_set(CONFIG_BLACKPARROT_UP_LOCAL_FENCE) ? "on" : "off",
+            config_set(CONFIG_BLACKPARROT_ASID_REUSE) ? "on" : "off");
+     return sel4test_get_result();
