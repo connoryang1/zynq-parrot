@@ -19,6 +19,18 @@ The single-client B+tree multi-get saves 22.5% of cycles with a live service. Th
 
 The persistent GeoJSON and two-client B+tree measurements used the same protected bitstream. Against a matched FPGA build with the existing hardware contexts, adding protected RPC required 2,378 LUTs and 2,641 registers, with identical block RAM and DSP usage. [Hardware cost, timing and bitstream identity](../asidtag-r3-area/README.md)
 
+## Cost relative to calling in the same process
+
+| Workload and timed interval | Extra cycles with ordinary IPC | Extra cycles with protected RPC |
+| --- | ---: | ---: |
+| B+tree, 64 requests to an already-running service | 54.85% | 20.12% |
+| GeoJSON, processing 512 distinct records with a live parser | 6.99% | 2.50% |
+| GeoJSON, complete worker lifetime for those records | 31.16% | 27.40% |
+
+Each entry is the median within-boot percentage increase over the direct in-process implementation. The parser uses the same two-record batches on all three paths. About 90.9% of the protected parser's extra cycles over direct execution occur outside report processing (median across six boots). That interval includes worker preparation, initialization, close and teardown. The available timestamps do not resolve the individual costs in that interval.
+
+The B+tree direct control runs first and calls the service function locally for each key. Each isolated implementation processes all keys in a request in one round trip. Each boot contributes one direct pass and the mean of the two passes for each isolated path. These are application costs relative to a specific direct implementation. The comparisons include differences in calling conventions, data movement and process setup where timed. [Per-boot cycles](direct-controls.csv) · [Reproduction script](direct_controls.py) · [Parser inputs and rotated guest logs](https://github.com/connoryang1/zynq-parrot/tree/42423bfd2b906f45a2c89458f266de0e2b9c22ce/software/results/event-report/distinct-days) · [B+tree inputs and guest logs](../kvapp-request-size/four-key-copied/register-ipc/shared-page/matched/README.md)
+
 ## Register-message and batching experiments
 
 ![RPC speedups for JSON and B+tree](rpc-comparison.png)
