@@ -43,6 +43,13 @@ static uint64_t shared_page[PRPC_SHARED_SIZE/8] __attribute__((aligned(4096)));
 static uint64_t caller_stack[PRPC_STACK_SIZE/8] __attribute__((aligned(4096)));
 static uint64_t server_stack[PRPC_STACK_SIZE/8] __attribute__((aligned(4096)));
 
+#ifdef PRPC_GRAPHITE_TEST
+/* The shaper uses a normal private heap. Its program and the caller's font
+ * stay in their original disjoint image mappings. */
+static uint64_t graphite_heap_leaf[512] __attribute__((aligned(4096)));
+static unsigned char graphite_heap[0x100000] __attribute__((aligned(4096)));
+#endif
+
 static uint64_t server_satp_value __attribute__((used));
 static uint64_t monitor_sp __attribute__((used));
 static volatile uint64_t unexpected_mcause;
@@ -152,7 +159,21 @@ static void __attribute__((used, noinline, noreturn)) machine_finish(void)
     separated &= caller_leaf[(CALLER_SHARED_VA >> 12) + i]
                  == server_leaf[(SERVER_SHARED_VA >> 12) + i];
   }
-#ifdef PRPC_WORKLOAD_TEST
+#if defined(PRPC_GRAPHITE_TEST)
+  rpc_data_write(RPC_CAPABILITY);
+  const uint64_t revoke = rpc_control(bp_rpc_control_word(
+      BP_RPC_CONTROL_REVOKE, BP_RPC_FIELD_TOKEN, 0));
+  int pass = report[0] == UINT64_C(0x4752415048495445) && separated &&
+             !unexpected_mcause && revoke == BP_RPC_CONTROL_OK;
+  bp_print_string("GRAPHITE report ");
+  for (unsigned i = 0; i < 32; ++i) { bp_hprint_uint64(report[i]); bp_print_string(" "); }
+  bp_print_string(" separated/revoke "); bp_hprint_uint64(separated); bp_hprint_uint64(revoke);
+  bp_print_string(" trap "); bp_hprint_uint64(unexpected_mcause);
+  bp_hprint_uint64(unexpected_mepc); bp_hprint_uint64(unexpected_mtval);
+  bp_print_string("\n");
+  if (pass) bp_print_string("[BSG-PASS] Graphite glyphs and positions\n");
+  else bp_print_string("[BSG-FAIL] Graphite shaping\n");
+#elif defined(PRPC_WORKLOAD_TEST)
   const prpc_benchmark_report *bench = (const void *)(shared_page + PRPC_REPORT_OFFSET/8);
   rpc_data_write(RPC_CAPABILITY);
   const uint64_t query = rpc_control(bp_rpc_control_word(
@@ -269,6 +290,11 @@ int main(void)
     map_low_page(server_leaf, SERVER_STACK_VA + i * 4096, server_stack + i * 512, rw);
   }
 
+#ifdef PRPC_GRAPHITE_TEST
+  server_middle[1] = pointer_pte(graphite_heap_leaf);
+  for (unsigned i = 0; i < sizeof(graphite_heap)/4096; ++i)
+    graphite_heap_leaf[i] = leaf_pte(graphite_heap + 4096*i, rw);
+#endif
   const uint64_t caller_satp = SV39_MODE
                                | (physical_address(caller_root) >> 12);
   server_satp_value = SV39_MODE | (UINT64_C(1) << SATP_ASID_SHIFT)
