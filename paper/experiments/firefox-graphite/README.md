@@ -17,8 +17,8 @@ Install Debian's fonts-sil-padauk package and unpack the official Mozilla Firefo
 taskset -c 0-3 python3 run.py /path/to/firefox/firefox layout.json --pairs 6
 ```
 
-## Hardware comparison status
+## Protected RPC and RLBox on the same FPGA
 
-Upstream Graphite 1.3.15 cross-compiled to a static RISC-V library using the project's GCC 15.2 toolchain. This is a compile check. The existing BlackParrot library backend lacks the host callbacks used to obtain font tables in Gecko. Gecko can also request glyph advances from the host depending on the font. Preloading font tables in the worker is an alternative interface. A performance comparison would need to account for that setup and verify matching glyph IDs and positions on identical text runs before comparing cycles on the same processor. No protected Graphite execution is included in these timings.
+A subsequent experiment implemented synchronous font-table callbacks and ran both isolated versions of Graphite 1.3.15 on the same 20 MHz BlackParrot. On the Burmese paragraph above, shaped as one segment, protected RPC took **419 ms** for warm shaping and RLBox with Firefox-style whole-table callbacks took **1,307 ms** (3.12×). Every call matched all 739 reference glyph IDs and x/y positions. The FPGA comparison measures the isolated shaping library. The desktop experiment above measures paragraph layout inside the browser. [FPGA implementation, raw trials and measurement boundaries](https://github.com/connoryang1/zynq-parrot/tree/154d79995eb10e2dd088eb1c85100e1dcc786285/testing/graphite)
 
 [Firefox Graphite shaper](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_RELEASE/gfx/thebes/gfxGraphiteShaper.cpp) · [Firefox RLBox documentation](https://firefox-source-docs.mozilla.org/rlbox/index.html)
