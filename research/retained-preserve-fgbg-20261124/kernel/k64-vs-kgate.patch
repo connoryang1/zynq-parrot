@@ -1,0 +1,936 @@
+--- a/arch/riscv/kernel/asm-offsets.c
++++ b/arch/riscv/kernel/asm-offsets.c
+@@ -21,6 +21,8 @@
+ void asm_offsets(void)
+ {
+ 	OFFSET(TASK_THREAD_RA, task_struct, thread.ra);
++	OFFSET(TASK_TI_BP_MODE, task_struct, thread_info.bp_mode);
++	OFFSET(TASK_TI_BP_KSLOT, task_struct, thread_info.bp_kslot);
+ 	OFFSET(TASK_THREAD_SP, task_struct, thread.sp);
+ 	OFFSET(TASK_THREAD_S0, task_struct, thread.s[0]);
+ 	OFFSET(TASK_THREAD_S1, task_struct, thread.s[1]);
+--- a/arch/riscv/kernel/entry.S
++++ b/arch/riscv/kernel/entry.S
+@@ -44,6 +44,32 @@
+ 	REG_S x5,  PT_T0(sp)
+ 	save_from_x6_to_x31
+ 
++	/* k55: a mode-17 (code+data replay) task fires the shared kernel code
++	 * table at trap entry instead of at do_futex, so the trap/syscall entry
++	 * path (_save_context .. do_futex, ~20 serial misses after a thrashing
++	 * turn) streams in on the replay lanes. t0 is reloaded below. */
++	lbu t0, TASK_TI_BP_MODE(tp)
++	addi t0, t0, -17
++	bnez t0, 1f
++	/* k62: the code table fires here only for FUTEX_WAKE (below): with a
++	 * hardware-recorded table, setup-time traps (page faults after long user
++	 * runs) would otherwise open its one-shot learning window. */
++	/* k61: a FUTEX_WAKE ecall fires the task's hardware-recorded kernel
++	 * data slot here rather than in do_futex, so the recorder's window
++	 * (and the replay) covers the syscall entry path's stack/task lines. */
++	csrr t0, CSR_CAUSE
++	addi t0, t0, -EXC_SYSCALL
++	bnez t0, 1f
++	addi t0, a7, -__NR_futex
++	bnez t0, 1f
++	andi t0, a1, 0x7f
++	addi t0, t0, -1
++	bnez t0, 1f
++	csrw 0x5c0, zero
++	lbu t0, TASK_TI_BP_KSLOT(tp)
++	csrw 0x9c3, t0
++1:
++
+ 	/*
+ 	 * Disable user-mode memory access as it should only be set in the
+ 	 * actual user copy routines.
+--- a/arch/riscv/kernel/process.c
++++ b/arch/riscv/kernel/process.c
+@@ -98,7 +98,9 @@
+ 
+ 	for (i = 0; i < BP_PREVIEW_ADDRS; i++)
+ 		pinned |= !!task->thread.bp_preview_pin[i];
++	pinned |= !!task->thread.bp_replay_npages;
+ 	WRITE_ONCE(task->thread.bp_preview_phys_mode, 0);
++	WRITE_ONCE(task->thread_info.bp_mode, 0);
+ 	WRITE_ONCE(task->thread.bp_preview_replay_state, 0);
+ 	WRITE_ONCE(task->thread.bp_preview_phys_mm, NULL);
+ 	for (i = 0; i < BP_PREVIEW_ADDRS; i++)
+@@ -142,6 +144,17 @@
+ 		if (page)
+ 			unpin_user_page(page);
+ 	}
++	/* The footprint's slot entries may still name these pages, but the
++	 * replay state above is cleared, so no hook can trigger the slot again;
++	 * a later owner reprograms the entries before arming it.
++	 */
++	if (task->thread.bp_replay_npages) {
++		unpin_user_pages(task->thread.bp_replay_pages,
++				 task->thread.bp_replay_npages);
++		kfree(task->thread.bp_replay_pages);
++		task->thread.bp_replay_pages = NULL;
++		task->thread.bp_replay_npages = 0;
++	}
+ 	return 0;
+ }
+ 
+@@ -163,6 +176,7 @@
+ 	}
+ 	WRITE_ONCE(task->thread.bp_preview_phys_mm, any ? task->mm : NULL);
+ 	WRITE_ONCE(task->thread.bp_preview_phys_mode, 0);
++	WRITE_ONCE(task->thread_info.bp_mode, 0);
+ 	WRITE_ONCE(task->thread.bp_preview_replay_state, 0);
+ 	return 0;
+ }
+@@ -274,8 +288,11 @@
+ 	       sizeof(dst->thread.bp_preview_paddr));
+ 	dst->thread.bp_preview_phys_mm = NULL;
+ 	dst->thread.bp_preview_phys_mode = 0;
++	dst->thread_info.bp_mode = 0;
+ 	dst->thread.bp_preview_replay_slot = 0;
+ 	dst->thread.bp_preview_replay_state = 0;
++	dst->thread.bp_replay_pages = NULL;
++	dst->thread.bp_replay_npages = 0;
+ 	/* clear entire V context, including datap for a new task */
+ 	memset(&dst->thread.vstate, 0, sizeof(struct __riscv_v_ext_state));
+ 
+@@ -298,8 +315,11 @@
+ 	       sizeof(p->thread.bp_preview_paddr));
+ 	p->thread.bp_preview_phys_mm = NULL;
+ 	p->thread.bp_preview_phys_mode = 0;
++	p->thread_info.bp_mode = 0;
+ 	p->thread.bp_preview_replay_slot = 0;
+ 	p->thread.bp_preview_replay_state = 0;
++	p->thread.bp_replay_pages = NULL;
++	p->thread.bp_replay_npages = 0;
+ 	p->thread.bp_preview_hook_count = 0;
+ 	p->thread.bp_preview_last_hook_cycles = 0;
+ 	memset(p->thread.bp_preview_guard_count, 0,
+@@ -331,3 +351,8 @@
+ 	p->thread.sp = (unsigned long)childregs; /* kernel sp */
+ 	return 0;
+ }
++
++struct task_struct *bp_phase_task;
++struct bp_phase_rec bp_phase_ring[BP_PHASE_RING];
++unsigned int bp_phase_n;
++unsigned long bp_replay_drain_limit;
+--- a/arch/riscv/kernel/setup.c
++++ b/arch/riscv/kernel/setup.c
+@@ -259,8 +259,10 @@
+ 
+ extern void __init init_rt_signal_env(void);
+ 
++#define BPFILT(tag) do { unsigned long _v; __asm__ volatile("csrr %0, 0x805" : "=r"(_v)); pr_warn("BPFILT %s ovf=%lu sticky=%lu denied=%lu\n", tag, _v & 1, (_v >> 1) & 0x7f, (_v >> 8) & 0x1fff); } while (0)
+ void __init setup_arch(char **cmdline_p)
+ {
++	BPFILT("setup_arch");
+ 	parse_dtb();
+ 	setup_initial_init_mm(_stext, _etext, _edata, _end);
+ 
+@@ -273,6 +275,7 @@
+ 
+ 	efi_init();
+ 	paging_init();
++	BPFILT("paging_init");
+ 
+ 	/* Parse the ACPI tables for possible boot-time configuration */
+ 	acpi_boot_table_init();
+--- a/arch/riscv/kernel/time.c
++++ b/arch/riscv/kernel/time.c
+@@ -30,6 +30,13 @@
+ 
+ 		of_node_put(cpu);
+ 		riscv_timebase = prop;
++		/* BlackParrot FPGA (k41): mtime counts core cycles (CLINT mtimesel
++		 * resets to the core clock), but the device tree says 10 MHz, so
++		 * HZ=250 ticked every 40k cycles and CFS slices were ~7.5k cycles.
++		 * Declare a 1 GHz timebase so ticks, slices and timeouts have the
++		 * cycle spacing of a 1 GHz core (one tick = 4M cycles). Wall-clock
++		 * time inside the guest then runs slower than real time. */
++		riscv_timebase = 1000000000;
+ 		of_clk_init(NULL);
+ 	} else {
+ 		status = acpi_get_table(ACPI_SIG_RHCT, 0, (struct acpi_table_header **)&rhct);
+--- a/arch/riscv/include/asm/processor.h
++++ b/arch/riscv/include/asm/processor.h
+@@ -92,6 +92,9 @@
+ 	unsigned char bp_preview_phys_mode;
+ 	unsigned char bp_preview_replay_slot;
+ 	unsigned char bp_preview_replay_state;
++	/* PR_BP_REPLAY_FOOTPRINT: pinned user pages backing the slot entries. */
++	struct page **bp_replay_pages;
++	unsigned int bp_replay_npages;
+ 	unsigned long bp_preview_hook_count;
+ 	unsigned long bp_preview_last_hook_cycles;
+ 	/* Diagnostic counts for each incoming context-switch guard outcome. */
+--- a/arch/riscv/include/asm/switch_to.h
++++ b/arch/riscv/include/asm/switch_to.h
+@@ -73,6 +73,50 @@
+ extern struct task_struct *__switch_to(struct task_struct *,
+ 				       struct task_struct *);
+ 
++/* Phase stamps for one tracked task (prctl PR_BP_PHASE): raw cycle counter
++ * and I/D/L2 miss CSR at its wakeup (0), at context_switch to it (1) and just
++ * before __switch_to to it (2). Two CSR reads and stores per point, no calls,
++ * so the measured switch path is barely perturbed. Read once per cell. */
++#define BP_PHASE_RING 512
++/* st[0]: data-replay status (CSR 0x9c3) after the drain point (k == 2);
++ * st[1]: status when the tracked task leaves the CPU (riscv_bp_phase_leave). */
++struct bp_phase_rec { unsigned long c[3], m[3], st[2]; };
++extern struct task_struct *bp_phase_task;
++extern struct bp_phase_rec bp_phase_ring[BP_PHASE_RING];
++extern unsigned int bp_phase_n;
++extern unsigned long bp_replay_drain_limit;
++static __always_inline void riscv_bp_phase(struct task_struct *t, int k)
++{
++	unsigned long c, m;
++	struct bp_phase_rec *r;
++
++	if (likely(READ_ONCE(bp_phase_task) != t))
++		return;
++	asm volatile("csrr %0, 0xcc0" : "=r"(c) : : "memory");
++	asm volatile("csrr %0, 0x805" : "=r"(m) : : "memory");
++	/* BP_MISS_LOG marker HINTs (andi x0, x0, imm): 0x7f2/3/4 for k = 0/1/2. */
++	if (k == 0)
++		asm volatile("andi x0, x0, 0x7f2" ::: "memory");
++	else if (k == 1)
++		asm volatile("andi x0, x0, 0x7f3" ::: "memory");
++	else
++		asm volatile("andi x0, x0, 0x7f4" ::: "memory");
++	if (k == 0)
++		bp_phase_n++;
++	r = &bp_phase_ring[bp_phase_n % BP_PHASE_RING];
++	r->c[k] = c;
++	r->m[k] = m;
++	if (k == 2)
++		asm volatile("csrr %0, 0x9c3" : "=r"(r->st[0]) : : "memory");
++}
++static __always_inline void riscv_bp_phase_leave(struct task_struct *prev)
++{
++	if (likely(READ_ONCE(bp_phase_task) != prev))
++		return;
++	asm volatile("andi x0, x0, 0x7f6" ::: "memory");
++	asm volatile("csrr %0, 0x9c3" : "=r"(bp_phase_ring[bp_phase_n % BP_PHASE_RING].st[1]) : : "memory");
++}
++
+ #define switch_to(prev, next, last)			\
+ do {							\
+ 	struct task_struct *__prev = (prev);		\
+@@ -83,6 +127,8 @@
+ 		__switch_to_vector(__prev, __next);	\
+ 	riscv_bp_preview_late(__next);			\
+ 	riscv_bp_replay_late(__next);			\
++	riscv_bp_replay_drain(__next);			\
++	riscv_bp_phase(__next, 2);			\
+ 	((last) = __switch_to(__prev, __next));		\
+ } while (0)
+ 
+@@ -214,7 +260,8 @@
+ 
+ 	if ((READ_ONCE(task->thread.bp_preview_phys_mode) != 9
+ 	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 10
+-	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 12)
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 12
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 18)
+ 	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
+ 	    || !task->mm)
+@@ -227,12 +274,43 @@
+ 		   READ_ONCE(task->thread.bp_preview_hook_count) + 1);
+ }
+ 
++/* Mode sixteen launches the same tagged data slot plus the firmware code
++ * prefix as mode ten, but at the final switch to the task (end of the
++ * previous task's turn) instead of at its wakeup. It measures the trigger
++ * point alone: the footprint and the hardware path are identical.
++ */
++static __always_inline void riscv_bp_replay_switch(struct task_struct *next)
++{
++	unsigned char m = READ_ONCE(next->thread.bp_preview_phys_mode);
++
++	/* Modes 19/20: as 16/17 but data slot only (no kernel code prefix).
++	 * Only the first switch-in after a wakeup replays (state 2, armed in
++	 * try_to_wake_up): a preempted task switched back in has not been away
++	 * long, and replaying on every switch-in fired 2.5-3.7 full replays plus
++	 * drains per handoff on the board (k39, board-k38-hooks). */
++	if ((m != 16 && m != 17 && m != 19 && m != 20)
++	    || READ_ONCE(next->thread.bp_preview_replay_state) != 2
++	    || READ_ONCE(next->thread.bp_preview_phys_mm) != next->mm
++	    || !next->mm)
++		return;
++	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
++	if (m == 16 || m == 17)
++		asm volatile("csrw 0x5c0, zero" ::: "memory");
++	asm volatile("csrw 0x9c3, %0"
++		     : : "r"((unsigned long)READ_ONCE(next->thread.bp_preview_replay_slot))
++		     : "memory");
++	WRITE_ONCE(next->thread.bp_preview_hook_count,
++		   READ_ONCE(next->thread.bp_preview_hook_count) + 1);
++}
++
+ /* Arm mode eleven only after a successful wake. A configured-but-unarmed task
+  * can be preempted before it blocks without consuming its future replay.
+  */
+ static __always_inline void riscv_bp_replay_arm_late(struct task_struct *task)
+ {
+-	if (READ_ONCE(task->thread.bp_preview_phys_mode) != 11
++	unsigned char m = READ_ONCE(task->thread.bp_preview_phys_mode);
++
++	if ((m != 11 && m != 16 && m != 17 && m != 19 && m != 20)
+ 	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
+ 	    || !task->mm)
+@@ -243,6 +321,43 @@
+ /* Consume one successful-wakeup arm at the final architecture hook. Returning
+  * the state to configured prevents later reschedules from replaying again.
+  */
++/* Modes seventeen (trigger at switch) and eighteen (trigger at wake) wait
++ * here, late in context_switch and after the address-space switch, until the
++ * tagged data replay has drained. Replay fills install only while the D-cache
++ * is free of demand misses, so a switch path that keeps missing starves them
++ * and the incoming task then runs before its lines arrive. This status loop
++ * does not miss, so the remaining replay proceeds at full rate. Bounded: the
++ * wait gives up after BP_REPLAY_DRAIN_POLLS status reads.
++ */
++#define BP_REPLAY_DRAIN_POLLS 65536
++static __always_inline void riscv_bp_replay_drain(struct task_struct *task)
++{
++	unsigned long status, n, limit, t0, t1;
++
++	if ((READ_ONCE(task->thread.bp_preview_phys_mode) != 17
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 18
++	     && READ_ONCE(task->thread.bp_preview_phys_mode) != 20)
++	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
++	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
++	    || !task->mm)
++		return;
++	/* k64: PR_BP_DRAIN_LIMIT stops waiting after that many cycles and lets
++	 * the rest of the data replay finish under the return path, whose misses
++	 * are mostly instruction misses on the separate I-UCE. */
++	limit = READ_ONCE(bp_replay_drain_limit);
++	asm volatile("csrr %0, 0xcc0" : "=r"(t0) : : "memory");
++	for (n = 0; n < BP_REPLAY_DRAIN_POLLS; ++n) {
++		asm volatile("csrr %0, 0x9c3" : "=r"(status) : : "memory");
++		if (!(status & (0xfUL | (7UL << 60))))
++			break;
++		if (limit) {
++			asm volatile("csrr %0, 0xcc0" : "=r"(t1) : : "memory");
++			if (t1 - t0 >= limit)
++				break;
++		}
++	}
++}
++
+ static __always_inline void riscv_bp_replay_late(struct task_struct *task)
+ {
+ 	unsigned long slot, start, end;
+--- a/arch/riscv/include/asm/thread_info.h
++++ b/arch/riscv/include/asm/thread_info.h
+@@ -60,6 +60,11 @@
+ 	long			user_sp;	/* User stack pointer */
+ 	int			cpu;
+ 	unsigned long		syscall_work;	/* SYSCALL_WORK_ flags */
++	/* k55: copy of thread.bp_preview_phys_mode, in the line the trap
++	 * entry already loads (kernel_sp), for the entry-time replay fire. */
++	unsigned char		bp_mode;
++	/* k61: kernel replay slot (2 + context slot) fired at FUTEX_WAKE entry */
++	unsigned char		bp_kslot;
+ };
+ 
+ /*
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -1,3 +1,6 @@
++/* k60: replay tables are recorded by hardware (BP_REPLAY_HWREC); the kernel
++ * keeps its trigger points but programs no D entries and learns nothing. */
++#define BP_HWREC 1
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+  *  linux/kernel/sys.c
+@@ -73,12 +76,14 @@
+ 
+ #include <linux/uaccess.h>
+ #include <asm/io.h>
++#include <asm/switch_to.h>
+ #include <asm/unistd.h>
+ #ifdef CONFIG_RISCV
+ #include <asm/processor.h>
+ #endif
+ 
+ #include "uid16.h"
++#include <linux/kallsyms.h>
+ 
+ #if defined(CONFIG_RISCV) && defined(CONFIG_64BIT) && defined(CONFIG_MMU)
+ #include <asm/asm-extable.h>
+@@ -2558,6 +2563,169 @@
+ 	return sizeof(mm->saved_auxv);
+ }
+ 
++/* k47: shared kernel-data slot. FUTEX_WAKE by a ping-pong task touches both
++ * tasks' kernel stacks (futex_q lives on the waiter's stack), both
++ * task_structs and the run queue, all evicted by the waker's turn. Slot 2
++ * holds those lines for the last two tasks that configured with
++ * PR_BP_REPLAY_FP_KDATA (offsets measured from miss-log windows,
++ * board-r18-k47d); it is replayed at FUTEX_WAKE entry by those tasks only. */
++pid_t bp_kd_pid[2];
++static unsigned long bp_kd_lines[2][128];
++static unsigned int bp_kd_n[2], bp_kd_nb[2];
++
++static unsigned long bp_kd_va2pa(unsigned long va)
++{
++	return (is_vmalloc_addr((void *)va)
++		? page_to_phys(vmalloc_to_page((void *)va)) + offset_in_page(va)
++		: __pa(va)) & ~63UL;
++}
++
++/* k52: learning. While a record's task (configured with KLEARN) runs its
++ * first BP_KL_ROUNDS FUTEX_WAKE calls, the core D-miss trace (CSR 0x805-0x807,
++ * BP_CACHE_MISS_TRACE) is armed around futex_wake; lines that miss in at least
++ * half of those calls and are not yet in the record join it, and the slot is
++ * rewritten. This captures the wake path's kernel data that no static list
++ * names (slab objects, page tables, firmware data). */
++#define BP_KL_ROUNDS 8
++#define BP_KL_CAND 160
++static unsigned long bp_kl_cand[2][BP_KL_CAND];
++static unsigned char bp_kl_cnt[2][BP_KL_CAND];
++static unsigned int bp_kl_nc[2], bp_kl_rounds[2], bp_kl_on[2], bp_kl_pending[2];
++static int bp_kd_write(pid_t who);
++
++int bp_kl_learning(pid_t pid)
++{
++	int r = bp_kd_pid[0] == pid ? 0 : bp_kd_pid[1] == pid ? 1 : -1;
++
++	if (BP_HWREC)
++		return -1;
++	if (r < 0 || !pid || !bp_kl_on[r])
++		return -1;
++	if (bp_kl_pending[r] && bp_kd_write(pid) == 0)
++		bp_kl_pending[r] = 0;
++	return bp_kl_rounds[r] < BP_KL_ROUNDS ? r : -1;
++}
++
++void bp_kl_collect(int r)
++{
++	unsigned long st, e, line;
++	unsigned int nd, i, c, k, added = 0;
++
++	asm volatile("csrw 0x805, %0" : : "r"(0UL) : "memory");
++	asm volatile("csrr %0, 0x805" : "=r"(st) : : "memory");
++	nd = (st >> 9) & 0x1ff;
++	if (nd > 256)
++		nd = 256;
++	for (i = 0; i < nd; i++) {
++		asm volatile("csrw 0x806, %0" : : "r"((1UL << 8) | i) : "memory");
++		asm volatile("nop; nop; nop" ::: "memory");
++		asm volatile("csrr %0, 0x807" : "=r"(e) : : "memory");
++		line = (e & 0xfffffffUL) << 6;
++		for (c = 0; c < bp_kl_nc[r]; c++)
++			if (bp_kl_cand[r][c] == line)
++				break;
++		if (c < bp_kl_nc[r]) {
++			if (bp_kl_cnt[r][c] < 255)
++				bp_kl_cnt[r][c]++;
++		} else if (bp_kl_nc[r] < BP_KL_CAND) {
++			bp_kl_cand[r][bp_kl_nc[r]] = line;
++			bp_kl_cnt[r][bp_kl_nc[r]++] = 1;
++		}
++	}
++	if (++bp_kl_rounds[r] < BP_KL_ROUNDS)
++		return;
++	for (c = 0; c < bp_kl_nc[r] && bp_kd_n[r] < 128; c++) {
++		if (bp_kl_cnt[r][c] < BP_KL_ROUNDS / 2)
++			continue;
++		for (k = 0; k < bp_kd_n[r]; k++)
++			if (bp_kd_lines[r][k] == bp_kl_cand[r][c])
++				break;
++		if (k == bp_kd_n[r]) {
++			bp_kd_lines[r][bp_kd_n[r]++] = bp_kl_cand[r][c];
++			added++;
++		}
++	}
++	pr_info("BPKL pid=%d cand=%u added=%u record=%u\n", bp_kd_pid[r], bp_kl_nc[r], added, bp_kd_n[r]);
++	if (bp_kd_write(bp_kd_pid[r]))
++		bp_kl_pending[r] = 1;
++}
++
++static int bp_kd_write(pid_t who)
++{
++	unsigned long rq, entry, status, flags;
++	unsigned int k, s, i, tot = 0;
++	unsigned long rqv = kallsyms_lookup_name("runqueues");
++
++	local_irq_save(flags);
++	asm volatile("csrr %0, 0x9c3" : "=r"(status) : : "memory");
++	if (status & (0xfUL | (7UL << 60))) {
++		local_irq_restore(flags);
++		return -EBUSY;
++	}
++#define BP_KD_PUT(pa) do { entry = (2UL << 45) | ((unsigned long)(tot >> 5) << 48) \
++		| ((unsigned long)(tot & 31) << 40) | (pa); \
++		if (!BP_HWREC) asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory"); tot++; } while (0)
++	/* k53: learned wake-miss lines first (they are what the wake syscall
++	 * demands soonest and were truncated at the 256-line slot limit when
++	 * appended last), skipping any inside the fixed rq ranges. */
++	rq = rqv ? __pa(rqv + per_cpu_offset(0)) & ~63UL : 0;
++	for (s = 0; s < 2; s++)
++		for (i = bp_kd_nb[s]; i < bp_kd_n[s] && tot < 256; i++) {
++			unsigned long pa = bp_kd_lines[s][i];
++			if (rq && pa >= rq && pa < rq + 0xdc0)
++				continue;
++			BP_KD_PUT(pa);
++		}
++	if (rqv) {
++		for (k = 0; k < 0x240 && tot < 256; k += 64)
++			BP_KD_PUT(rq + k);
++		for (k = 0x900; k < 0xdc0 && tot < 256; k += 64)
++			BP_KD_PUT(rq + k);
++	}
++	for (s = 0; s < 2; s++)
++		for (i = 0; i < bp_kd_nb[s] && tot < 256; i++)
++			BP_KD_PUT(bp_kd_lines[s][i]);
++#undef BP_KD_PUT
++	status = 2 | ((unsigned long)(tot & 63) << 2) | ((unsigned long)(tot >> 6) << 32) | (1UL << 63);
++	asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
++	local_irq_restore(flags);
++	pr_info("BPKD pid=%d lines=%u\n", who, tot);
++	return 0;
++}
++
++static int bp_kd_build(struct task_struct *me, int learn)
++{
++	unsigned long st = (unsigned long)task_stack_page(me), *l;
++	unsigned int n = 0, k, s;
++
++	/* Replace the older record unless this task already holds one. */
++	s = bp_kd_pid[0] == me->pid ? 0 : bp_kd_pid[1] == me->pid ? 1 : (bp_kd_n[0] > bp_kd_n[1] ? 1 : 0);
++	if (bp_kd_pid[0] != me->pid && bp_kd_pid[1] != me->pid) {
++		/* oldest out: shift record 1 into 0, new goes to 1 */
++		memcpy(bp_kd_lines[0], bp_kd_lines[1], sizeof(bp_kd_lines[0]));
++		bp_kd_n[0] = bp_kd_n[1]; bp_kd_nb[0] = bp_kd_nb[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
++		memcpy(bp_kl_cand[0], bp_kl_cand[1], sizeof(bp_kl_cand[0]));
++		memcpy(bp_kl_cnt[0], bp_kl_cnt[1], sizeof(bp_kl_cnt[0]));
++		bp_kl_nc[0] = bp_kl_nc[1]; bp_kl_rounds[0] = bp_kl_rounds[1];
++		bp_kl_on[0] = bp_kl_on[1]; bp_kl_pending[0] = bp_kl_pending[1];
++	}
++	l = bp_kd_lines[s];
++	l[n++] = bp_kd_va2pa(st);
++	for (k = 0; k < 32; k++)
++		l[n++] = bp_kd_va2pa(st + THREAD_SIZE - (k + 1) * 64);
++	for (k = 0; k * 64 < arch_task_struct_size + 64 && n < 92; k++)
++		l[n++] = __pa(((unsigned long)me & ~63UL) + k * 64);
++	for (k = 0; k < 4 && n < 96; k++)
++		l[n++] = __pa(((unsigned long)me->mm & ~63UL) + k * 64);
++	bp_kd_n[s] = n;
++	bp_kd_nb[s] = n;
++	bp_kd_pid[s] = me->pid;
++	bp_kl_nc[s] = 0; bp_kl_rounds[s] = 0; bp_kl_pending[s] = 0;
++	bp_kl_on[s] = learn;
++
++	return bp_kd_write(me->pid);
++}
++
+ SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,
+ 		unsigned long, arg4, unsigned long, arg5)
+ {
+@@ -3030,7 +3198,7 @@
+ 		break;
+ 	}
+ 	case PR_BP_PREVIEW_ENABLE:
+-		if (arg2 > 14 || arg3 || arg4 || arg5) {
++		if ((arg2 > 14 && (arg2 < 16 || arg2 > 20)) || arg3 || arg4 || arg5) {
+ 			error = -EINVAL;
+ 			break;
+ 		}
+@@ -3039,12 +3207,14 @@
+ 			error = -ENOENT;
+ 			break;
+ 		}
+-		if (arg2 >= 9 && arg2 <= 12
++		if (((arg2 >= 9 && arg2 <= 12) || (arg2 >= 16 && arg2 <= 20))
+ 		    && !READ_ONCE(me->thread.bp_preview_replay_state)) {
+ 			error = -ENOENT;
+ 			break;
+ 		}
+ 		WRITE_ONCE(me->thread.bp_preview_phys_mode, (unsigned char)arg2);
++		WRITE_ONCE(me->thread_info.bp_kslot, (unsigned char)(2 + (READ_ONCE(me->thread.bp_preview_replay_slot) & 1)));
++		WRITE_ONCE(me->thread_info.bp_mode, (unsigned char)arg2);
+ 		error = 0;
+ 		break;
+ 	case PR_BP_PREVIEW_REPLAY_CONFIG: {
+@@ -3095,7 +3265,7 @@
+ 					| ((unsigned long)index << 40)
+ 					| (paddr + line * 64);
+ 
+-				asm volatile("csrw 0x9c1, %0" : : "r"(entry)
++				if (!BP_HWREC) asm volatile("csrw 0x9c1, %0" : : "r"(entry)
+ 					     : "memory");
+ 				index++;
+ 			}
+@@ -3119,6 +3289,260 @@
+ replay_config_out:
+ 		break;
+ 	}
++	case PR_BP_DRAIN_LIMIT:
++		WRITE_ONCE(bp_replay_drain_limit, arg2);
++		error = 0;
++		break;
++	case PR_BP_PHASE: {
++		unsigned int n = READ_ONCE(bp_phase_n), cnt;
++
++		if (!arg2) {
++			WRITE_ONCE(bp_phase_task, NULL);
++			barrier();
++			bp_phase_n = 0;
++			memset(bp_phase_ring, 0, sizeof(bp_phase_ring));
++			barrier();
++			WRITE_ONCE(bp_phase_task, me);
++			error = 0;
++			break;
++		}
++		WRITE_ONCE(bp_phase_task, NULL);
++		barrier();
++		cnt = min3(n, (unsigned int)arg3, (unsigned int)BP_PHASE_RING);
++		/* records 1..n live at index n % RING; copy the last cnt in order */
++		for (unsigned int i = 0; i < cnt; ++i) {
++			unsigned int idx = (n - cnt + 1 + i) % BP_PHASE_RING;
++			if (copy_to_user((void __user *)arg2 + i * sizeof(struct bp_phase_rec),
++					 &bp_phase_ring[idx], sizeof(struct bp_phase_rec))) {
++				error = -EFAULT;
++				break;
++			}
++		}
++		if (error != -EFAULT)
++			error = cnt;
++		break;
++	}
++	case PR_BP_REPLAY_FOOTPRINT: {
++		/* see bp_kd_build() */
++		unsigned int slot = arg2, n = arg4, nk = 0, i, npages = 0;
++		unsigned long __user *uaddrs = (unsigned long __user *)arg3;
++		unsigned long *paddr = NULL, flags, status, kline[96];
++		unsigned long *uva = NULL;
++		struct page **pages = NULL;
++
++		if (!me->mm || num_possible_cpus() != 1) {
++			error = -EOPNOTSUPP;
++			break;
++		}
++		if (slot >= 2 || (arg5 & ~(PR_BP_REPLAY_FP_KERNEL | PR_BP_REPLAY_FP_KSWITCH | PR_BP_REPLAY_FP_KDATA | PR_BP_REPLAY_FP_KLEARN))) {
++			error = -EINVAL;
++			break;
++		}
++		if (arg5 & PR_BP_REPLAY_FP_KERNEL) {
++			/* Switch-in reads the top of the kernel stack (saved
++			 * context) and the head of task_struct (thread state,
++			 * scheduling fields). Both are in the linear map. */
++			unsigned long top = (unsigned long)task_stack_page(me)
++					    + THREAD_SIZE;
++			for (i = 0; i < 4; i++) {
++				unsigned long va = top - (i + 1) * 64;
++
++				kline[nk++] = is_vmalloc_addr((void *)va)
++					? page_to_phys(vmalloc_to_page((void *)va))
++					  + offset_in_page(va)
++					: __pa(va);
++			}
++			for (i = 0; i < 8; i++)
++				kline[nk++] = __pa((unsigned long)me + i * 64)
++					      & ~63UL;
++		}
++		if (arg5 & PR_BP_REPLAY_FP_KSWITCH) {
++			/* n counts user lines only; the kernel lines are added
++			 * below and the user list is truncated to fit 256. */
++			if (n > 256 || (arg5 & PR_BP_REPLAY_FP_KERNEL)) {
++				error = -EINVAL;
++				break;
++			}
++		} else {
++			if (n < nk || n - nk > 256 || n > 256) {
++				error = -EINVAL;
++				break;
++			}
++			n -= nk;
++		}
++		/* Kernel switch state first: the switch-in path runs first. */
++		paddr = kcalloc(256 + 96, sizeof(*paddr), GFP_KERNEL);
++		pages = kcalloc(n ? n : 1, sizeof(*pages), GFP_KERNEL);
++		uva = kcalloc(n ? n : 1, sizeof(*uva), GFP_KERNEL);
++		if (!paddr || !pages || !uva) {
++			error = -ENOMEM;
++			goto fp_out;
++		}
++		for (i = 0; i < n; i++) {
++			unsigned long va;
++			struct page *page;
++			int pinned;
++
++			if (get_user(va, uaddrs + i)) {
++				error = -EFAULT;
++				goto fp_unpin;
++			}
++			va &= ~63UL;
++			/* One pin per line; pins are reference counted, so lines
++			 * sharing a page are released correctly. */
++			pinned = pin_user_pages_fast(va, 1, FOLL_LONGTERM, &page);
++			if (pinned != 1) {
++				error = pinned < 0 ? pinned : -EFAULT;
++				goto fp_unpin;
++			}
++			pages[npages++] = page;
++			uva[i] = va;
++			paddr[nk + i] = page_to_phys(page) + offset_in_page(va);
++			if (paddr[nk + i] >> 34) {
++				error = -ERANGE;
++				goto fp_unpin;
++			}
++		}
++		if (arg5 & PR_BP_REPLAY_FP_KSWITCH) {
++			/* The whole switch path of this task, in first-use order:
++			 * kernel stack top (saved user context, switch frames),
++			 * task_struct head (scheduling state) and its arch thread
++			 * state (read by __switch_to), the mm head (pgd, context),
++			 * then every page-table level for each footprint page
++			 * (the address-space switch flushes the TLB). */
++			unsigned long top = (unsigned long)task_stack_page(me) + THREAD_SIZE;
++			unsigned long th = (unsigned long)&me->thread;
++			unsigned int k;
++
++			nk = 0;
++			for (k = 0; k < 16; k++) {
++				unsigned long va = top - (k + 1) * 64;
++
++				kline[nk++] = is_vmalloc_addr((void *)va)
++					? page_to_phys(vmalloc_to_page((void *)va)) + offset_in_page(va)
++					: __pa(va);
++			}
++			for (k = 0; k < 16; k++)
++				kline[nk++] = __pa((unsigned long)me + k * 64) & ~63UL;
++			for (k = 0; k < 4; k++)
++				kline[nk++] = __pa((th & ~63UL) + k * 64) & ~63UL;
++			for (k = 0; k < 4; k++)
++				kline[nk++] = __pa((unsigned long)me->mm + k * 64) & ~63UL;
++			for (i = 0; i < n && nk + 3 <= 96; i++) {
++				unsigned long va = uva[i], lines[3];
++				unsigned int nl = 0, j, d;
++				pgd_t *pgd;
++				p4d_t *p4d;
++				pud_t *pud;
++				pmd_t *pmd;
++
++				if (i && (va >> PAGE_SHIFT) == (uva[i - 1] >> PAGE_SHIFT))
++					continue;
++				pgd = pgd_offset(me->mm, va);
++				lines[nl++] = __pa(pgd) & ~63UL;
++				p4d = p4d_offset(pgd, va);
++				pud = pud_offset(p4d, va);
++				if (pud_none(*pud) || pud_leaf(*pud))
++					goto pt_done;
++				pmd = pmd_offset(pud, va);
++				lines[nl++] = __pa(pmd) & ~63UL;
++				if (pmd_none(*pmd) || pmd_leaf(*pmd))
++					goto pt_done;
++				lines[nl++] = __pa(pte_offset_kernel(pmd, va)) & ~63UL;
++pt_done:
++				for (j = 0; j < nl; j++) {
++					for (d = 0; d < nk; d++)
++						if (kline[d] == lines[j])
++							break;
++					if (d == nk)
++						kline[nk++] = lines[j];
++				}
++			}
++			/* Place the user lines behind the kernel lines,
++			 * truncated to fit the 256-entry slot. */
++			for (i = 0; i < n && nk + i < 256; i++)
++				paddr[nk + i] = page_to_phys(pages[i]) + offset_in_page(uva[i]);
++			n = i;
++		}
++		for (i = 0; i < nk; i++)
++			paddr[i] = kline[i];
++		n += nk;
++
++		/* Drop the old footprint (drains any queued replay first). */
++		error = riscv_bp_preview_release(me);
++		if (error)
++			goto fp_unpin;
++		local_irq_save(flags);
++		asm volatile("csrr %0, 0x9c3" : "=r"(status) : : "memory");
++		if (status & (0xfUL | (7UL << 60))) {
++			local_irq_restore(flags);
++			error = -EBUSY;
++			goto fp_unpin;
++		}
++		for (i = 0; i < n; i++) {
++			unsigned long entry = ((unsigned long)slot << 45)
++				| ((unsigned long)(i >> 5) << 48)
++				| ((unsigned long)(i & 31) << 40) | paddr[i];
++
++			if (!BP_HWREC) asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory");
++		}
++		status = slot | ((unsigned long)(n & 63) << 2)
++			 | ((unsigned long)(n >> 6) << 32) | (1UL << 63);
++		asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
++		/* k60: a count-0 config write (bit 63 clear) empties the slot and
++		 * re-arms hardware learning for this context's footprint slot and
++		 * its syscall slot (2 + slot); the new process has new pages. */
++		if (BP_HWREC) {
++			asm volatile("csrw 0x9c2, %0" : : "r"((unsigned long)slot) : "memory");
++			asm volatile("csrw 0x9c2, %0" : : "r"(2UL + (slot & 1UL)) : "memory");
++			/* k63: cap the hardware recording at the registered
++			 * footprint's size (a count only, no addresses; config
++			 * write with bit 62, image r29+). */
++			asm volatile("csrw 0x9c2, %0" : : "r"((1UL << 62) | slot
++				| ((unsigned long)(n & 63) << 2) | ((unsigned long)(n >> 6) << 32)) : "memory");
++		}
++		local_irq_restore(flags);
++		me->thread.bp_replay_pages = pages;
++		me->thread.bp_replay_npages = npages;
++		if (arg5 & PR_BP_REPLAY_FP_KDATA)
++			bp_kd_build(me, !!(arg5 & PR_BP_REPLAY_FP_KLEARN));
++		else if (bp_kd_pid[0] == me->pid || bp_kd_pid[1] == me->pid)
++			bp_kd_pid[bp_kd_pid[0] == me->pid ? 0 : 1] = 0;
++		{
++			/* k47 diagnostic: physical placement of the kernel objects on
++			 * the futex/switch path, to attribute miss-log D lines. */
++			unsigned long st = (unsigned long)task_stack_page(me), pa[4];
++			unsigned long rqv = kallsyms_lookup_name("runqueues");
++			unsigned long fd = kallsyms_lookup_name("__futex_data");
++			unsigned int k;
++
++			for (k = 0; k < 4; k++)
++				pa[k] = is_vmalloc_addr((void *)(st + k * PAGE_SIZE))
++					? page_to_phys(vmalloc_to_page((void *)(st + k * PAGE_SIZE)))
++					: __pa(st + k * PAGE_SIZE);
++			pr_info("BPOBJ pid=%d ts=%lx/%lx stk=%lx,%lx,%lx,%lx mm=%lx sig=%lx sh=%lx cred=%lx files=%lx rq=%lx fq=%lx/%lx\n",
++				me->pid, __pa(me), (unsigned long)arch_task_struct_size,
++				pa[0], pa[1], pa[2], pa[3], __pa(me->mm), __pa(me->signal),
++				__pa(me->sighand), __pa(me->cred), me->files ? __pa(me->files) : 0,
++				rqv ? __pa(rqv + per_cpu_offset(0)) : 0,
++				fd ? __pa(*(unsigned long *)fd) : 0, fd ? *(unsigned long *)(fd + 8) : 0);
++		}
++		WRITE_ONCE(me->thread.bp_preview_phys_mm, me->mm);
++		WRITE_ONCE(me->thread.bp_preview_replay_slot, slot);
++		WRITE_ONCE(me->thread.bp_preview_replay_state, 1);
++		kfree(paddr);
++		kfree(uva);
++		error = 0;
++		break;
++fp_unpin:
++		if (npages)
++			unpin_user_pages(pages, npages);
++fp_out:
++		kfree(pages);
++		kfree(paddr);
++		kfree(uva);
++		break;
++	}
+ 	case PR_BP_PREVIEW_REPLAY_STATUS:
+ 		if (arg2 || arg3 || arg4 || arg5) {
+ 			error = -EINVAL;
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -4350,6 +4350,8 @@
+ 		ttwu_stat(p, task_cpu(p), wake_flags);
+ 
+ #ifdef CONFIG_RISCV
++	if (success)
++		riscv_bp_phase(p, 0);
+ 	if (success) {
+ 		unsigned char bp_preview_mode =
+ 			READ_ONCE(p->thread.bp_preview_phys_mode);
+@@ -4374,7 +4376,9 @@
+ 		if (bp_preview_mode == 9 || bp_preview_mode == 10
+ 		    || bp_preview_mode == 12)
+ 			riscv_bp_replay_wakeup(p);
+-		if (bp_preview_mode == 11)
++		if (bp_preview_mode == 11 || bp_preview_mode == 16
++		    || bp_preview_mode == 17 || bp_preview_mode == 19
++		    || bp_preview_mode == 20)
+ 			riscv_bp_replay_arm_late(p);
+ 		asm volatile("csrr %0, 0xcc0" : "=r"(bp_preview_end)
+ 			     : : "memory");
+@@ -5366,7 +5370,16 @@
+ 	prepare_task_switch(rq, prev, next);
+ 	/* The incoming task is known and the same-mm translation is still active. */
+ #ifdef CONFIG_RISCV
++	riscv_bp_phase(next, 1);
++	riscv_bp_phase_leave(prev);
+ 	riscv_bp_preview_next(prev, next);
++	riscv_bp_replay_switch(next);
++	/* k42: a task leaving the CPU to another user address space is also
++	 * armed (not only on wakeup): a task preempted by the partner it just
++	 * woke never sleeps, so the wakeup arm missed ~1/3 of its returns.
++	 * Kernel threads and same-mm switches do not arm. */
++	if (next->mm && next->mm != prev->mm)
++		riscv_bp_replay_arm_late(prev);
+ 	/*
+ 	 * Kernel-managed retained-line capture (prctl PR_BP_RETAINED_OWNER).
+ 	 * Switching to the owner turns demand capture on for the rest of its
+@@ -6730,7 +6743,10 @@
+ 		unsigned char bp_preview_mode =
+ 			READ_ONCE(next->thread.bp_preview_phys_mode);
+ 
+-		if (bp_preview_mode && bp_preview_mode != 4
++		/* Modes 16 and up trigger their own replay in context_switch();
++		 * this older selection hook must not also launch the code prefix
++		 * (it ran in the outgoing task's path before the switch). */
++		if (bp_preview_mode && bp_preview_mode < 16 && bp_preview_mode != 4
+ 		    && bp_preview_mode != 6
+ 		    && bp_preview_mode != 1
+ 		    && bp_preview_mode != 7
+--- a/include/uapi/linux/prctl.h
++++ b/include/uapi/linux/prctl.h
+@@ -356,6 +356,29 @@
+  * Busy is not a lower-L2/AXI/DRAM quiescence guarantee. Other bits reserved.
+  */
+ #define PR_BP_RETAINED_STATUS		0x42505064
++/*
++ * Program one replay footprint slot from a user list of line addresses.
++ * arg2: slot (0-3). arg3: user pointer to an array of unsigned long virtual
++ * addresses (each rounded down to its 64-byte line). arg4: count, 0-256
++ * including any kernel lines added by arg5. arg5 flags: bit 0 appends this
++ * task's kernel switch state (top of kernel stack and start of task_struct)
++ * so the switch-in path's own data is replayed too. Every user page is
++ * pinned until the task reconfigures, releases or exits. Requires a single
++ * possible CPU (the hardware table and its drain are CPU-local).
++ */
++#define PR_BP_REPLAY_FOOTPRINT		0x42505066
++/* arg2 = 0: track the caller's switch-in phases and reset the ring;
++ * arg2 = user buffer, arg3 = max records: copy and stop tracking; returns count. */
++#define PR_BP_PHASE			0x42505071
++/* k64: bound the sdrain/wdrain wait to arg2 cycles (0 = until drained) */
++#define PR_BP_DRAIN_LIMIT		0x42505074
++# define PR_BP_REPLAY_FP_KERNEL		(1UL << 0)
++/* Whole switch path: stack, task/thread, mm, page tables; n = user lines. */
++# define PR_BP_REPLAY_FP_KSWITCH	(1UL << 1)
++/* k47: also build the shared kernel-data slot (2) replayed at FUTEX_WAKE. */
++# define PR_BP_REPLAY_FP_KDATA		(1UL << 2)
++/* k52: learn the wake syscall's remaining kernel-data misses with the core miss trace. */
++# define PR_BP_REPLAY_FP_KLEARN	(1UL << 4)
+ 
+ 
+ #endif /* _LINUX_PRCTL_H */
+--- a/init/main.c
++++ b/init/main.c
+@@ -1437,6 +1437,7 @@
+ 	kernel_init_freeable();
+ 	/* need to finish all async __init code before freeing the memory */
+ 	async_synchronize_full();
++	{ unsigned long _v; __asm__ volatile("csrr %0, 0x805" : "=r"(_v)); pr_warn("BPFILT pre_init ovf=%lu sticky=%lu denied=%lu\n", _v & 1, (_v >> 1) & 0x7f, (_v >> 8) & 0x1fff); }
+ 
+ 	system_state = SYSTEM_FREEING_INITMEM;
+ 	kprobe_free_init_mem();
+--- a/init/initramfs.c
++++ b/init/initramfs.c
+@@ -686,8 +686,10 @@
+ }
+ #endif /* CONFIG_BLK_DEV_RAM */
+ 
++#define BPFILT(tag) do { unsigned long _v; __asm__ volatile("csrr %0, 0x805" : "=r"(_v)); pr_warn("BPFILT %s ovf=%lu sticky=%lu denied=%lu\n", tag, _v & 1, (_v >> 1) & 0x7f, (_v >> 8) & 0x1fff); } while (0)
+ static void __init do_populate_rootfs(void *unused, async_cookie_t cookie)
+ {
++	BPFILT("rootfs_begin");
+ 	/* Load the built in initramfs */
+ 	char *err = unpack_to_rootfs(__initramfs_start, __initramfs_size);
+ 	if (err)

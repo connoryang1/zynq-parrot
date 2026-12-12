@@ -1,0 +1,38 @@
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -5369,6 +5369,7 @@
+ 	/* The incoming task is known and the same-mm translation is still active. */
+ #ifdef CONFIG_RISCV
+ 	riscv_bp_phase(next, 1);
++	riscv_bp_phase_leave(prev);
+ 	riscv_bp_preview_next(prev, next);
+ 	riscv_bp_replay_switch(next);
+ 	/*
+--- a/arch/riscv/include/asm/switch_to.h
++++ b/arch/riscv/include/asm/switch_to.h
+@@ -78,7 +78,9 @@
+  * before __switch_to to it (2). Two CSR reads and stores per point, no calls,
+  * so the measured switch path is barely perturbed. Read once per cell. */
+ #define BP_PHASE_RING 512
+-struct bp_phase_rec { unsigned long c[3], m[3]; };
++/* st[0]: data-replay status (CSR 0x9c3) after the drain point (k == 2);
++ * st[1]: status when the tracked task leaves the CPU (riscv_bp_phase_leave). */
++struct bp_phase_rec { unsigned long c[3], m[3], st[2]; };
+ extern struct task_struct *bp_phase_task;
+ extern struct bp_phase_rec bp_phase_ring[BP_PHASE_RING];
+ extern unsigned int bp_phase_n;
+@@ -96,6 +98,14 @@
+ 	r = &bp_phase_ring[bp_phase_n % BP_PHASE_RING];
+ 	r->c[k] = c;
+ 	r->m[k] = m;
++	if (k == 2)
++		asm volatile("csrr %0, 0x9c3" : "=r"(r->st[0]) : : "memory");
++}
++static __always_inline void riscv_bp_phase_leave(struct task_struct *prev)
++{
++	if (likely(READ_ONCE(bp_phase_task) != prev))
++		return;
++	asm volatile("csrr %0, 0x9c3" : "=r"(bp_phase_ring[bp_phase_n % BP_PHASE_RING].st[1]) : : "memory");
+ }
+ 
+ #define switch_to(prev, next, last)			\

@@ -1,0 +1,59 @@
+--- sys.c.k47	2026-12-01 12:20:41.215605725 -0500
++++ linux-6.6/kernel/sys.c	2026-12-01 14:39:25.897772344 -0500
+@@ -2607,22 +2607,31 @@
+ 		local_irq_restore(flags);
+ 		return -EBUSY;
+ 	}
+-#define BP_KD_PUT(pa) do { entry = (2UL << 45) | ((unsigned long)(tot >> 5) << 48) \
++	/* k49: one slot per waker (2 + record index), in the wake syscall's
++	 * first-use order: the waker's own stack and task_struct, then the
++	 * woken partner's (futex_q on its stack, its task_struct), then the
++	 * run queue. */
++#define BP_KD_PUT(sl, pa) do { entry = ((unsigned long)(sl) << 45) | ((unsigned long)(tot >> 5) << 48) \
+ 		| ((unsigned long)(tot & 31) << 40) | (pa); \
+ 		asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory"); tot++; } while (0)
+-	if (rqv) {
+-		rq = __pa(rqv + per_cpu_offset(0)) & ~63UL;
+-		for (k = 0; k < 0x240; k += 64)
+-			BP_KD_PUT(rq + k);
+-		for (k = 0x900; k < 0xdc0; k += 64)
+-			BP_KD_PUT(rq + k);
++	rq = rqv ? __pa(rqv + per_cpu_offset(0)) & ~63UL : 0;
++	for (s = 0; s < 2; s++) {
++		unsigned int sl = 2 + s, o;
++
++		tot = 0;
++		for (o = 0; o < 2; o++)
++			for (i = 0; i < bp_kd_n[s ^ o] && tot < 256; i++)
++				BP_KD_PUT(sl, bp_kd_lines[s ^ o][i]);
++		if (rq) {
++			for (k = 0; k < 0x240 && tot < 256; k += 64)
++				BP_KD_PUT(sl, rq + k);
++			for (k = 0x900; k < 0xdc0 && tot < 256; k += 64)
++				BP_KD_PUT(sl, rq + k);
++		}
++		status = sl | ((unsigned long)(tot & 63) << 2) | ((unsigned long)(tot >> 6) << 32) | (1UL << 63);
++		asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
+ 	}
+-	for (s = 0; s < 2; s++)
+-		for (i = 0; i < bp_kd_n[s] && tot < 256; i++)
+-			BP_KD_PUT(bp_kd_lines[s][i]);
+ #undef BP_KD_PUT
+-	status = 2 | ((unsigned long)(tot & 63) << 2) | ((unsigned long)(tot >> 6) << 32) | (1UL << 63);
+-	asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
+ 	local_irq_restore(flags);
+ 	pr_info("BPKD pid=%d lines=%u\n", me->pid, tot);
+ 	return 0;
+--- syscalls.c.k47	2026-12-01 12:20:41.219605725 -0500
++++ linux-6.6/kernel/futex/syscalls.c	2026-12-01 14:39:25.901772284 -0500
+@@ -102,7 +102,9 @@
+ 		 * task_structs, run queue) on FUTEX_WAKE. */
+ 		if (cmd == FUTEX_WAKE && current->pid
+ 		    && (current->pid == READ_ONCE(bp_kd_pid[0]) || current->pid == READ_ONCE(bp_kd_pid[1])))
+-			asm volatile("csrw 0x9c3, %0" : : "r"(2UL) : "memory");
++			/* k49: the waker's own first-use-ordered slot (2 or 3) */
++			asm volatile("csrw 0x9c3, %0"
++				     : : "r"(current->pid == READ_ONCE(bp_kd_pid[0]) ? 2UL : 3UL) : "memory");
+ 	}
+ #endif
+ 

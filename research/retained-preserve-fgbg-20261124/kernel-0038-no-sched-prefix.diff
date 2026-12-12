@@ -1,0 +1,14 @@
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -6735,7 +6735,10 @@
+ 		unsigned char bp_preview_mode =
+ 			READ_ONCE(next->thread.bp_preview_phys_mode);
+ 
+-		if (bp_preview_mode && bp_preview_mode != 4
++		/* Modes 16 and up trigger their own replay in context_switch();
++		 * this older selection hook must not also launch the code prefix
++		 * (it ran in the outgoing task's path before the switch). */
++		if (bp_preview_mode && bp_preview_mode < 16 && bp_preview_mode != 4
+ 		    && bp_preview_mode != 6
+ 		    && bp_preview_mode != 1
+ 		    && bp_preview_mode != 7

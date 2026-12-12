@@ -1,0 +1,58 @@
+--- sys.c.k52	2026-12-01 19:42:12.617522992 -0500
++++ linux-6.6/kernel/sys.c	2026-12-01 19:42:23.309322257 -0500
+@@ -2568,7 +2568,7 @@
+  * board-r18-k47d); it is replayed at FUTEX_WAKE entry by those tasks only. */
+ pid_t bp_kd_pid[2];
+ static unsigned long bp_kd_lines[2][128];
+-static unsigned int bp_kd_n[2];
++static unsigned int bp_kd_n[2], bp_kd_nb[2];
+ 
+ static unsigned long bp_kd_va2pa(unsigned long va)
+ {
+@@ -2660,15 +2660,25 @@
+ #define BP_KD_PUT(pa) do { entry = (2UL << 45) | ((unsigned long)(tot >> 5) << 48) \
+ 		| ((unsigned long)(tot & 31) << 40) | (pa); \
+ 		asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory"); tot++; } while (0)
++	/* k53: learned wake-miss lines first (they are what the wake syscall
++	 * demands soonest and were truncated at the 256-line slot limit when
++	 * appended last), skipping any inside the fixed rq ranges. */
++	rq = rqv ? __pa(rqv + per_cpu_offset(0)) & ~63UL : 0;
++	for (s = 0; s < 2; s++)
++		for (i = bp_kd_nb[s]; i < bp_kd_n[s] && tot < 256; i++) {
++			unsigned long pa = bp_kd_lines[s][i];
++			if (rq && pa >= rq && pa < rq + 0xdc0)
++				continue;
++			BP_KD_PUT(pa);
++		}
+ 	if (rqv) {
+-		rq = __pa(rqv + per_cpu_offset(0)) & ~63UL;
+-		for (k = 0; k < 0x240; k += 64)
++		for (k = 0; k < 0x240 && tot < 256; k += 64)
+ 			BP_KD_PUT(rq + k);
+-		for (k = 0x900; k < 0xdc0; k += 64)
++		for (k = 0x900; k < 0xdc0 && tot < 256; k += 64)
+ 			BP_KD_PUT(rq + k);
+ 	}
+ 	for (s = 0; s < 2; s++)
+-		for (i = 0; i < bp_kd_n[s] && tot < 256; i++)
++		for (i = 0; i < bp_kd_nb[s] && tot < 256; i++)
+ 			BP_KD_PUT(bp_kd_lines[s][i]);
+ #undef BP_KD_PUT
+ 	status = 2 | ((unsigned long)(tot & 63) << 2) | ((unsigned long)(tot >> 6) << 32) | (1UL << 63);
+@@ -2688,7 +2698,7 @@
+ 	if (bp_kd_pid[0] != me->pid && bp_kd_pid[1] != me->pid) {
+ 		/* oldest out: shift record 1 into 0, new goes to 1 */
+ 		memcpy(bp_kd_lines[0], bp_kd_lines[1], sizeof(bp_kd_lines[0]));
+-		bp_kd_n[0] = bp_kd_n[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
++		bp_kd_n[0] = bp_kd_n[1]; bp_kd_nb[0] = bp_kd_nb[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
+ 		memcpy(bp_kl_cand[0], bp_kl_cand[1], sizeof(bp_kl_cand[0]));
+ 		memcpy(bp_kl_cnt[0], bp_kl_cnt[1], sizeof(bp_kl_cnt[0]));
+ 		bp_kl_nc[0] = bp_kl_nc[1]; bp_kl_rounds[0] = bp_kl_rounds[1];
+@@ -2703,6 +2713,7 @@
+ 	for (k = 0; k < 4 && n < 96; k++)
+ 		l[n++] = __pa(((unsigned long)me->mm & ~63UL) + k * 64);
+ 	bp_kd_n[s] = n;
++	bp_kd_nb[s] = n;
+ 	bp_kd_pid[s] = me->pid;
+ 	bp_kl_nc[s] = 0; bp_kl_rounds[s] = 0; bp_kl_pending[s] = 0;
+ 	bp_kl_on[s] = learn;

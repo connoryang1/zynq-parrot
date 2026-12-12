@@ -1,0 +1,32 @@
+--- a/arch/riscv/kernel/entry.S
++++ b/arch/riscv/kernel/entry.S
+@@ -52,6 +52,16 @@
+ 	addi t0, t0, -17
+ 	bnez t0, 1f
+ 	csrw 0x5c0, zero
++	/* k56: on a FUTEX_WAKE syscall (a7 = __NR_futex, a1 & FUTEX_CMD_MASK
++	 * = FUTEX_WAKE; user a1/a7 are still live here) also fire the shared
++	 * kernel-data slot 2, which k47 fired later in do_futex. */
++	li t0, 98
++	bne a7, t0, 1f
++	andi t0, a1, 0x7f
++	addi t0, t0, -1
++	bnez t0, 1f
++	li t0, 2
++	csrw 0x9c3, t0
+ 1:
+ 
+ 	/*
+--- a/kernel/futex/syscalls.c
++++ b/kernel/futex/syscalls.c
+@@ -102,9 +102,7 @@
+ 		/* k55: the code table now fires at trap entry (entry.S). */
+ 		/* k47: and the shared kernel-data slot (both tasks' stacks,
+ 		 * task_structs, run queue) on FUTEX_WAKE. */
+-		if (cmd == FUTEX_WAKE && current->pid
+-		    && (current->pid == READ_ONCE(bp_kd_pid[0]) || current->pid == READ_ONCE(bp_kd_pid[1])))
+-			asm volatile("csrw 0x9c3, %0" : : "r"(2UL) : "memory");
++		/* k56: the kernel-data slot fires at trap entry (entry.S). */
+ 	}
+ #endif
+ 

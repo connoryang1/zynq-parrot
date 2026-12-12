@@ -1,0 +1,59 @@
+--- /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/k69src/arch/riscv/kernel/entry.S	2026-12-06 06:18:29.102568869 -0500
++++ arch/riscv/kernel/entry.S	2026-12-06 15:22:02.138962941 -0500
+@@ -71,12 +71,12 @@
+ 	 * preempt it) also streams in the wait/schedule path. Data slot stays
+ 	 * FUTEX_WAKE-only. */
+ 	bnez t0, 7f
+-	csrw 0x5c0, zero
++	nop /* k72: code trigger off */
+ 	j 1f
+ 7:
+ 	addi t0, t0, -1
+ 	bnez t0, 1f
+-	csrw 0x5c0, zero
++	nop /* k72: code trigger off */
+ 	lbu t0, TASK_TI_BP_KSLOT(tp)
+ 	csrw 0x9c3, t0
+ 1:
+--- /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/k69src/arch/riscv/include/asm/switch_to.h	2026-12-06 06:18:29.102568869 -0500
++++ arch/riscv/include/asm/switch_to.h	2026-12-06 15:22:02.138962941 -0500
+@@ -296,7 +296,7 @@
+ 		return;
+ 	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
+ 	if (m == 16 || m == 17 || m == 18)
+-		asm volatile("csrw 0x5c0, zero" ::: "memory");
++		asm volatile("nop" ::: "memory"); /* k72: code trigger off */
+ 	/* k68: mode 18 also fires at the wakeup once learned (core.c); this
+ 	 * second trigger refetches only what is gone by the switch (a replay
+ 	 * skips lines already present), so the drain below is short. */
+--- /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/k69src/kernel/futex/syscalls.c	2026-12-02 23:26:42.739824645 -0500
++++ kernel/futex/syscalls.c	2026-12-06 15:22:02.138962941 -0500
+@@ -150,7 +150,7 @@
+ 		 * this at syscall dispatch excludes internal lifecycle wakeups.
+ 		 */
+ 		if (READ_ONCE(current->thread.bp_preview_phys_mode) == 14)
+-			asm volatile("csrw 0x5c0, zero" ::: "memory");
++			asm volatile("nop" ::: "memory"); /* k72: code trigger off */
+ 		if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17) {
+ 			/* k52: learn this wake's remaining kernel-data misses */
+ 			int r = bp_kl_learning(current->pid);
+--- /tmp/claude-1001/-home-coyang-zynq-parrot/33946847-b1d6-44b3-b4d9-c4808a0d475e/scratchpad/k69src/kernel/sched/core.c	2026-12-05 20:24:28.580957405 -0500
++++ kernel/sched/core.c	2026-12-06 15:22:02.142962927 -0500
+@@ -4366,7 +4366,7 @@
+ 		if (bp_preview_mode == 1 || bp_preview_mode == 6
+ 		    || bp_preview_mode == 7 || bp_preview_mode == 10
+ 		    || bp_preview_mode == 13)
+-			asm volatile("csrw 0x5c0, zero" ::: "memory");
++			asm volatile("nop" ::: "memory"); /* k72: code trigger off */
+ 		if (bp_preview_mode == 13)
+ 			WRITE_ONCE(p->thread.bp_preview_hook_count,
+ 				   READ_ONCE(p->thread.bp_preview_hook_count) + 1);
+@@ -6782,7 +6782,7 @@
+ 		    && bp_preview_mode != 11
+ 		    && bp_preview_mode != 12
+ 		    && bp_preview_mode != 13) {
+-			asm volatile("csrw 0x5c0, zero" ::: "memory");
++			asm volatile("nop" ::: "memory"); /* k72: code trigger off */
+ 		}
+ 		/* Modes three and four skip physical data-hint CSR writes. Count
+ 		 * the selection here; mode four also skips the hardware trigger. */

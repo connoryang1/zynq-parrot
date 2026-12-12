@@ -1,0 +1,102 @@
+--- a/arch/riscv/kernel/entry.S
++++ b/arch/riscv/kernel/entry.S
+@@ -50,7 +50,10 @@
+ 	 * turn) streams in on the replay lanes. t0 is reloaded below. */
+ 	lbu t0, TASK_TI_BP_MODE(tp)
+ 	addi t0, t0, -17
++	beqz t0, 8f
++	addi t0, t0, -1		/* k65: mode 18 (wdrain) fires the same code table */
+ 	bnez t0, 1f
++8:
+ 	/* k62: the code table fires here only for FUTEX_WAKE (below): with a
+ 	 * hardware-recorded table, setup-time traps (page faults after long user
+ 	 * runs) would otherwise open its one-shot learning window. */
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -4376,9 +4376,35 @@
+ 		if (bp_preview_mode == 9 || bp_preview_mode == 10
+ 		    || bp_preview_mode == 12)
+ 			riscv_bp_replay_wakeup(p);
++		/* k65: mode 18 fires the woken task's data slot here, in the
++		 * waker's syscall, so its replay runs during the waker's
++		 * remaining path instead of after the switch (sdrain). */
++		/* k66: only once the slot has learned (BP_WDRAIN_LEARN switch-time
++		 * triggers): a wake-time trigger opens the slot's learning window
++		 * in the waker's path, whose lines then fill the slot's budget
++		 * before the woken task's data (board-r38f-k65: 59 lines short). */
++		if (bp_preview_mode == 18 && p->mm
++		    && READ_ONCE(p->thread.bp_preview_phys_mm) == p->mm
++		    && READ_ONCE(p->thread.bp_preview_replay_state)
++		    && READ_ONCE(p->thread.bp_preview_hook_count) >= BP_WDRAIN_LEARN) {
++			/* k67: let the waker's own kernel-data replay (fired at
++			 * trap entry) finish first; a trigger into a busy engine
++			 * appears to lose lines (k65/k66: 54-59 work-phase misses). */
++			unsigned long st, n;
++
++			for (n = 0; n < 65536; ++n) {
++				asm volatile("csrr %0, 0x9c3" : "=r"(st) : : "memory");
++				if (!(st & (0xfUL | (7UL << 60))))
++					break;
++			}
++			asm volatile("csrw 0x9c3, %0" : : "r"((unsigned long)
++				     READ_ONCE(p->thread.bp_preview_replay_slot)) : "memory");
++			WRITE_ONCE(p->thread.bp_preview_hook_count,
++				   READ_ONCE(p->thread.bp_preview_hook_count) + 1);
++		}
+ 		if (bp_preview_mode == 11 || bp_preview_mode == 16
+-		    || bp_preview_mode == 17 || bp_preview_mode == 19
+-		    || bp_preview_mode == 20)
++		    || bp_preview_mode == 17 || bp_preview_mode == 18
++		    || bp_preview_mode == 19 || bp_preview_mode == 20)
+ 			riscv_bp_replay_arm_late(p);
+ 		asm volatile("csrr %0, 0xcc0" : "=r"(bp_preview_end)
+ 			     : : "memory");
+--- a/arch/riscv/include/asm/switch_to.h
++++ b/arch/riscv/include/asm/switch_to.h
+@@ -279,6 +279,7 @@
+  * previous task's turn) instead of at its wakeup. It measures the trigger
+  * point alone: the footprint and the hardware path are identical.
+  */
++#define BP_WDRAIN_LEARN 8
+ static __always_inline void riscv_bp_replay_switch(struct task_struct *next)
+ {
+ 	unsigned char m = READ_ONCE(next->thread.bp_preview_phys_mode);
+@@ -288,14 +289,17 @@
+ 	 * try_to_wake_up): a preempted task switched back in has not been away
+ 	 * long, and replaying on every switch-in fired 2.5-3.7 full replays plus
+ 	 * drains per handoff on the board (k39, board-k38-hooks). */
+-	if ((m != 16 && m != 17 && m != 19 && m != 20)
++	if ((m != 16 && m != 17 && m != 18 && m != 19 && m != 20)
+ 	    || READ_ONCE(next->thread.bp_preview_replay_state) != 2
+ 	    || READ_ONCE(next->thread.bp_preview_phys_mm) != next->mm
+ 	    || !next->mm)
+ 		return;
+ 	WRITE_ONCE(next->thread.bp_preview_replay_state, 1);
+-	if (m == 16 || m == 17)
++	if (m == 16 || m == 17 || m == 18)
+ 		asm volatile("csrw 0x5c0, zero" ::: "memory");
++	/* k68: mode 18 also fires at the wakeup once learned (core.c); this
++	 * second trigger refetches only what is gone by the switch (a replay
++	 * skips lines already present), so the drain below is short. */
+ 	asm volatile("csrw 0x9c3, %0"
+ 		     : : "r"((unsigned long)READ_ONCE(next->thread.bp_preview_replay_slot))
+ 		     : "memory");
+@@ -310,7 +314,7 @@
+ {
+ 	unsigned char m = READ_ONCE(task->thread.bp_preview_phys_mode);
+ 
+-	if ((m != 11 && m != 16 && m != 17 && m != 19 && m != 20)
++	if ((m != 11 && m != 16 && m != 17 && m != 18 && m != 19 && m != 20)
+ 	    || READ_ONCE(task->thread.bp_preview_replay_state) != 1
+ 	    || READ_ONCE(task->thread.bp_preview_phys_mm) != task->mm
+ 	    || !task->mm)
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -3213,6 +3213,7 @@
+ 			break;
+ 		}
+ 		WRITE_ONCE(me->thread.bp_preview_phys_mode, (unsigned char)arg2);
++		WRITE_ONCE(me->thread.bp_preview_hook_count, 0);	/* k66: fork copies it */
+ 		WRITE_ONCE(me->thread_info.bp_kslot, (unsigned char)(2 + (READ_ONCE(me->thread.bp_preview_replay_slot) & 1)));
+ 		WRITE_ONCE(me->thread_info.bp_mode, (unsigned char)arg2);
+ 		error = 0;

@@ -161,8 +161,40 @@ package bp_common_pkg;
   // Retention-capacity experiment for early Linux data previews.  Keep the
   // accepted four-context/four-slot endpoint unchanged except for growing
   // each two-way L2 bank from 16 to 64 sets (4 KiB to 16 KiB total).
+  // Retained fg/bg experiment (branch experiment/retained-preserve-capture):
+  // Linux runs on one hart and switches in software, so drop the unused
+  // hardware multi-context state (second CSR file/register bank, context
+  // cache, CSR snapshot store) to fit the retained store and HP0 delay shim.
+  // BP_ZP_L2_SETS (default 64, i.e. 16 KiB) sizes the L2 for the equal-area
+  // baseline: the retained store's BRAM spent on L2 capacity instead.
+`ifndef BP_ZP_L2_SETS
+`define BP_ZP_L2_SETS 64
+`endif
+  // BP_ZP_DCACHE_PF_FULL=1 installs whole prefetched lines into the L1 D-cache
+  // (address-replay experiment) instead of the narrow advisory sector buffer.
+  // It only takes effect without the retained store (BP_RETAINED_BUFFER=0).
+`ifndef BP_ZP_DCACHE_PF_FULL
+`define BP_ZP_DCACHE_PF_FULL 0
+`endif
+  // BP_ZP_DCACHE_PF_ELS: detached D-cache hint slots (replay parallelism).
+  // BP_ZP_L2_BANKS: L2 bank count (each bsg_cache bank blocks on one miss,
+  // so banks bound coherent replay parallelism). Capacity is
+  // banks * BP_ZP_L2_SETS * 2 ways * 64 B.
+`ifndef BP_ZP_L2_BANKS
+`define BP_ZP_L2_BANKS 2
+`endif
+`ifndef BP_ZP_DCACHE_PF_ELS
+`define BP_ZP_DCACHE_PF_ELS 4
+`endif
   localparam bp_proc_param_s bp_unicore_zynqparrot_prefetch16k_cfg_override_p =
-    '{l2_sets: 64
+    '{l2_sets: `BP_ZP_L2_SETS
+      ,l2_banks: `BP_ZP_L2_BANKS
+      ,dcache_prefetch_full_line: `BP_ZP_DCACHE_PF_FULL
+      ,dcache_prefetch_els: `BP_ZP_DCACHE_PF_ELS
+      ,num_threads: 1
+      ,num_contexts: 1
+      ,branch_metadata_fwd_width: bp_default_cfg_p.branch_metadata_fwd_width
+                                  - $clog2(bp_default_cfg_p.num_threads)
       ,default: "inv"
       };
   `bp_aviary_derive_cfg(bp_unicore_zynqparrot_prefetch16k_cfg_p

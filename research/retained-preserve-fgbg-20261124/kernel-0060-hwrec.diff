@@ -1,0 +1,68 @@
+--- kernel/sys.c.k55	2026-12-02 11:16:15.555175938 -0500
++++ kernel/sys.c	2026-12-02 16:43:07.656839439 -0500
+@@ -1,3 +1,6 @@
++/* k60: replay tables are recorded by hardware (BP_REPLAY_HWREC); the kernel
++ * keeps its trigger points but programs no D entries and learns nothing. */
++#define BP_HWREC 1
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+  *  linux/kernel/sys.c
+@@ -2594,6 +2597,8 @@
+ {
+ 	int r = bp_kd_pid[0] == pid ? 0 : bp_kd_pid[1] == pid ? 1 : -1;
+ 
++	if (BP_HWREC)
++		return -1;
+ 	if (r < 0 || !pid || !bp_kl_on[r])
+ 		return -1;
+ 	if (bp_kl_pending[r] && bp_kd_write(pid) == 0)
+@@ -2659,7 +2664,7 @@
+ 	}
+ #define BP_KD_PUT(pa) do { entry = (2UL << 45) | ((unsigned long)(tot >> 5) << 48) \
+ 		| ((unsigned long)(tot & 31) << 40) | (pa); \
+-		asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory"); tot++; } while (0)
++		if (!BP_HWREC) asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory"); tot++; } while (0)
+ 	/* k53: learned wake-miss lines first (they are what the wake syscall
+ 	 * demands soonest and were truncated at the 256-line slot limit when
+ 	 * appended last), skipping any inside the fixed rq ranges. */
+@@ -3259,7 +3264,7 @@
+ 					| ((unsigned long)index << 40)
+ 					| (paddr + line * 64);
+ 
+-				asm volatile("csrw 0x9c1, %0" : : "r"(entry)
++				if (!BP_HWREC) asm volatile("csrw 0x9c1, %0" : : "r"(entry)
+ 					     : "memory");
+ 				index++;
+ 			}
+@@ -3474,11 +3479,18 @@
+ 				| ((unsigned long)(i >> 5) << 48)
+ 				| ((unsigned long)(i & 31) << 40) | paddr[i];
+ 
+-			asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory");
++			if (!BP_HWREC) asm volatile("csrw 0x9c1, %0" : : "r"(entry) : "memory");
+ 		}
+ 		status = slot | ((unsigned long)(n & 63) << 2)
+ 			 | ((unsigned long)(n >> 6) << 32) | (1UL << 63);
+ 		asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
++		/* k60: a count-0 config write (bit 63 clear) empties the slot and
++		 * re-arms hardware learning for this context's footprint slot and
++		 * its syscall slot (2 + slot); the new process has new pages. */
++		if (BP_HWREC) {
++			asm volatile("csrw 0x9c2, %0" : : "r"((unsigned long)slot) : "memory");
++			asm volatile("csrw 0x9c2, %0" : : "r"(2UL + (slot & 1UL)) : "memory");
++		}
+ 		local_irq_restore(flags);
+ 		me->thread.bp_replay_pages = pages;
+ 		me->thread.bp_replay_npages = npages;
+--- kernel/futex/syscalls.c.k55b	2026-12-02 11:16:15.559176570 -0500
++++ kernel/futex/syscalls.c	2026-12-02 16:40:35.325567288 -0500
+@@ -104,7 +104,8 @@
+ 		 * task_structs, run queue) on FUTEX_WAKE. */
+ 		if (cmd == FUTEX_WAKE && current->pid
+ 		    && (current->pid == READ_ONCE(bp_kd_pid[0]) || current->pid == READ_ONCE(bp_kd_pid[1])))
+-			asm volatile("csrw 0x9c3, %0" : : "r"(2UL) : "memory");
++			/* k60: per-context syscall slot (2 + context slot), hardware-recorded */
++			asm volatile("csrw 0x9c3, %0" : : "r"(2UL + (READ_ONCE(current->thread.bp_preview_replay_slot) & 1UL)) : "memory");
+ 	}
+ #endif
+ 

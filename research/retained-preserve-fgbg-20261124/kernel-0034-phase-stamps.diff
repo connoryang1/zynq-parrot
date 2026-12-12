@@ -1,0 +1,129 @@
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -4350,6 +4350,8 @@
+ 		ttwu_stat(p, task_cpu(p), wake_flags);
+ 
+ #ifdef CONFIG_RISCV
++	if (success)
++		riscv_bp_phase(p, 0);
+ 	if (success) {
+ 		unsigned char bp_preview_mode =
+ 			READ_ONCE(p->thread.bp_preview_phys_mode);
+@@ -5366,6 +5368,7 @@
+ 	prepare_task_switch(rq, prev, next);
+ 	/* The incoming task is known and the same-mm translation is still active. */
+ #ifdef CONFIG_RISCV
++	riscv_bp_phase(next, 1);
+ 	riscv_bp_preview_next(prev, next);
+ 	riscv_bp_replay_switch(next);
+ 	/*
+--- a/arch/riscv/include/asm/switch_to.h
++++ b/arch/riscv/include/asm/switch_to.h
+@@ -73,6 +73,31 @@
+ extern struct task_struct *__switch_to(struct task_struct *,
+ 				       struct task_struct *);
+ 
++/* Phase stamps for one tracked task (prctl PR_BP_PHASE): raw cycle counter
++ * and I/D/L2 miss CSR at its wakeup (0), at context_switch to it (1) and just
++ * before __switch_to to it (2). Two CSR reads and stores per point, no calls,
++ * so the measured switch path is barely perturbed. Read once per cell. */
++#define BP_PHASE_RING 512
++struct bp_phase_rec { unsigned long c[3], m[3]; };
++extern struct task_struct *bp_phase_task;
++extern struct bp_phase_rec bp_phase_ring[BP_PHASE_RING];
++extern unsigned int bp_phase_n;
++static __always_inline void riscv_bp_phase(struct task_struct *t, int k)
++{
++	unsigned long c, m;
++	struct bp_phase_rec *r;
++
++	if (likely(READ_ONCE(bp_phase_task) != t))
++		return;
++	asm volatile("csrr %0, 0xcc0" : "=r"(c) : : "memory");
++	asm volatile("csrr %0, 0x805" : "=r"(m) : : "memory");
++	if (k == 0)
++		bp_phase_n++;
++	r = &bp_phase_ring[bp_phase_n % BP_PHASE_RING];
++	r->c[k] = c;
++	r->m[k] = m;
++}
++
+ #define switch_to(prev, next, last)			\
+ do {							\
+ 	struct task_struct *__prev = (prev);		\
+@@ -84,6 +109,7 @@
+ 	riscv_bp_preview_late(__next);			\
+ 	riscv_bp_replay_late(__next);			\
+ 	riscv_bp_replay_drain(__next);			\
++	riscv_bp_phase(__next, 2);			\
+ 	((last) = __switch_to(__prev, __next));		\
+ } while (0)
+ 
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -73,6 +73,7 @@
+ 
+ #include <linux/uaccess.h>
+ #include <asm/io.h>
++#include <asm/switch_to.h>
+ #include <asm/unistd.h>
+ #ifdef CONFIG_RISCV
+ #include <asm/processor.h>
+@@ -3119,6 +3120,35 @@
+ replay_config_out:
+ 		break;
+ 	}
++	case PR_BP_PHASE: {
++		unsigned int n = READ_ONCE(bp_phase_n), cnt;
++
++		if (!arg2) {
++			WRITE_ONCE(bp_phase_task, NULL);
++			barrier();
++			bp_phase_n = 0;
++			memset(bp_phase_ring, 0, sizeof(bp_phase_ring));
++			barrier();
++			WRITE_ONCE(bp_phase_task, me);
++			error = 0;
++			break;
++		}
++		WRITE_ONCE(bp_phase_task, NULL);
++		barrier();
++		cnt = min3(n, (unsigned int)arg3, (unsigned int)BP_PHASE_RING);
++		/* records 1..n live at index n % RING; copy the last cnt in order */
++		for (unsigned int i = 0; i < cnt; ++i) {
++			unsigned int idx = (n - cnt + 1 + i) % BP_PHASE_RING;
++			if (copy_to_user((void __user *)arg2 + i * sizeof(struct bp_phase_rec),
++					 &bp_phase_ring[idx], sizeof(struct bp_phase_rec))) {
++				error = -EFAULT;
++				break;
++			}
++		}
++		if (error != -EFAULT)
++			error = cnt;
++		break;
++	}
+ 	case PR_BP_REPLAY_FOOTPRINT: {
+ 		unsigned int slot = arg2, n = arg4, nk = 0, i, npages = 0;
+ 		unsigned long __user *uaddrs = (unsigned long __user *)arg3;
+--- a/include/uapi/linux/prctl.h
++++ b/include/uapi/linux/prctl.h
+@@ -367,6 +367,9 @@
+  * possible CPU (the hardware table and its drain are CPU-local).
+  */
+ #define PR_BP_REPLAY_FOOTPRINT		0x42505066
++/* arg2 = 0: track the caller's switch-in phases and reset the ring;
++ * arg2 = user buffer, arg3 = max records: copy and stop tracking; returns count. */
++#define PR_BP_PHASE			0x42505071
+ # define PR_BP_REPLAY_FP_KERNEL		(1UL << 0)
+ /* Whole switch path: stack, task/thread, mm, page tables; n = user lines. */
+ # define PR_BP_REPLAY_FP_KSWITCH	(1UL << 1)
+--- a/arch/riscv/kernel/process.c
++++ b/arch/riscv/kernel/process.c
+@@ -347,3 +347,7 @@
+ 	p->thread.sp = (unsigned long)childregs; /* kernel sp */
+ 	return 0;
+ }
++
++struct task_struct *bp_phase_task;
++struct bp_phase_rec bp_phase_ring[BP_PHASE_RING];
++unsigned int bp_phase_n;

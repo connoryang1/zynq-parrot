@@ -147,13 +147,13 @@ proc vivado_experiment_defines {} {
         error "incomplete retained-buffer Verilog configuration"
     }
     set result [list]
-    foreach name [concat $names {BP_RETAINED_OBSERVE BP_AXI_RESPONSE_DELAY BP_CACHE_MISS_TRACE}] {
+    foreach name [concat $names {BP_RETAINED_OBSERVE BP_AXI_RESPONSE_DELAY BP_CACHE_MISS_TRACE BP_ZP_L2_SETS BP_ZP_DCACHE_PF_FULL BP_ZP_DCACHE_PF_ELS BP_ZP_L2_BANKS BP_REPLAY_INSTALL BP_ICACHE_PF_ELS BP_DREPLAY_ENTRIES}] {
         if {![info exists ::env($name)]} { continue }
         set value $::env($name)
         if {![regexp {^(0|[1-9][0-9]*)$} $value]} {
             error "$name must be a canonical nonnegative integer, got '$value'"
         }
-        if {$name in {BP_RETAINED_BUFFER BP_RETAINED_OBSERVE BP_CACHE_MISS_TRACE} && $value > 1} {
+        if {$name in {BP_RETAINED_BUFFER BP_RETAINED_OBSERVE BP_CACHE_MISS_TRACE BP_ZP_DCACHE_PF_FULL BP_REPLAY_INSTALL} && $value > 1} {
             error "$name must be 0 or 1"
         }
         if {$name eq "BP_AXI_RESPONSE_DELAY" && $value > 384} {
@@ -161,6 +161,9 @@ proc vivado_experiment_defines {} {
         }
         if {$name in {BP_RETAINED_I_LINES BP_RETAINED_D_LINES} && $value > 65535} {
             error "$name exceeds the 16-bit reported line count"
+        }
+        if {$name eq "BP_ZP_L2_SETS" && ($value < 1 || $value > 4096 || ($value & ($value-1)) != 0)} {
+            error "$name must be a power of two in 1..4096"
         }
         if {$name eq "BP_RETAINED_SETS" && ($value < 1 || $value > 32768 || ($value & ($value-1)) != 0)} {
             error "$name must be a power of two in 1..32768"

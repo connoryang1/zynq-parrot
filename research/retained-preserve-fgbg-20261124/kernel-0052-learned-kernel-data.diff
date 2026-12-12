@@ -1,0 +1,215 @@
+--- sys.c.k50	2026-12-01 15:59:51.722162740 -0500
++++ linux-6.6/kernel/sys.c	2026-12-01 16:35:28.012093679 -0500
+@@ -2567,7 +2567,7 @@
+  * PR_BP_REPLAY_FP_KDATA (offsets measured from miss-log windows,
+  * board-r18-k47d); it is replayed at FUTEX_WAKE entry by those tasks only. */
+ pid_t bp_kd_pid[2];
+-static unsigned long bp_kd_lines[2][96];
++static unsigned long bp_kd_lines[2][128];
+ static unsigned int bp_kd_n[2];
+ 
+ static unsigned long bp_kd_va2pa(unsigned long va)
+@@ -2577,29 +2577,79 @@
+ 		: __pa(va)) & ~63UL;
+ }
+ 
+-static int bp_kd_build(struct task_struct *me)
++/* k52: learning. While a record's task (configured with KLEARN) runs its
++ * first BP_KL_ROUNDS FUTEX_WAKE calls, the core D-miss trace (CSR 0x805-0x807,
++ * BP_CACHE_MISS_TRACE) is armed around futex_wake; lines that miss in at least
++ * half of those calls and are not yet in the record join it, and the slot is
++ * rewritten. This captures the wake path's kernel data that no static list
++ * names (slab objects, page tables, firmware data). */
++#define BP_KL_ROUNDS 8
++#define BP_KL_CAND 160
++static unsigned long bp_kl_cand[2][BP_KL_CAND];
++static unsigned char bp_kl_cnt[2][BP_KL_CAND];
++static unsigned int bp_kl_nc[2], bp_kl_rounds[2], bp_kl_on[2], bp_kl_pending[2];
++static int bp_kd_write(pid_t who);
++
++int bp_kl_learning(pid_t pid)
+ {
+-	unsigned long st = (unsigned long)task_stack_page(me), *l, rq, entry, status, flags;
+-	unsigned int n = 0, k, s, i, tot = 0;
+-	unsigned long rqv = kallsyms_lookup_name("runqueues");
++	int r = bp_kd_pid[0] == pid ? 0 : bp_kd_pid[1] == pid ? 1 : -1;
+ 
+-	/* Replace the older record unless this task already holds one. */
+-	s = bp_kd_pid[0] == me->pid ? 0 : bp_kd_pid[1] == me->pid ? 1 : (bp_kd_n[0] > bp_kd_n[1] ? 1 : 0);
+-	if (bp_kd_pid[0] != me->pid && bp_kd_pid[1] != me->pid) {
+-		/* oldest out: shift record 1 into 0, new goes to 1 */
+-		memcpy(bp_kd_lines[0], bp_kd_lines[1], sizeof(bp_kd_lines[0]));
+-		bp_kd_n[0] = bp_kd_n[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
++	if (r < 0 || !pid || !bp_kl_on[r])
++		return -1;
++	if (bp_kl_pending[r] && bp_kd_write(pid) == 0)
++		bp_kl_pending[r] = 0;
++	return bp_kl_rounds[r] < BP_KL_ROUNDS ? r : -1;
++}
++
++void bp_kl_collect(int r)
++{
++	unsigned long st, e, line;
++	unsigned int nd, i, c, k, added = 0;
++
++	asm volatile("csrw 0x805, %0" : : "r"(0UL) : "memory");
++	asm volatile("csrr %0, 0x805" : "=r"(st) : : "memory");
++	nd = (st >> 9) & 0x1ff;
++	if (nd > 256)
++		nd = 256;
++	for (i = 0; i < nd; i++) {
++		asm volatile("csrw 0x806, %0" : : "r"((1UL << 8) | i) : "memory");
++		asm volatile("nop; nop; nop" ::: "memory");
++		asm volatile("csrr %0, 0x807" : "=r"(e) : : "memory");
++		line = (e & 0xfffffffUL) << 6;
++		for (c = 0; c < bp_kl_nc[r]; c++)
++			if (bp_kl_cand[r][c] == line)
++				break;
++		if (c < bp_kl_nc[r]) {
++			if (bp_kl_cnt[r][c] < 255)
++				bp_kl_cnt[r][c]++;
++		} else if (bp_kl_nc[r] < BP_KL_CAND) {
++			bp_kl_cand[r][bp_kl_nc[r]] = line;
++			bp_kl_cnt[r][bp_kl_nc[r]++] = 1;
++		}
+ 	}
+-	l = bp_kd_lines[s];
+-	l[n++] = bp_kd_va2pa(st);
+-	for (k = 0; k < 32; k++)
+-		l[n++] = bp_kd_va2pa(st + THREAD_SIZE - (k + 1) * 64);
+-	for (k = 0; k * 64 < arch_task_struct_size + 64 && n < 92; k++)
+-		l[n++] = __pa(((unsigned long)me & ~63UL) + k * 64);
+-	for (k = 0; k < 4 && n < 96; k++)
+-		l[n++] = __pa(((unsigned long)me->mm & ~63UL) + k * 64);
+-	bp_kd_n[s] = n;
+-	bp_kd_pid[s] = me->pid;
++	if (++bp_kl_rounds[r] < BP_KL_ROUNDS)
++		return;
++	for (c = 0; c < bp_kl_nc[r] && bp_kd_n[r] < 128; c++) {
++		if (bp_kl_cnt[r][c] < BP_KL_ROUNDS / 2)
++			continue;
++		for (k = 0; k < bp_kd_n[r]; k++)
++			if (bp_kd_lines[r][k] == bp_kl_cand[r][c])
++				break;
++		if (k == bp_kd_n[r]) {
++			bp_kd_lines[r][bp_kd_n[r]++] = bp_kl_cand[r][c];
++			added++;
++		}
++	}
++	pr_info("BPKL pid=%d cand=%u added=%u record=%u\n", bp_kd_pid[r], bp_kl_nc[r], added, bp_kd_n[r]);
++	if (bp_kd_write(bp_kd_pid[r]))
++		bp_kl_pending[r] = 1;
++}
++
++static int bp_kd_write(pid_t who)
++{
++	unsigned long rq, entry, status, flags;
++	unsigned int k, s, i, tot = 0;
++	unsigned long rqv = kallsyms_lookup_name("runqueues");
+ 
+ 	local_irq_save(flags);
+ 	asm volatile("csrr %0, 0x9c3" : "=r"(status) : : "memory");
+@@ -2624,10 +2674,42 @@
+ 	status = 2 | ((unsigned long)(tot & 63) << 2) | ((unsigned long)(tot >> 6) << 32) | (1UL << 63);
+ 	asm volatile("csrw 0x9c2, %0" : : "r"(status) : "memory");
+ 	local_irq_restore(flags);
+-	pr_info("BPKD pid=%d lines=%u\n", me->pid, tot);
++	pr_info("BPKD pid=%d lines=%u\n", who, tot);
+ 	return 0;
+ }
+ 
++static int bp_kd_build(struct task_struct *me, int learn)
++{
++	unsigned long st = (unsigned long)task_stack_page(me), *l;
++	unsigned int n = 0, k, s;
++
++	/* Replace the older record unless this task already holds one. */
++	s = bp_kd_pid[0] == me->pid ? 0 : bp_kd_pid[1] == me->pid ? 1 : (bp_kd_n[0] > bp_kd_n[1] ? 1 : 0);
++	if (bp_kd_pid[0] != me->pid && bp_kd_pid[1] != me->pid) {
++		/* oldest out: shift record 1 into 0, new goes to 1 */
++		memcpy(bp_kd_lines[0], bp_kd_lines[1], sizeof(bp_kd_lines[0]));
++		bp_kd_n[0] = bp_kd_n[1]; bp_kd_pid[0] = bp_kd_pid[1]; s = 1;
++		memcpy(bp_kl_cand[0], bp_kl_cand[1], sizeof(bp_kl_cand[0]));
++		memcpy(bp_kl_cnt[0], bp_kl_cnt[1], sizeof(bp_kl_cnt[0]));
++		bp_kl_nc[0] = bp_kl_nc[1]; bp_kl_rounds[0] = bp_kl_rounds[1];
++		bp_kl_on[0] = bp_kl_on[1]; bp_kl_pending[0] = bp_kl_pending[1];
++	}
++	l = bp_kd_lines[s];
++	l[n++] = bp_kd_va2pa(st);
++	for (k = 0; k < 32; k++)
++		l[n++] = bp_kd_va2pa(st + THREAD_SIZE - (k + 1) * 64);
++	for (k = 0; k * 64 < arch_task_struct_size + 64 && n < 92; k++)
++		l[n++] = __pa(((unsigned long)me & ~63UL) + k * 64);
++	for (k = 0; k < 4 && n < 96; k++)
++		l[n++] = __pa(((unsigned long)me->mm & ~63UL) + k * 64);
++	bp_kd_n[s] = n;
++	bp_kd_pid[s] = me->pid;
++	bp_kl_nc[s] = 0; bp_kl_rounds[s] = 0; bp_kl_pending[s] = 0;
++	bp_kl_on[s] = learn;
++
++	return bp_kd_write(me->pid);
++}
++
+ SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,
+ 		unsigned long, arg4, unsigned long, arg5)
+ {
+@@ -3230,7 +3312,7 @@
+ 			error = -EOPNOTSUPP;
+ 			break;
+ 		}
+-		if (slot >= 2 || (arg5 & ~(PR_BP_REPLAY_FP_KERNEL | PR_BP_REPLAY_FP_KSWITCH | PR_BP_REPLAY_FP_KDATA))) {
++		if (slot >= 2 || (arg5 & ~(PR_BP_REPLAY_FP_KERNEL | PR_BP_REPLAY_FP_KSWITCH | PR_BP_REPLAY_FP_KDATA | PR_BP_REPLAY_FP_KLEARN))) {
+ 			error = -EINVAL;
+ 			break;
+ 		}
+@@ -3389,7 +3471,7 @@
+ 		me->thread.bp_replay_pages = pages;
+ 		me->thread.bp_replay_npages = npages;
+ 		if (arg5 & PR_BP_REPLAY_FP_KDATA)
+-			bp_kd_build(me);
++			bp_kd_build(me, !!(arg5 & PR_BP_REPLAY_FP_KLEARN));
+ 		else if (bp_kd_pid[0] == me->pid || bp_kd_pid[1] == me->pid)
+ 			bp_kd_pid[bp_kd_pid[0] == me->pid ? 0 : 1] = 0;
+ 		{
+--- syscalls.c.k50	2026-12-01 16:34:33.524831143 -0500
++++ linux-6.6/kernel/futex/syscalls.c	2026-12-01 16:35:28.016093925 -0500
+@@ -83,6 +83,8 @@
+ }
+ 
+ extern pid_t bp_kd_pid[2];
++int bp_kl_learning(pid_t pid);
++void bp_kl_collect(int r);
+ 
+ long do_futex(u32 __user *uaddr, int op, u32 val, ktime_t *timeout,
+ 		u32 __user *uaddr2, u32 val2, u32 val3)
+@@ -133,6 +135,19 @@
+ 		 */
+ 		if (READ_ONCE(current->thread.bp_preview_phys_mode) == 14)
+ 			asm volatile("csrw 0x5c0, zero" ::: "memory");
++		if (READ_ONCE(current->thread.bp_preview_phys_mode) == 17) {
++			/* k52: learn this wake's remaining kernel-data misses */
++			int r = bp_kl_learning(current->pid);
++
++			if (r >= 0) {
++				long ret;
++
++				asm volatile("csrw 0x805, %0" : : "r"(3UL) : "memory");
++				ret = futex_wake(uaddr, flags, val, val3);
++				bp_kl_collect(r);
++				return ret;
++			}
++		}
+ #endif
+ 
+ 		return futex_wake(uaddr, flags, val, val3);
+--- prctl.h.k50	2026-12-01 15:59:51.722162740 -0500
++++ linux-6.6/include/uapi/linux/prctl.h	2026-12-01 16:34:33.540829562 -0500
+@@ -375,6 +375,8 @@
+ # define PR_BP_REPLAY_FP_KSWITCH	(1UL << 1)
+ /* k47: also build the shared kernel-data slot (2) replayed at FUTEX_WAKE. */
+ # define PR_BP_REPLAY_FP_KDATA		(1UL << 2)
++/* k52: learn the wake syscall's remaining kernel-data misses with the core miss trace. */
++# define PR_BP_REPLAY_FP_KLEARN	(1UL << 4)
+ 
+ 
+ #endif /* _LINUX_PRCTL_H */

@@ -58,13 +58,28 @@ DEFINES += BP_NCPUS=$(BP_NCPUS)
 # This dedicated experiment builds real retention by default. Set 0 to
 # reproduce the legacy replay datapath; the accepted source branch is intact.
 BP_RETAINED_BUFFER ?= 1
-BP_RETAINED_I_LINES ?= 256
-BP_RETAINED_D_LINES ?= 256
+BP_RETAINED_I_LINES ?= 0
+BP_RETAINED_D_LINES ?= 0
 BP_RETAINED_SETS ?= 256
 DEFINES += BP_RETAINED_BUFFER=$(BP_RETAINED_BUFFER)
 DEFINES += BP_RETAINED_I_LINES=$(BP_RETAINED_I_LINES)
 DEFINES += BP_RETAINED_D_LINES=$(BP_RETAINED_D_LINES)
 DEFINES += BP_RETAINED_SETS=$(BP_RETAINED_SETS)
+# L2 sets per bank for the prefetch16k cfg (64 = 16 KiB; 512 = 128 KiB).
+BP_ZP_L2_SETS ?= 512
+DEFINES += BP_ZP_L2_SETS=$(BP_ZP_L2_SETS)
+BP_ZP_DCACHE_PF_FULL ?= 0
+DEFINES += BP_ZP_DCACHE_PF_FULL=$(BP_ZP_DCACHE_PF_FULL)
+BP_ZP_DCACHE_PF_ELS ?= 4
+DEFINES += BP_ZP_DCACHE_PF_ELS=$(BP_ZP_DCACHE_PF_ELS)
+BP_ZP_L2_BANKS ?= 2
+DEFINES += BP_ZP_L2_BANKS=$(BP_ZP_L2_BANKS)
+# Address-replay hybrid (BlackParrot experiment/replay-hybrid): install
+# replayed I lines into L1, I hint slots, D replay lines per task slot.
+BP_REPLAY_INSTALL ?= 0
+BP_ICACHE_PF_ELS ?= 4
+BP_DREPLAY_ENTRIES ?= 32
+DEFINES += BP_REPLAY_INSTALL=$(BP_REPLAY_INSTALL) BP_ICACHE_PF_ELS=$(BP_ICACHE_PF_ELS) BP_DREPLAY_ENTRIES=$(BP_DREPLAY_ENTRIES)
 
 # Accepted physical-demand-miss history, separate from retained payload and
 # ordinary cache geometry. Keep existing traced images as the default.
@@ -83,7 +98,7 @@ DEFINES += BP_CACHE_MISS_TRACE=$(BP_CACHE_MISS_TRACE)
 # Optional actual retained-use GP0 observation. Included in MODEL_RETAINED_TAG;
 # This r2 capacity candidate includes observation in its actual fit cost;
 # explicit0 remains available for matched diagnostic comparison only.
-BP_RETAINED_OBSERVE ?= 1
+BP_RETAINED_OBSERVE ?= 0
 ifneq ($(filter $(BP_RETAINED_OBSERVE),0 1),$(BP_RETAINED_OBSERVE))
 $(error BP_RETAINED_OBSERVE must be 0 or 1)
 endif
@@ -98,7 +113,7 @@ DEFINES += BP_RETAINED_OBSERVE=$(BP_RETAINED_OBSERVE)
 # Static common HP0 response age, in aclk cycles. This affects every returned
 # R/B beat; it is not AR-to-data or CPU load-use latency. Zero elaborates only
 # direct wires. Use this variable, not a conflicting EXTRA_DEFINES override.
-BP_AXI_RESPONSE_DELAY ?= 0
+BP_AXI_RESPONSE_DELAY ?= 160
 ifneq ($(words $(BP_AXI_RESPONSE_DELAY)),1)
 $(error BP_AXI_RESPONSE_DELAY must be one integer in 0..384)
 endif
