@@ -2,10 +2,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+static shaper instance;
+#ifdef GRAPHITE_BROWSER_TABLES
+int session_open(gr_get_table_fn get, gr_release_table_fn release)
+{
+    return shaper_open(&instance, &instance, get, release);
+}
+#else
 typedef unsigned (*read_table_fn)(unsigned, unsigned, unsigned char *);
 static read_table_fn read_table;
 static unsigned char window[32768];
-static shaper instance;
 
 static const void *table(const void *owner, unsigned tag, size_t *length)
 {
@@ -38,6 +44,7 @@ int session_open(read_table_fn fn)
     read_table = fn;
     return shaper_open(&instance, &instance, table, release);
 }
+#endif
 int session_shape(const uint16_t *text, unsigned n, unsigned char *output, unsigned capacity)
 {
     return shaper_run(&instance, text, n, (glyph *)output, capacity/sizeof(glyph));

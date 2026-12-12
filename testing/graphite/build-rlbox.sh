@@ -6,7 +6,9 @@ set -eu -o pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "${1:?output directory}")
 mkdir -p "$out"
-"$WASI_SDK/bin/clang" -O2 -I"$GRAPHITE_SRC/include" \
+variant=()
+if [[ "${BROWSER_TABLES:-0}" == 1 ]]; then variant+=(-DGRAPHITE_BROWSER_TABLES); fi
+"$WASI_SDK/bin/clang" -O2 "${variant[@]}" -I"$GRAPHITE_SRC/include" \
     -Wl,--export-all,--no-entry,--growable-table,--stack-first,-z,stack-size=131072,--import-memory,--import-table \
     "$RLBOX_WASM2C/c_src/wasm2c_sandbox_wrapper.c" "$here/wasm_service.c" "$here/shape.c" \
     "$GRAPHITE_WASM_LIB" -o "$out/graphite.wasm"
@@ -30,6 +32,6 @@ for arch in host rv; do
         "${c[@]}" -O2 "${includes[@]}" -c "$src" -o "$obj"
         objects+=("$obj")
     done
-    "${cpp[@]}" -O2 "${includes[@]}" -std=c++17 "${extra[@]}" "$here/rlbox_bench.cpp" \
+    "${cpp[@]}" -O2 "${includes[@]}" -std=c++17 "${variant[@]}" "${extra[@]}" "$here/rlbox_bench.cpp" \
         "${objects[@]}" -pthread -ldl -lm -o "$out/$arch/bench"
 done
