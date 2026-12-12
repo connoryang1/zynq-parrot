@@ -4,6 +4,20 @@ Both backends run upstream Graphite 1.3.15 on the same Padauk font at 24 pixels.
 
 The font belongs to the caller. Each backend looks up a table by tag through a registered callback. The FPGA has a 32 KiB transfer window and the benchmark permits up to 64 callbacks per operation. The browser-style RLBox comparator allocates each complete table in sandbox memory from the host callback, copies it once and registers a release callback. A second RLBox configuration uses the same 32 KiB chunks as the hardware runtime. A persistent font face retains its tables across calls. The FPGA implementation uses a bounded shared transfer window, a private worker heap and the software floating-point implementation for the integer-only board. The RLBox implementation uses the upstream wasm2c sandbox, its registered callback API, checked sandbox memory copies and the same shaped-text adapter.
 
+## FPGA result
+
+Protected RPC shaped the warm paragraph in **419 ms** and the Firefox-style RLBox backend took **1,307 ms**, a **3.12× speedup** on the same 20 MHz BlackParrot. Every timed run returned the same 739 glyphs and positions. Run `python3 summarize.py` to check the retained guest transcripts and reproduce these numbers. [Raw trials and guest output](results)
+
+| Median on the same FPGA | Protected RPC | RLBox, Firefox-style font tables | RLBox, 32 KiB chunks |
+| --- | ---: | ---: | ---: |
+| Open the font after isolation is ready | 442 ms | 1,263 ms | 1,380 ms |
+| First paragraph shape | 449 ms | 1,401 ms | 1,383 ms |
+| Repeat paragraph shape | 419 ms | 1,307 ms | 1,295 ms |
+
+Each cell is a median across three trials. For repeat shaping we first take the median of the 20 repeat calls within each trial. In the instrumented protected trial, 12 table lookups required 21 transfers. The worker spent 1,701,296 cycles (85.1 ms, 19.2% of opening time) between requesting a transfer and receiving its response, including the caller's table lookup and copy. No shape call fetched another font table. The browser-style RLBox trial made 12 fetch callbacks and four release callbacks during open, zero of either during shaping, and eight releases during close.
+
+The uninstrumented timing image was built before the optional profiling report was added. Rebuilding with the published source preserves the server image byte for byte. In the client the sole instruction difference is the diagnostic line number emitted on a failed close (62 in the timed image, 68 in the source). All recorded closes succeeded.
+
 ## Reproduce
 
 Use a separate build directory and the following inputs.
@@ -28,3 +42,9 @@ Use a separate build directory and the following inputs.
 The desktop Firefox paragraph timings and the original SIL sample source are documented in the [browser experiment](https://github.com/connoryang1/zynq-parrot/tree/64419a007/paper/experiments/firefox-graphite).
 
 Firefox implements its whole-table allocation, copy and release in [gfxFontEntryCallbacks](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_RELEASE/gfx/thebes/gfxFontEntry.cpp#L586-L623). The benchmark uses the same callback pattern with a file-backed font table directory. Both services use Graphite’s internal glyph advances and shape a single segment.
+
+## Measurement boundaries
+
+The FPGA timer is the core cycle counter. The RLBox guest uses the Linux monotonic clock. Both board sessions set and verify a 50 MHz input clock for the same 20 MHz R3 processor. On each trial, opening the font includes the actual table requests and Graphite parsing. The endpoint or sandbox already exists at that point. The RLBox transcript separately reports sandbox creation and allocation of the reusable input and output buffers. The FPGA does not time endpoint installation in this experiment.
+
+Each shape timing starts before copying the input across the boundary and ends after publishing the glyph data to host memory. The byte-for-byte oracle check runs outside the interval. The protected runtime returns into a caller-provided output buffer. RLBox uses its checked array-copy API. The Linux runs start fresh processes in the same boot, and each protected trial starts a fresh bare-metal boot. These are timings of the two complete library implementations, including their compilers and execution environments. A speed ratio derived from them includes time spent executing native RISC-V or translated Wasm inside the library.
