@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Padauk paragraph layout</title>
+<style>
+@font-face {font-family: TestPadauk; src: local("Padauk");}
+#text {width: 640px; font-family: TestPadauk; font-synthesis: none; margin: 0;}
+</style>
+<p id="text" lang="my"></p>
+<script>
+async function benchmark() {
+  const sample = await (await fetch("/sample")).text();
+  const el = document.getElementById("text");
+  const faceStart = performance.now();
+  const faces = await document.fonts.load("24px TestPadauk", sample);
+  if (faces.length !== 1 || faces[0].status !== "loaded") throw Error("Padauk unavailable");
+  const fontLoadMs = performance.now() - faceStart;
+  const range = document.createRange();
+  el.textContent = sample;
+  range.selectNodeContents(el);
+  const passes = [];
+  for (let i = 0; i < 21; ++i) {
+    const start = performance.now();
+    el.style.fontSize = (24 + i * 0.25) + "px";
+    const rects = Array.from(range.getClientRects(), r => [r.width, r.height]);
+    const duration = performance.now() - start;
+    passes.push({duration, rects});
+  }
+  // Separate, untimed rendering check at a fixed size.
+  const canvas = document.createElement("canvas");
+  canvas.width = 640; canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  ctx.font = "24px TestPadauk";
+  for (let i = 0; i < 3; i++) ctx.fillText(sample.split(" ").slice(i * 7, i * 7 + 7).join(" "), 0, 32 + 40 * i);
+  const digest = await crypto.subtle.digest("SHA-256", ctx.getImageData(0,0,640,128).data);
+  return {fontLoadMs, passes, pixels: Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("")};
+}
+benchmark().catch(e => ({error: String(e)})).then(result =>
+  fetch("/result", {method: "POST", body: JSON.stringify(result)}));
+</script>
