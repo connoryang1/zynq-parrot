@@ -14,6 +14,8 @@ typedef struct {
     int busy, poisoned;
     uint64_t sequence; /* caller-owned envelope identity, never service authority */
     unsigned flags;
+    prpc_callback_fn callback;
+    void *callback_cookie;
 } prpc_blackparrot;
 typedef struct {
     prpc_server *server;
@@ -26,12 +28,16 @@ typedef struct {
  * Install a private stack, valid GP, and any library-required TLS before entry. */
 extern prpc_blackparrot_server *prpc_blackparrot_current;
 void prpc_blackparrot_entry(void);
+/* Fixed entry for services that register prpc_blackparrot_callback. */
+void prpc_blackparrot_callback_entry(void);
 prpc_client prpc_blackparrot_client(prpc_blackparrot *);
 int prpc_blackparrot_exchange(prpc_blackparrot *, prpc_packet *);
 int prpc_blackparrot_call(prpc_blackparrot *, const prpc_call *, prpc_result *);
 /* Called by a fixed-entry trampoline with installed private server state and
  * private packet storage. Request must be copied privately before dispatch.
- * Callbacks return UNSUPPORTED on this synchronous single-pair backend. */
+ * Install prpc_blackparrot_callback in server.context.callback to enable
+ * synchronous callbacks. The caller binding authorizes each callback. */
+int prpc_blackparrot_callback(void *, uint32_t, const uint64_t[4], uint64_t[4]);
 int prpc_blackparrot_serve(prpc_server *, void *shared, size_t shared_size,
                          uint64_t offset, uint64_t length, prpc_packet *private_packet);
 #endif

@@ -11,7 +11,9 @@
 #ifndef PRPC_DATA_SIZE
 #define PRPC_DATA_SIZE 8192u
 #endif
+#ifndef PRPC_CALLBACK_LIMIT
 #define PRPC_CALLBACK_LIMIT 8u
+#endif
 #define PRPC_IN 1u
 #define PRPC_OUT 2u
 

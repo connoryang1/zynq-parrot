@@ -55,15 +55,28 @@ static int complete(prpc_blackparrot *b, unsigned char *shared, size_t capacity,
                     uint32_t kind, prpc_header *header)
 {
     uint64_t reply = 0, meta = 0;
-    uint64_t outcome = prpc_test_gate(b->capability, b->offset, capacity, &reply, &meta);
-    if (outcome == 1) return PRPC_NOT_STARTED;
-    if (outcome == 2) { b->poisoned = 1; return PRPC_REVOKED; }
-    if (outcome) { b->poisoned = 1; return PRPC_COMMITTED_FAILED; }
-    if (meta != 1 || reply < offsetof(prpc_packet, data) || reply > capacity)
-        goto malformed;
-    memcpy(header, shared, sizeof(*header));
-    if (!prpc_header_valid(header) || sizeof(*header) + header->used != reply ||
-        header->sequence != b->sequence || header->kind != kind ||
+    unsigned callbacks = 0;
+    for (;;) {
+        uint64_t outcome = prpc_test_gate(b->capability, b->offset, capacity, &reply, &meta);
+        if (outcome == 1 && !callbacks) return PRPC_NOT_STARTED;
+        if (outcome == 2) { b->poisoned = 1; return PRPC_REVOKED; }
+        if (outcome) { b->poisoned = 1; return PRPC_COMMITTED_FAILED; }
+        if (meta != 1 || reply < sizeof(*header) || reply > capacity) goto malformed;
+        memcpy(header, shared, sizeof(*header));
+        if (!prpc_header_valid(header) || sizeof(*header) + header->used != reply ||
+            header->sequence != b->sequence) goto malformed;
+        if (header->kind != PRPC_CALLBACK) break;
+        if (header->count || header->used || ++callbacks > PRPC_CALLBACK_LIMIT)
+            goto malformed;
+        uint64_t output[4] = {0};
+        int status = b->callback ? b->callback(b->callback_cookie, header->method,
+                                               header->words, output) : PRPC_UNSUPPORTED;
+        prpc_header response = {.abi = PRPC_WIRE_ABI, .kind = PRPC_CALLBACK_REPLY,
+            .sequence = b->sequence, .method = header->method, .status = status};
+        memcpy(response.words, output, sizeof(output));
+        memcpy(shared, &response, sizeof(response));
+    }
+    if (header->kind != kind ||
         (header->status != PRPC_OK && header->status != PRPC_INVALID &&
          header->status != PRPC_BUSY && header->status != PRPC_REVOKED)) goto malformed;
     if (header->status == PRPC_REVOKED) b->poisoned = 1;
@@ -88,6 +101,37 @@ int prpc_blackparrot_exchange(prpc_blackparrot *b, prpc_packet *p)
     b->busy = 0;
     return rc;
 }
+#ifndef PRPC_BP_TEST
+typedef struct {
+    unsigned char *shared;
+    uint64_t sequence;
+    uint64_t offset, length;
+} callback_frame;
+
+/* The yield instruction returns to the paired caller. Its next call enters
+ * the fixed trampoline, which restores only the service's own private frame. */
+extern int prpc_blackparrot_yield(uint64_t reply_size, uint64_t offset, uint64_t length);
+
+
+int prpc_blackparrot_callback(void *cookie, uint32_t method, const uint64_t in[4],
+                             uint64_t out[4])
+{
+    callback_frame *frame = cookie;
+    prpc_header message = {.abi = PRPC_WIRE_ABI, .kind = PRPC_CALLBACK,
+        .sequence = frame->sequence, .method = method};
+    memcpy(message.words, in, sizeof(message.words));
+    memcpy(frame->shared, &message, sizeof(message));
+    if (prpc_blackparrot_yield(sizeof(message), frame->offset, frame->length))
+        return PRPC_PROTOCOL;
+    memcpy(&message, frame->shared, sizeof(message));
+    if (!prpc_header_valid(&message) || message.kind != PRPC_CALLBACK_REPLY ||
+        message.sequence != frame->sequence || message.method != method ||
+        message.count || message.used || message.status < PRPC_OK ||
+        message.status > PRPC_PROTOCOL) return PRPC_PROTOCOL;
+    memcpy(out, message.words, sizeof(message.words));
+    return message.status;
+}
+#endif
 int prpc_blackparrot_serve(prpc_server *s, void *shared, size_t size,
                          uint64_t offset, uint64_t length, prpc_packet *p)
 {
@@ -96,9 +140,16 @@ int prpc_blackparrot_serve(prpc_server *s, void *shared, size_t size,
         return PRPC_INVALID;
     memcpy(p, (unsigned char *)shared + offset, (size_t)length);
     if (!prpc_packet_valid(p) || prpc_packet_size(p) != length) return PRPC_INVALID;
-    s->context.callback = NULL;
-    s->context.callback_cookie = NULL;
+#ifndef PRPC_BP_TEST
+    callback_frame frame = {(unsigned char *)shared + offset, p->sequence, offset, length};
+    if (s->context.callback == prpc_blackparrot_callback)
+        s->context.callback_cookie = &frame;
+#endif
     prpc_dispatch(s, p);
+#ifndef PRPC_BP_TEST
+    if (s->context.callback == prpc_blackparrot_callback)
+        s->context.callback_cookie = NULL;
+#endif
     if (!prpc_packet_valid(p) || prpc_packet_size(p) > length) return PRPC_PROTOCOL;
     memcpy((unsigned char *)shared + offset, p, prpc_packet_size(p));
     return PRPC_OK;
