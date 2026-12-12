@@ -81,6 +81,9 @@ python3 "$root/sel4/results/matched-monitor/direct/leaf/summarize.py" --director
 python3 "$root/sel4/results/paper-rpc-comparison/independent-clients/paced/compare.py" --directory "$replay" | cmp - "$replay/latency.csv"
 python3 "$correction/summarize-replay.py" "$replay/catalog-cycles.csv" "$replay/latency.csv" | cmp - "$replay/summary.csv"
 echo 'Verified the corrected processor on twelve FPGA boots with the original applications.'
+linux_catalog="$root/sel4/results/matched-monitor/parser/catalog/linux"
+python3 "$linux_catalog/summarize.py" "$linux_catalog"/boot{1,2,3}.log.gz | cmp - "$linux_catalog/fpga.csv"
+echo 'Verified Linux direct calls, Unix sockets and shared-memory futex IPC on three FPGA boots.'
 peer="$root/sel4/results/context-residency/unrelated"
 python3 "$peer/summarize.py" --scheduled "$peer"/sched?.log.gz | cmp - "$peer/scheduled.csv"
 python3 "$peer/summarize.py" --peer-progress "$peer"/sched?.log.gz | cmp - "$peer/peer-progress.csv"
