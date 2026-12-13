@@ -12,8 +12,19 @@ int shaper_open(shaper *s, void *owner, gr_get_table_fn table, gr_release_table_
     return 0;
 }
 
-int shaper_run(shaper *s, const uint16_t *text, unsigned chars, glyph *out, unsigned capacity)
+int shaper_run(shaper *s, const uint16_t *text, unsigned units, glyph *out, unsigned capacity)
 {
+    unsigned chars = 0;
+    for (unsigned i = 0; i < units; ++i) {
+        uint16_t unit = text[i];
+        if (unit >= 0xd800 && unit <= 0xdbff) {
+            if (++i == units || text[i] < 0xdc00 || text[i] > 0xdfff) return -1;
+        } else if (!unit || (unit >= 0xdc00 && unit <= 0xdfff)) {
+            return -1;
+        }
+        ++chars;
+    }
+    if (!chars) return -1;
     gr_feature_val *features = gr_face_featureval_for_lang(s->face, 0);
     gr_segment *seg = gr_make_seg(s->font, s->face, 0, features, gr_utf16, text, chars, gr_nobidi);
     gr_featureval_destroy(features);

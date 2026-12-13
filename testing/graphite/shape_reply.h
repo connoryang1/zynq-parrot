@@ -2,33 +2,24 @@
 #define PRPC_GRAPHITE_SHAPE_REPLY_H
 #include "prpc.h"
 #include "shape.h"
-#include <stdbool.h>
-
-typedef struct { uint64_t unverified; } graphite_untrusted_count;
+#include "font.h"
 
 typedef struct {
-    int transport_status, service_status;
-    graphite_untrusted_count count;
-    size_t output_bytes;
+    font_file font;
+    unsigned char *window;
+    size_t capacity;
+    unsigned requests, table_starts;
+} graphite_font_source;
+
+int graphite_table_callback(void *, uint32_t, const uint64_t[4], uint64_t[4]);
+unsigned graphite_font_glyphs(const font_file *);
+
+/* A caller can consume only the validated prefix. Errors publish a zero count. */
+typedef struct {
+    int status;
+    size_t count;
 } graphite_shape_reply;
 
-static inline graphite_shape_reply graphite_call_shape(const prpc_client *client,
-                                                        const prpc_buffer buffers[2])
-{
-    prpc_result result = {0};
-    int status = prpc_invoke(client, 1, NULL, buffers, 2, &result);
-    return (graphite_shape_reply){status, result.service_status, {result.words[0]}, result.sizes[1]};
-}
-
-static inline bool graphite_verify_count(graphite_shape_reply reply, size_t capacity_bytes,
-                                         size_t *count)
-{
-    *count = 0;
-    if (reply.transport_status || reply.service_status || !reply.count.unverified ||
-        reply.output_bytes > capacity_bytes || reply.output_bytes % sizeof(glyph) ||
-        reply.count.unverified != reply.output_bytes / sizeof(glyph))
-        return false;
-    *count = reply.output_bytes / sizeof(glyph);
-    return true;
-}
+graphite_shape_reply graphite_call_shape(const prpc_client *, const uint16_t *, size_t text_bytes,
+                                         glyph *, size_t capacity, unsigned font_glyphs);
 #endif

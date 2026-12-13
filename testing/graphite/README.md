@@ -49,11 +49,13 @@ The FPGA timer is the core cycle counter. The RLBox guest uses the Linux monoton
 
 Each shape timing starts before copying the input across the boundary and ends after publishing the glyph data to host memory. The byte-for-byte oracle check runs outside the interval. The protected runtime returns into a caller-provided output buffer. RLBox uses its checked array-copy API. The Linux runs start fresh processes in the same boot, and each protected trial starts a fresh bare-metal boot. These are timings of the two complete library implementations, including their compilers and execution environments. A speed ratio derived from them includes time spent executing native RISC-V or translated Wasm inside the library.
 
-## Checked glyph counts
+## Checked Graphite interface
 
-The current protected caller receives the glyph count as a C struct. Direct integer assignment fails to compile. The verifier checks successful completion, the caller's buffer capacity, and agreement between the count and the returned byte length before publishing an integer. Run `GRAPHITE_SRC=/path/to/graphite ./test-shape-reply.sh` on the host. This check is specific to the Graphite interface. As with other C structs, an explicit read of the underlying field can bypass it.
+The application receives a status and a validated glyph count. The adapter keeps the raw RPC count, service status and byte length internal. Before publishing a count, it verifies success, output capacity, exact length, every glyph ID against the selected font's `maxp` glyph count, and finite x/y origins. An error yields a zero count; callers must discard the output buffer on error. Finite coordinates can still require clipping before conversion to display coordinates. The byte-for-byte reference comparison remains a separate benchmark check.
 
-The published FPGA timings above use revision `154d79995`, which predates this wrapper.
+The font callback resolves a table tag against the caller's font, validates the requested offset and writes at most the caller-supplied window capacity. An unsuccessful lookup publishes no lengths. Run `GRAPHITE_SRC=/path/to/graphite ./test-shape-reply.sh` to exercise the production adapter on the host. Graphite's public API takes a Unicode character count. The adapter counts characters within the supplied UTF-16 span before calling it, including surrogate pairs.
+
+Use `python3 upstream-fixture.py "$GRAPHITE_SRC" "$REFERENCE" CASE OUT` to prepare a supported upstream fixture. The command prints the font path and writes the UTF-16 text and reference glyphs in OUT. Supply these three files to the same FPGA build used for the paragraph. The script checks upstream's glyph IDs; native Graphite provides the exact positions at the benchmark's 24-pixel size.
 
 ## Native upstream correctness tests
 

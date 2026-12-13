@@ -26,7 +26,7 @@ with open(sys.argv[1], 'w') as f:
         print(f'.balign 4\n.global {name}, {end}\n{name}:\n.incbin "{path}"\n{end}:',file=f)
 PY
 "$RV_PREFIX-gcc" "${flags[@]}" "${link[@]}" -Wl,--defsym,IMAGE_BASE=0x10000 -o "$out/client.elf" \
-    client.c font.c "$out/assets.S" "${runtime[@]}" -lc -lgcc
+    client.c shape_reply.c font.c "$out/assets.S" "${runtime[@]}" -lc -lgcc
 "$RV_PREFIX-gcc" "${flags[@]}" "${link[@]}" -DPRPC_BLACKPARROT_EXTERNAL_BINDING -Wl,--defsym,IMAGE_BASE=0x90000 \
     -o "$out/server.elf" server.c shape.c heap.c "${runtime[@]}" "$top/software/runtime/prpc_blackparrot_entry.S" \
     "$GRAPHITE_SOFT_LIB" -Wl,--start-group -lc -lm -lgcc -lnosys -Wl,--end-group
