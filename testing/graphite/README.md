@@ -16,7 +16,7 @@ Protected RPC shaped the warm paragraph in **419 ms** and the Firefox-style RLBo
 
 Each cell is a median across three trials. For repeat shaping we first take the median of the 20 repeat calls within each trial. In the instrumented protected trial, 12 table lookups required 21 transfers. The worker spent 1,701,296 cycles (85.1 ms, 19.2% of opening time) between requesting a transfer and receiving its response, including the caller's table lookup and copy. No shape call fetched another font table. The browser-style RLBox trial made 12 fetch callbacks and four release callbacks during open, zero of either during shaping, and eight releases during close.
 
-The uninstrumented timing image was built before the optional profiling report was added. Rebuilding with the published source preserves the server image byte for byte. In the client the sole instruction difference is the diagnostic line number emitted on a failed close (62 in the timed image, 68 in the source). All recorded closes succeeded.
+The uninstrumented timing image was built before the optional profiling report was added. Rebuilding measurement revision `154d79995` preserves the server image byte for byte. In the client the sole instruction difference is the diagnostic line number emitted on a failed close (62 in the timed image, 68 in the source). All recorded closes succeeded.
 
 ## Reproduce
 
@@ -48,3 +48,9 @@ Firefox implements its whole-table allocation, copy and release in [gfxFontEntry
 The FPGA timer is the core cycle counter. The RLBox guest uses the Linux monotonic clock. Both board sessions set and verify a 50 MHz input clock for the same 20 MHz R3 processor. On each trial, opening the font includes the actual table requests and Graphite parsing. The endpoint or sandbox already exists at that point. The RLBox transcript separately reports sandbox creation and allocation of the reusable input and output buffers. The FPGA does not time endpoint installation in this experiment.
 
 Each shape timing starts before copying the input across the boundary and ends after publishing the glyph data to host memory. The byte-for-byte oracle check runs outside the interval. The protected runtime returns into a caller-provided output buffer. RLBox uses its checked array-copy API. The Linux runs start fresh processes in the same boot, and each protected trial starts a fresh bare-metal boot. These are timings of the two complete library implementations, including their compilers and execution environments. A speed ratio derived from them includes time spent executing native RISC-V or translated Wasm inside the library.
+
+## Checked glyph counts
+
+The current protected caller receives the glyph count as a C struct. Direct integer assignment fails to compile. The verifier checks successful completion, the caller's buffer capacity, and agreement between the count and the returned byte length before publishing an integer. Run `GRAPHITE_SRC=/path/to/graphite ./test-shape-reply.sh` on the host. This check is specific to the Graphite interface. As with other C structs, an explicit read of the underlying field can bypass it.
+
+The published FPGA timings above use revision `154d79995`, which predates this wrapper.

@@ -1,6 +1,6 @@
 #include "target.h"
 #include "font.h"
-#include "shape.h"
+#include "shape_reply.h"
 #include <string.h>
 
 extern const unsigned char font_bytes[], font_end[], paragraph[], paragraph_end[], expected[], expected_end[];
@@ -48,14 +48,14 @@ void __attribute__((section(".text.prpc_image_entry"), noreturn)) prpc_image_ent
     prpc_client client = prpc_blackparrot_client(&binding);
     prpc_buffer buf[2] = {prpc_input(paragraph, paragraph_end-paragraph),prpc_output(output,sizeof(output))};
     for (unsigned i=0; i<21; ++i) {
-        prpc_result result;
         start = cycles();
-        rc = prpc_invoke(&client, 1, NULL, buf, 2, &result);
+        graphite_shape_reply reply = graphite_call_shape(&client, buf);
+        size_t count;
+        int valid = graphite_verify_count(reply, sizeof(output), &count);
         report[8+i] = cycles()-start;
-        report[4] = rc; report[5] = result.service_status; report[6] = result.words[0];
-        if (rc || result.service_status || result.sizes[1] != (size_t)(expected_end-expected) ||
-            result.sizes[1] != result.words[0]*sizeof(glyph) ||
-            memcmp(output, expected, result.sizes[1])) finish(__LINE__);
+        report[4] = reply.transport_status; report[5] = reply.service_status; report[6] = count;
+        if (!valid || reply.output_bytes != (size_t)(expected_end-expected) ||
+            memcmp(output, expected, reply.output_bytes)) finish(__LINE__);
     }
     report[7] = callbacks;
 #ifdef GRAPHITE_PROFILE_CALLBACKS
