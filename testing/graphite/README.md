@@ -54,3 +54,9 @@ Each shape timing starts before copying the input across the boundary and ends a
 The current protected caller receives the glyph count as a C struct. Direct integer assignment fails to compile. The verifier checks successful completion, the caller's buffer capacity, and agreement between the count and the returned byte length before publishing an integer. Run `GRAPHITE_SRC=/path/to/graphite ./test-shape-reply.sh` on the host. This check is specific to the Graphite interface. As with other C structs, an explicit read of the underlying field can bypass it.
 
 The published FPGA timings above use revision `154d79995`, which predates this wrapper.
+
+## Native upstream correctness tests
+
+On x86-64 Linux, 88 of 92 registered CTest entries ran and all 88 passed, including the six text-corpus comparisons against upstream expected output. The omitted entries were two regression fixtures (`padauk7` and `underflow`) and their corresponding output comparisons. These tests exercised the upstream native build. They did not pass through either isolation backend. [CTest transcript](results/upstream-native.txt)
+
+With FontTools 4.55.0 available to CMake's Python interpreter, configure with `-DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release`, build, and run `ctest -E '^(padauk7|underflow)(Output)?$' --output-on-failure` in the build directory.
