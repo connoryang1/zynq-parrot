@@ -42,7 +42,10 @@ int main(void)
     unsigned unchecked = r;
     (void)unchecked;
 #endif
-    ++raw_count; rejected(out,760);
+    ++raw_count; raw_bytes += sizeof(glyph); rejected(out,760);
+    raw_bytes = sizeof(out); rejected(out,760);
+    raw_count = 0; raw_bytes = 0; rejected(out,760);
+    raw_bytes = sizeof(out);
     raw_count = UINT64_MAX; rejected(out,760);
     raw_count = 760; --raw_bytes; rejected(out,760);
     ++raw_bytes; transport = PRPC_NOT_STARTED; rejected(out,760);
@@ -68,7 +71,9 @@ int main(void)
     assert(graphite_table_callback(&source,TABLE_METHOD,args,reply)==PRPC_INVALID);
     args[1]=UINT64_MAX;
     assert(graphite_table_callback(&source,TABLE_METHOD,args,reply)==PRPC_INVALID);
-    args[1]=0; args[0]=0;
+    args[1]=0; args[0]=UINT64_C(0x154455354);
+    assert(graphite_table_callback(&source,TABLE_METHOD,args,reply)==PRPC_UNSUPPORTED);
+    args[0]=0;
     assert(graphite_table_callback(&source,TABLE_METHOD,args,reply)==PRPC_INVALID);
     assert(graphite_table_callback(&source,0,args,reply)==PRPC_UNSUPPORTED);
     assert(!memcmp(window,"XYZ",3) && !reply[0] && !reply[1]);
